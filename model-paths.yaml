@@ -1,0 +1,6 @@
+forge_existing:
+  base_path: C:/source/stable-diffusion-webui-forge/models
+  checkpoints: Stable-diffusion
+  loras: Lora
+  vae: VAE
+  text_encoders: text_encoder

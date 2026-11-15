@@ -1,0 +1,17 @@
+# Diffusion experiments
+
+Temporary working name. Local image-generation studies, started November 15, 2026.
+
+The goal is to explore parameter spaces and browse labeled grids, then use selected
+images as sequences. This carries forward Doctor Ghoul's experiments, not its code
+or InvokeAI dependency. Shadow Cauldron was an unfinished attempt to return to this.
+
+- `notes/setup.md` records the isolated local runtime and model paths.
+- `notes/exploration.md` records the direction agreed in conversation.
+- `notes/first-session.md` indexes the first 19 images and checks.
+- `notes/controls.md` maps old controls to installed Comfy nodes.
+- `scripts/` contains small local experiment runners.
+- `runs/` retains graphs, receipts, original outputs, grids and previews.
+
+Keep every run in a new directory. Preserve failures and useful earlier revisions.
+No project name, application architecture or publication decision is settled.
