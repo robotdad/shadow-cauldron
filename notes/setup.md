@@ -14,7 +14,9 @@ FLUX.1 dev/schnell, CLIP-L, T5 and VAEs are present. Compatibility is not establ
 by presence. The Forge-specific NF4 FLUX checkpoint is not assumed compatible.
 
 Run `Start-Comfy.ps1` in a terminal, then run the experiment scripts using the new
-runtime's Python. Close the server with Ctrl+C when finished to release model memory.
+runtime's Python. Leave Comfy running between experiments, per the user's November
+15 instruction. Stop with Ctrl+C when the user is done or coordinate resource needs.
+An empty queue normally uses little compute but can retain loaded model memory.
 No Comfy Manager or third-party custom nodes are needed for the initial grids.
 
 Initial load observation found Dyad at 96 percent GPU utilization with its Comfy

@@ -11,6 +11,7 @@ or InvokeAI dependency. Shadow Cauldron was an unfinished attempt to return to t
 - `notes/first-session.md` indexes the first 19 images and checks.
 - `notes/controls.md` maps old controls to installed Comfy nodes.
 - `notes/spatial-masks.md` records the stripes/checkerboard study and PNG metadata policy.
+- `notes/stark-mask-controls.md` records the simpler sphere comparison with unmasked controls.
 - `scripts/` contains small local experiment runners.
 - `runs/` retains graphs, receipts, original outputs, grids and previews.
 
