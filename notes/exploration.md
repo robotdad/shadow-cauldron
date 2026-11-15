@@ -7,6 +7,11 @@ results in grids whose axes identify what changed. Prompt management and remixin
 are useful. Recurring invented-character prompts are not the main objective.
 InvokeAI is out of scope. No old application code needs to be reused.
 
+A cross-run viewer is core scope. Browse overnight results, inspect metadata and
+flag individual images or whole experiments as interesting, favorites or follow-up.
+Track unreviewed results separately from generation state. See viewer.md for the
+agreed needs and proposed first review flow; this viewer is not implemented yet.
+
 Doctor Ghoul implemented sampler-by-steps grids, CFG sweeps and a 99-image
 threshold-by-Perlin grid. The last pair were controls in its historical Invoke
 implementation; equivalent names do not establish equivalent behavior elsewhere.
