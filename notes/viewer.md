@@ -33,3 +33,19 @@ Keep model execution separate from review so the library remains browsable when
 Comfy is stopped. Preserve original full-resolution images and prior selections.
 Review flags should later feed finer parameter sweeps and sequence selection.
 No web framework, hosting model or full application architecture chosen yet.
+
+## Devices
+
+The user explicitly wants phone and iPad usability and is interested in TV use.
+Design responsive, touch-friendly browsing and shared review state across devices.
+On a phone, prioritize quick triage and full-screen inspection. Tablets have room
+for grids and comparisons. A TV mode could emphasize large images, sequences and
+simple directional/select/back controls. Those device-specific layouts are proposals;
+TV support is exploratory, not a tested compatibility promise.
+
+A browser-based viewer is a candidate because it can span these devices. Real-device
+checks are required before claiming support. Phone/tablet access requires a deliberate
+protected serving path; do not expose Comfy or add public listeners just to enable
+review. The viewer can serve thumbnails/images and review state separately from
+generation, with model controls kept out of a TV presentation experience unless
+needed. No network or hosting changes are authorized by recording this requirement.
