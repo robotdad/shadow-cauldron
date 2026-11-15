@@ -8,6 +8,7 @@ or InvokeAI dependency. Shadow Cauldron was an unfinished attempt to return to t
 
 - `notes/setup.md` records the isolated local runtime and model paths.
 - `notes/exploration.md` records the direction agreed in conversation.
+- `notes/experiment-plan.md` tracks agreed coverage of the three Ghoul studies and newer experiments.
 - `notes/viewer.md` records the cross-run browsing and review requirements, not yet implemented.
 - `notes/first-session.md` indexes the first 19 images and checks.
 - `notes/controls.md` maps old controls to installed Comfy nodes.
