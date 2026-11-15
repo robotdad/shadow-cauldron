@@ -12,7 +12,8 @@ import urllib.parse
 import urllib.request
 import uuid
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT.parents[1] / 'comfyui-local'
@@ -54,12 +55,10 @@ def graph(args, sampler, steps, cfg, seed, prefix):
 
 
 def previews(run, records, args):
-    tile, label = 256, 48
+    tile, label = 256, 0
     columns = len(args.steps) * len(args.cfg)
     rows = (len(records) + columns - 1) // columns
     sheet = Image.new('RGB', (columns * tile, rows * (tile + label)), '#15151b')
-    draw = ImageDraw.Draw(sheet)
-    font = ImageFont.truetype('C:/Windows/Fonts/consola.ttf', 13)
     frames = []
     cards = []
     for index, record in enumerate(records):
@@ -68,12 +67,13 @@ def previews(run, records, args):
         x, y = (index % columns) * tile, (index // columns) * (tile + label)
         sheet.paste(image, (x, y))
         title = f"{record['sampler']} | {record['steps']} steps | CFG {record['cfg']:g}"
-        draw.text((x + 5, y + tile + 3), title, font=font, fill='white')
-        draw.text((x + 5, y + tile + 23), f"seed {record['seed']}", font=font, fill='#b7b7ce')
         frame = Image.open(run / record['image']).convert('RGB').resize((512, 512))
         frames.append(frame)
         cards.append(f'<a href="{record["image"]}"><img src="{record["image"]}"><span>{html.escape(title)}<br>seed {record["seed"]}</span></a>')
-    sheet.save(run / 'grid.png')
+    metadata = PngInfo()
+    metadata.add_text('experiment', json.dumps({'settings': json.loads((run / 'manifest.json').read_text()),
+                       'cells': records, 'layout': {'columns': columns, 'order': 'row-major'}}))
+    sheet.save(run / 'grid.png', pnginfo=metadata)
     frames[0].save(run / 'sequence-cuts.gif', save_all=True, append_images=frames[1:], duration=400, loop=0)
     fade_frames = []
     for first, second in zip(frames, frames[1:] + frames[:1]):
@@ -124,7 +124,9 @@ def main():
         workflow = graph(args, sampler, steps, cfg, seed, f'{args.name}/{index:03d}')
         save_json(run / 'graphs' / f'{index:03d}.json', workflow)
         # Record intent before submission. Do not automatically retry POST after an uncertain failure.
-        intent = {'client_id': str(uuid.uuid4()), 'prompt': workflow}
+        intent = {'client_id': str(uuid.uuid4()), 'prompt': workflow,
+                  'extra_data': {'extra_pnginfo': {'experiment': {'settings': settings,
+                      'sampler': sampler, 'steps': steps, 'cfg': cfg, 'seed': seed}}}}
         save_json(run / 'graphs' / f'{index:03d}-intent.json', intent)
         start = time.monotonic()
         submitted = api('prompt', intent)
