@@ -1,5 +1,10 @@
 # Experiment viewer
 
+Updated direction. The viewer belongs outside this experiment project and covers
+multiple media workflows. The shared authority is `C:\robotdad\media\MEDIA-REVIEW.md`.
+Earlier notes below record the diffusion project's review needs; they do not imply
+that the viewer is owned by or limited to diffusion experiments.
+
 Agreed need, November 15, 2026. Not implemented. Existing per-run HTML pages are
 temporary result displays, not the cross-run viewer described here.
 
