@@ -17,7 +17,17 @@ Run `Start-Comfy.ps1` in a terminal, then run the experiment scripts using the n
 runtime's Python. Leave Comfy running between experiments, per the user's November
 15 instruction. Stop with Ctrl+C when the user is done or coordinate resource needs.
 An empty queue normally uses little compute but can retain loaded model memory.
-No Comfy Manager or third-party custom nodes are needed for the initial grids.
+No Comfy Manager or third-party custom-node packages are installed. The first grids
+used core nodes only. The second round adds one locally owned study node, explicitly
+allowlisted while all other custom nodes remain disabled.
+
+The runtime shim `comfyui-local/custom_nodes/diffusion_lab/__init__.py` imports
+`scripts/lab_nodes.py` from this project. Start-Comfy.ps1 names that sole allowlist
+entry. The node provides seeded structured noise and a historical threshold formula
+through Comfy's model-patcher API; it does not modify core source or download files.
+The shim must be recreated at that path if rebuilding the runtime. Math verification
+is scripts/check_lab_math.py. Reference and license notes are in
+notes/threshold-perlin-reference.md and THIRD-PARTY-NOTICES.txt.
 
 Initial load observation found Dyad at 96 percent GPU utilization with its Comfy
 worker active. Ducasse had 1.8 GiB allocated of 16 GiB, no listed CUDA compute
