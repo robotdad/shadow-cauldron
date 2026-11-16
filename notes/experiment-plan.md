@@ -25,3 +25,8 @@ new experiment accurately. Do not claim old threshold coverage from ThresholdMas
 Use uncluttered subjects, clean image pixels, embedded PNG provenance and external
 receipts. Show actual source/masks and unmasked controls when relevant. Keep prior
 results and user judgments. Local Comfy stays running between experiments.
+
+Round two now has component evidence for every family above, with at least three
+prompts per family. See round-two.md for exact coverage, findings and limits.
+Historical threshold/Perlin is an adaptation rather than old-runtime reproduction.
+Moving-mask frames and parameter traversals are not temporal-model video evidence.

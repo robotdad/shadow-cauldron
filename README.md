@@ -10,6 +10,7 @@ or InvokeAI dependency. Shadow Cauldron was an unfinished attempt to return to t
 - `notes/exploration.md` records the direction agreed in conversation.
 - `notes/experiment-plan.md` tracks agreed coverage of the three Ghoul studies and newer experiments.
 - `notes/threshold-perlin-reference.md` documents the historical formula adaptation.
+- `notes/round-two.md` indexes 335 images, all seven study families, clips and verification.
 - `notes/viewer.md` records the cross-run browsing and review requirements, not yet implemented.
 - `notes/first-session.md` indexes the first 19 images and checks.
 - `notes/controls.md` maps old controls to installed Comfy nodes.
