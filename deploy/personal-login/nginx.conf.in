@@ -17,6 +17,19 @@ http {
     limit_req_zone $binary_remote_addr zone=devices:1m rate=2r/s;
     limit_req_zone $binary_remote_addr zone=studio:1m rate=40r/s;
     limit_req_status 429;
+    # Other services on the same host may set cookies that break strict cookie parsers.
+    map $http_cookie $sc_session {
+        default "";
+        "~(?:^|;[ ]*)__Host-sc=([A-Za-z0-9_-]{43})(?:;|$)" $1;
+    }
+    map $http_cookie $sc_device {
+        default "";
+        "~(?:^|;[ ]*)__Host-sc-device=([A-Za-z0-9_-]{43})(?:;|$)" $1;
+    }
+    map $http_cookie $sc_flow {
+        default "";
+        "~(?:^|;[ ]*)__Host-sc-flow=([A-Za-z0-9_-]{43})(?:;|$)" $1;
+    }
     server {
         listen @IP@:@PORT@ ssl;
         server_name @NAME@;
@@ -32,6 +45,7 @@ http {
         add_header Referrer-Policy no-referrer always;
         proxy_set_header Host $http_host;
         proxy_set_header Connection close;
+        proxy_set_header Cookie "__Host-sc=$sc_session; __Host-sc-device=$sc_device; __Host-sc-flow=$sc_flow";
         proxy_buffering off;
         proxy_redirect off;
         proxy_read_timeout 180s;
@@ -68,6 +82,9 @@ http {
         location /access/ { return 404; }
         location / {
             limit_req zone=studio burst=100 nodelay;
+            proxy_set_header Host $http_host;
+            proxy_set_header Connection close;
+            proxy_set_header Cookie "__Host-sc=$sc_session";
             proxy_pass http://unix:@STUDIO@:;
         }
     }

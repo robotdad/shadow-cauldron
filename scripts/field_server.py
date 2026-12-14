@@ -436,7 +436,7 @@ class Handler(SimpleHTTPRequestHandler):
                 except (ValueError,AttributeError,TypeError):
                     token=None
                 if not token:
-                    return self.reply(dict(error="Sign-in failed. Check membership and NAS access, or retry later."),403)
+                    return self.reply(dict(error="Sign-in failed. Check your username and password or try again later."),403)
                 self.send_response(204)
                 self.send_header("Set-Cookie","sc_member="+token+"; HttpOnly; SameSite=Strict; Path=/")
                 return self.end_headers()

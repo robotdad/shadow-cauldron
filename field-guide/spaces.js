@@ -44,7 +44,7 @@ function studioMenu(nav){
  const panel=document.createElement('dialog')
  panel.className='space-dialog'
  panel.innerHTML='<form method="dialog"><button aria-label="Close">×</button></form><small></small><h2>Studios</h2><a href="/">◇ Personal<span>Only you can see these fields.</span></a><a href="/shared/">◈ Shared<span>Everyone in this studio can view, download and branch. New fields and prompts here are shared.</span></a>'
- panel.querySelector('small').textContent=space.user+' · '+(space.provider==='development'?'Temporary studio. Fields disappear on exit.':space.readonly?'Read-only preview':space.provider==='host'?'Host account':space.member?'NAS account':'Local workspace')
+ panel.querySelector('small').textContent=space.user+' · '+(space.provider==='development'?'Temporary studio. Fields disappear on exit.':space.readonly?'Read-only preview':space.provider==='host'||space.member?'Studio member':'Local workspace')
  panel.querySelectorAll('a')[space.shared?1:0].setAttribute('aria-current','page')
  if(space.member){
   const sessions=new BroadcastChannel('cauldron-account')

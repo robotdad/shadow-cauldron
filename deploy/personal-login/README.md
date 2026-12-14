@@ -41,3 +41,9 @@ location = /access/artist {
 - Treat devices.db and backups as sensitive. The database holds passkey public keys, user handles and hashed device tokens. A return rotates the token without extending its original expiry. The studio revoke command clears active studio sessions and pending codes only. To deprovision a member, also remove the broker mapping, stop and disable the member's grant and delivery sockets and services, clear the member's devices, keys and users rows while the broker is stopped, and restart the broker and studio with updated mappings before reusing any account name.
 
 Enable shadow-web.service and verify the TLS certificate from a client. Test sign-in, both studios and sign-out from Shared. Do not expose this pilot to the internet. This flow uses an authenticated personal share and the OS account issuer. It does not provide native UGOS desktop single sign-on.
+
+## Browser regression check
+
+Cookies from other applications on the same hostname can reach this proxy, even on a different port. The proxy filters incoming cookies before forwarding them. Keep the exact names and 43-character token format in sync with the issuers.
+
+In a disposable browser profile, open /login?manage=1 and set a synthetic cookie named lang[host] with value example and path / using the browser's storage inspector. Sign in with a test account. Verify /auth/status succeeds and the passkey controls appear. Open the studio, switch to Shared and sign out. Repeat with a remembered passkey, clear just the __Host-sc session cookie, and open / to verify automatic return. Remove the test key and sign out. Never copy live cookies into a test.

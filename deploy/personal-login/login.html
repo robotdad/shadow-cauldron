@@ -9,11 +9,11 @@
 <form id="login" hidden method="post">
 <label><input type="checkbox" id="remember">Remember this device for 30 days</label>
 <button type="button" id="passkey">Sign in with a passkey</button>
-<label>NAS username<input name="account" autocomplete="username webauthn" maxlength="48" autocapitalize="none" spellcheck="false" required></label>
-<label id="password">NAS password<input name="password" autocomplete="current-password" type="password" maxlength="256" required></label>
+<label>Username<input name="account" autocomplete="username webauthn" maxlength="48" autocapitalize="none" spellcheck="false" required></label>
+<label id="password">Password<input name="password" autocomplete="current-password" type="password" maxlength="256" required></label>
 <label hidden id="code">Studio access code<input name="code" autocomplete="one-time-code" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX"></label>
 <button id="submit" class="alt">Sign in</button>
-<span id="hint">Your NAS verifies your password. Shadow Cauldron does not save it.</span>
+<span id="hint">Use the username and password you were given for this studio.</span>
 <button id="fallback" class="text" type="button">Use a personal-folder code</button>
 </form>
 <section id="settings" hidden>
@@ -34,7 +34,8 @@ let mode='password',busy=false
 async function api(action,data={}){
  const r=await fetch('/auth/'+action,{method:'POST',headers:{'X-Field':'1','Content-Type':'application/json'},body:JSON.stringify(data)})
  if(r.status===429)throw Error('Please wait a minute and try again.')
- if(!r.ok)throw Error(action==='password'?'NAS sign-in failed. Check your details or use a personal-folder code.':action==='code'?'Invalid or expired code. Request a new one.':'Could not verify this request. Sign in again to continue.')
+ if(r.status===401&&action==='status')throw Error('Your browser did not return a valid session. Allow cookies for this site, then sign in again.')
+ if(!r.ok)throw Error(action==='password'?'Sign-in failed. Check your username and password or use a personal-folder code.':action==='code'?'Invalid or expired code. Request a new one.':'This action could not be completed. Refresh the page and try again.')
  return r.json()
 }
 async function run(fn){
@@ -61,8 +62,8 @@ function choose(next){
  fields.account.readOnly=mode==='code'
  fields.password.value=fields.code.value=''
  $('submit').textContent=mode==='request'?'Send code':'Sign in'
- $('fallback').textContent=mode==='password'?'Use a personal-folder code':'Use NAS password'
- $('hint').textContent=mode==='password'?'Your NAS verifies your password. Shadow Cauldron does not save it.':mode==='code'?'Open Shadow Cauldron / Sign in.txt in your personal folder. The code works once for two minutes.':'A code will be delivered to your private NAS folder.'
+ $('fallback').textContent=mode==='password'?'Use a personal-folder code':'Use password'
+ $('hint').textContent=mode==='password'?'Use the username and password you were given for this studio.':mode==='code'?'Open Shadow Cauldron / Sign in.txt in your personal folder. The code works once for two minutes.':'Look for the code in your personal folder.'
 }
 async function settings(){
  const data=await api('status')
@@ -120,7 +121,7 @@ form.onsubmit=e=>{
  e.preventDefault()
  run(async()=>{
   const account=fields.account.value.trim().toLowerCase()
-  if(!/^[a-z0-9][a-z0-9._-]{0,47}$/.test(account))throw Error('Enter your NAS username.')
+  if(!/^[a-z0-9][a-z0-9._-]{0,47}$/.test(account))throw Error('Enter your username.')
   if(mode==='request'){
    const response=await fetch('/access/'+account,{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:'{}'})
    if(!response.ok&&response.status!==404)throw Error('Could not send a code. Please try again shortly.')

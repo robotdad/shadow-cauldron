@@ -5,15 +5,15 @@ body{margin:0;display:grid;place-items:center;min-height:100svh;background:radia
 form{width:min(83vw,360px)}small{letter-spacing:3px;color:#a7cebb}h1{font:38px Georgia}input,button{box-sizing:border-box;display:block;width:100%;background:#141918;border:1px solid #68685a;border-radius:5px;color:inherit;padding:13px;font:inherit;margin:7px 0 19px}button{cursor:pointer;color:#241b13;background:#f2c77f}p{font-size:14px;line-height:1.5;color:#cccbc0}
 </style>
 <form method="post"><small>✧ SHADOW CAULDRON</small><h1>Open your studio</h1>
-<p>Use your invited NAS account. Your personal fields stay private until you share a copy.</p>
-<label>NAS username<input name="user" autocomplete="username" required></label>
+<p>Sign in with the account you were given for this studio. Your personal fields stay private until you share a copy.</p>
+<label>Username<input name="user" autocomplete="username" required></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
 <button>Sign in</button><p role="alert"></p></form>
 <script>
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault()
  const form=e.target,button=form.querySelector('button'),status=form.querySelector('[role=alert]')
- button.disabled=true;status.textContent='Checking NAS access…'
+ button.disabled=true;status.textContent='Signing in…'
  try{
   const result=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(Object.fromEntries(new FormData(form)))})
   if(result.ok)location.reload()
