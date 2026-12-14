@@ -17,6 +17,7 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
 ROOT = Path(__file__).resolve().parents[1]
+LIBRARY = Path(os.environ.get("SHADOW_LIBRARY_ROOT", ROOT)).expanduser().resolve()
 RUNTIME = Path(os.environ.get("SHADOW_COMFY", ROOT.parent.parent / "comfyui-local")).resolve()
 FORGE = Path(os.environ.get("SHADOW_CHECKPOINTS", "C:/source/stable-diffusion-webui-forge/models/Stable-diffusion")).resolve()
 

@@ -25,19 +25,22 @@ py -3.12 -m venv .venv
 **All platforms**
 
 ~~~sh
-python -m pip install -r requirements-studio.txt
-python scripts/check_studio.py
-python scripts/init_studio.py
-python scripts/field_server.py
+python -m pip install .
+shadow-cauldron init
+shadow-cauldron serve
 ~~~
 
 Open [Shadow Cauldron](http://127.0.0.1:8191/). Open **Fields**, select one of the six geometric studies, choose **Print room**, change a color, then **Save to field**. Use **Edit print** to revisit the recipe. Choose **Geometry** to construct a new plate. SDXL actions require the [optional worker setup](AGENTS.md#optional-local-sdxl-on-windows).
 
-Initialize only once. On subsequent launches activate the environment and run `python scripts/field_server.py`. The starter field is separate from the private research library. Never initialize over an existing archive. Study and video links below refer to the original installation.
+Initialize only once. On subsequent launches activate the environment and run `shadow-cauldron serve` from any directory. The installed app stores the catalog, settings and fields under `~/.shadow-cauldron`, separate from installed code. Use `shadow-cauldron --home "/path/to/library" serve` to select another library. Supply the same option before `init` for a new library or before `worker` when running a configured SDXL worker.
+
+For a disposable studio, run `shadow-cauldron dev` and open [port 8194](http://127.0.0.1:8194/). Its fields disappear on exit. For live frontend development use `python scripts/dev_studio.py` in the checkout. Direct source launchers still use the checkout library by default. Keep one server and one worker per library.
+
+The starter field is separate from the private research library. Never initialize over an existing archive. Study and video links below refer to the original installation.
 
 ### Platform support
 
-The CPU studio and local queue have Windows and Linux tests. macOS has not been verified. The optional Windows launchers in [scripts/windows](scripts/windows) use the ComfyUI environment by default. Windows NAS sign-in and the [Linux hosted pilot](notes/host-auth.md) use separate account providers. SDXL inference has been verified on the Windows reference workstation.
+The same wheel installed on Windows, Ubuntu under WSL and Apple Silicon macOS with Python 3.12. The installed Linux and Mac studios saved a CPU print, reopened it after restart and created a child field. Windows checks covered installed initialization and the source studio, including simulated queue operations. The optional Windows launchers in [scripts/windows](scripts/windows) use the ComfyUI environment by default. Windows NAS sign-in and the [Linux hosted pilot](notes/host-auth.md) use separate account providers. SDXL inference has been verified on the Windows reference workstation.
 
 ## Research history
 
@@ -162,7 +165,7 @@ Saved incantations, names and links back to the recipe live in this browser on t
 
 ## Field storage and Curiosities
 
-Studio → **Storage on this computer** shows the configured destinations. The default is local `runs/fields`. Keep personal paths in the ignored `shadow.local.json` beside this README. See [the example](config/shadow.example.json). Every key is optional. Edit the existing file rather than overwriting it. Restart the studio when the queue is idle. The worker and model directories stay where they are.
+Studio → **Storage on this computer** shows the configured destinations. The default is local `runs/fields`. Keep personal paths in `shadow.local.json` in the library directory (beside this README for source launches). See [the example](config/shadow.example.json). Every key is optional. Edit the existing file rather than overwriting it. Restart the studio when the queue is idle. The worker and model directories stay where they are.
 
 - `fields` chooses an existing dedicated folder for new field directories including images, thumbnails, graphs, inputs and receipts. Use an absolute path accessible to the studio process, such as `//server/share/Shadow Cauldron/fields`. `SHADOW_FIELDS` overrides it. Leave it unset for local storage. ComfyUI's own output, working inputs, the original catalog and draft links stay local.
 - The original local fields remain available. When switching away from another location keep it in `archives`, a list of previous field folders. A field ID must occur only once. Old field and image links are independent of the drive. These directories are trusted, single-studio storage. Do not point multiple running servers at them. Complete the queue before changing paths. If a configured folder is missing, reconnect it before starting. No files are migrated. An outage during a render can interrupt it. Inspect receipts before retrying.

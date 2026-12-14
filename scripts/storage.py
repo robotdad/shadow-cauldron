@@ -4,9 +4,9 @@ import os
 import re
 from pathlib import Path
 
-from sweep import ROOT
+from sweep import LIBRARY
 
-CONFIG = ROOT / "shadow.local.json"
+CONFIG = LIBRARY / "shadow.local.json"
 FIELD_ID = re.compile(r"field-[0-9a-f]{12}")
 
 
@@ -101,4 +101,4 @@ class FieldStorage:
 
 
 CONFIGURATION = settings()
-STORE = FieldStorage(ROOT, CONFIGURATION)
+STORE = FieldStorage(LIBRARY, CONFIGURATION)

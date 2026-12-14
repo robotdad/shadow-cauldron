@@ -49,9 +49,13 @@ def refresh():
                 remember(queue.read(STORE,j["id"]))
 
 
+def catalog_path():
+    return STORE.project / "field-guide" / "catalog.js"
+
+
 def load():
     STORE.local.mkdir(parents=True, exist_ok=True)
-    catalog = json.loads((HOME / "catalog.js").read_text(encoding="utf-8").removeprefix("const studies="))
+    catalog = json.loads(catalog_path().read_text(encoding="utf-8").removeprefix("const studies="))
     for k, rows in catalog.items():
         if isinstance(rows, list):
             for x in rows:
@@ -622,7 +626,9 @@ class Handler(SimpleHTTPRequestHandler):
                     row["error"]="Generation failed. Ask the host to check the worker."
             return self.reply(data)
         path = Path(self.translate_path(self.path)).resolve()
-        if path==HOME/"catalog.js" and sc.area!="owner":
+        if path==HOME/"catalog.js":
+            if sc.area=="owner":
+                return self.send_bytes(catalog_path().read_bytes(),"text/javascript")
             rows=[x for x in FILES.copy().values() if x["k"]=="seedplates"]
             return self.send_bytes(("const studies="+json.dumps(dict(seedplates=rows))).encode(),"text/javascript")
         if not allowed(path) or not path.is_file():
@@ -648,7 +654,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1",8191), Handler)
-    if not (HOME / "catalog.js").exists():
+    if not catalog_path().exists():
         raise SystemExit("Missing field catalog. For a new library run scripts/init_studio.py. For an existing one restore the catalog.")
     load()
     for x in sharing.starters(STORE):

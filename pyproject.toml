@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "shadow-cauldron"
+version = "0.1.0"
+description = "A local studio for branching image experiments"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.txt"]
+requires-python = ">=3.12"
+dependencies = ["numpy==2.5.4", "Pillow==13.0.0"]
+
+[project.scripts]
+shadow-cauldron = "shadow_cauldron.cli:main"
+
+[tool.hatch.build]
+include = [
+  "/src/shadow_cauldron/*.py",
+  "/field-guide/compose.js",
+  "/field-guide/field.html",
+  "/field-guide/field.js",
+  "/field-guide/geometry.html",
+  "/field-guide/geometry.js",
+  "/field-guide/guide.js",
+  "/field-guide/index.html",
+  "/field-guide/live.js",
+  "/field-guide/pair.html",
+  "/field-guide/print.html",
+  "/field-guide/print.js",
+  "/field-guide/shell.js",
+  "/field-guide/signin.html",
+  "/field-guide/spaces.js",
+  "/field-guide/studio.css",
+  "/field-guide/studio.html",
+  "/field-guide/studio.js",
+  "/scripts/collect_art.py",
+  "/scripts/composition.py",
+  "/scripts/dev_studio.py",
+  "/scripts/field_client.py",
+  "/scripts/field_queue.py",
+  "/scripts/field_server.py",
+  "/scripts/field_spec.py",
+  "/scripts/field_worker.py",
+  "/scripts/geometry.py",
+  "/scripts/host_auth.py",
+  "/scripts/hosted_server.py",
+  "/scripts/init_studio.py",
+  "/scripts/lab_nodes.py",
+  "/scripts/nas_login.py",
+  "/scripts/printroom.py",
+  "/scripts/round_two.py",
+  "/scripts/sharing.py",
+  "/scripts/storage.py",
+  "/scripts/studio_access.py",
+  "/scripts/studios.py",
+  "/scripts/sweep.py",
+]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
+"scripts" = "shadow_cauldron/scripts"
+"field-guide" = "shadow_cauldron/field-guide"

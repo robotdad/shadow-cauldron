@@ -3,18 +3,19 @@ import json
 from PIL import Image
 
 import printroom
-from sweep import ROOT, save_json, sha256
+from sweep import LIBRARY, save_json, sha256
 
 
 def initialize():
-    catalog = ROOT / "field-guide/catalog.js"
-    target = ROOT / "runs/fields/starter"
-    if catalog.exists() or target.exists() or any((ROOT / "runs/fields").glob("*/field.json")):
+    catalog = LIBRARY / "field-guide/catalog.js"
+    target = LIBRARY / "runs/fields/starter"
+    if catalog.exists() or target.exists() or any((LIBRARY / "runs/fields").glob("*/field.json")):
         raise SystemExit("Existing library detected. Use a fresh checkout for a starter library.")
+    catalog.parent.mkdir(parents=True, exist_ok=True)
     rows = plates(target)
     with catalog.open("x", encoding="utf-8") as file:
         file.write("const studies=" + json.dumps({"starter":rows}))
-    print(f"Created {len(rows)} geometry studies. Start scripts/field_server.py with this Python.")
+    print(f"Created {len(rows)} geometry studies in {LIBRARY}")
 
 
 def plates(target):

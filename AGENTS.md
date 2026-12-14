@@ -13,6 +13,12 @@ Read README.md first. Use [the UX review](notes/shadow-cauldron-ux.md) for desig
 
 The CPU studio uses Python 3.12, Pillow and NumPy. No model, GPU, Node build or historical archive is needed for the starter field. See README.md for commands. Use the starter initializer only in a fresh checkout. It creates six procedural images under runs/fields/starter and an ignored field-guide/catalog.js. It refuses an existing catalog, starter or live manifest. If a catalog goes missing in an existing installation, recover its backup. The historical build.cjs requires original SDXL and sibling LTX records. Do not run it on a starter library.
 
+## Installed CLI and packaging
+
+Build with `uv build --no-sources --python 3.12`. Inspect both archives in dist before distribution. The allowlist in pyproject.toml maps scripts and static assets into the installed package. Keep the dependency pins aligned with requirements-studio.txt. Use a regular wheel install for the CLI and run the source scripts directly for development.
+
+Test the wheel in a fresh environment. On macOS or Linux, activate it and run `python scripts/check_install.py` with loopback port 8191 free. This checks initialization, overwrite refusal, HTTP assets, printing, restart and branching. On Windows use a disposable directory with `shadow-cauldron --home PATH init` and run the existing studio checks. The installed default library is ~/.shadow-cauldron. Never initialize over a historical checkout or run two processes of the same role on one library.
+
 ## Optional local SDXL on Windows
 
 The tested reference workstation uses an RTX 4080 with 16 GiB of VRAM, 768 × 768 images, Python 3.12.12, PyTorch 2.14.1+cu130 and ComfyUI revision `e9afbccc2669677076feb08e52658f129cd8c12b`. This describes one working system. It is not a minimum hardware specification or a portability guarantee.

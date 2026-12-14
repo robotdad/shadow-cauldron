@@ -1,0 +1,1 @@
+"""Shadow Cauldron studio launcher."""

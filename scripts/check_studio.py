@@ -20,7 +20,7 @@ def verify():
         env = dict(os.environ, SHADOW_COMFY=str(studio / "absent runtime"),
                    SHADOW_CHECKPOINTS=str(studio / "absent models"))
 
-        for key in ("SHADOW_FIELDS","SHADOW_CURIOSITIES","CURIOSITIES_LIBRARY"):
+        for key in ("SHADOW_LIBRARY_ROOT","SHADOW_FIELDS","SHADOW_CURIOSITIES","CURIOSITIES_LIBRARY"):
             env.pop(key,None)
 
         def run(*args, check=True):

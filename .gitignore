@@ -10,3 +10,6 @@ notes/*.log
 /shadow.local.json
 
 /deploy/local/
+/dist/
+/build/
+*.egg-info/
