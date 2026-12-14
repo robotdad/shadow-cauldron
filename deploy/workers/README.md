@@ -13,9 +13,17 @@ The Linux studio coordinates generation through POST /render/v1 on its HTTPS ori
 
 For a Windows worker using an existing ComfyUI window, run scripts/windows/Start-RemoteWorker.ps1 with -Config pointing to the private file. It defaults to ShadowCauldron/render/worker.json under LOCALAPPDATA. Keep it running while you want this workstation available. This is separate from Start-Worker.ps1, which handles the local library.
 
+## Optional small peer on Linux
+
+The default Spark launcher requires an idle GPU. A separately qualified host can set SHADOW_PEER_PROFILE in both Shadow user units to the same private JSON path. Use the exact hostname in host, the approved user unit in unit, a loopback /ready port in port, and the exact loaded small model ID in model. This profile is specific to the supported readiness contract and unified cgroup layout. It refuses unidentified peers, absent model verification and ambiguous observations.
+
+Use a shadow-comfy.service drop-in with MemoryHigh=24G, MemoryMax=32G and MemorySwapMax=0 for this profile. Keep the creative worker lock. The optional supervisor checks host headroom, the exact service cgroups, model identity, CUDA process membership and memory. It stops its own child on observation failure, a different GPU job, peer growth to 8 GiB, Shadow reaching 24 GiB or available host memory below 48 GiB. Keep the 96 GiB launch threshold. These are sampled controls. They cannot guarantee GPU isolation or interactive latency.
+
+Run scripts/check_admission.py, measure an isolated baseline, repeat with the peer and verify ordinary and custom sampler jobs before enabling normal pulls. Stop only the dedicated Shadow instance when idle. To return to exclusive admission remove the profile settings from both units and reload the user manager.
+
 ## Operation
 
-Choose Auto or a machine when starting or branching a field. A pin waits for that machine. Auto selects an admitted worker with compatible model and sampler, preferring faster recent render times and warm runtimes. Each field stays together. Administration â†’ Workers shows recent heartbeats, queue depth, model, field ID and time per image. Availability is refreshed while the page is open.
+Choose Auto or a machine when starting or branching a field. A pin waits for that machine. Auto selects an admitted worker with compatible model and sampler, preferring faster recent render times and warm runtimes. Each field stays together. Administration Ã¢â€ â€™ Workers shows recent heartbeats, queue depth, model, field ID and time per image. Availability is refreshed while the page is open.
 
 Agents heartbeat during rendering. The coordinator checks the attempt ID and image hash and acknowledges retries by index. Expired leases interrupt the field without reassigning possibly submitted prompts. Inspect the worker's lease, per-cell intent, submission and history receipts before retrying. Stop after current retains completed images. A restart does not automatically reconcile ambiguous submissions.
 

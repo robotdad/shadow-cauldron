@@ -63,6 +63,9 @@ class Client:
     def admitted(self):
         if not self.service:
             return False
+        if os.environ.get("SHADOW_PEER_PROFILE"):
+            from worker_admission import admit
+            return admit()
         apps=subprocess.check_output(["nvidia-smi","--query-compute-apps=pid",
                                       "--format=csv,noheader"],timeout=6)
         free=int(Path("/proc/meminfo").read_text().split("MemAvailable:")[1].split()[0])
@@ -127,7 +130,10 @@ class Client:
             self.request("finish",**claim)
         except Exception as exc:
             print("Field interrupted",j["id"],type(exc).__name__,flush=True)
-            self.request("fail",**claim)
+            # A lost Comfy connection can leave a submitted graph in flight.
+            # Let the coordinator expire that lease without redispatching.
+            if not isinstance(exc,(OSError,http.client.HTTPException)):
+                self.request("fail",**claim)
         finally:
             done.set()
             t.join(timeout=30)
