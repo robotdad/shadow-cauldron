@@ -23,7 +23,7 @@ Run scripts/check_admission.py, measure an isolated baseline, repeat with the pe
 
 ## Operation
 
-Choose Auto or a machine when starting or branching a field. A pin waits for that machine. Auto selects an admitted worker with compatible model and sampler, preferring faster recent render times and warm runtimes. Each field stays together. Administration Ã¢â€ â€™ Workers shows recent heartbeats, queue depth, model, field ID and time per image. Availability is refreshed while the page is open.
+Choose Auto or a machine when starting or branching a field. A pin waits for that machine. Auto selects an admitted worker with compatible model and sampler, preferring faster recent render times and warm runtimes. Each field stays together. Administration / Workers shows recent heartbeats, queue depth, model, field ID and time per image. Availability is refreshed while the page is open.
 
 Agents heartbeat during rendering. The coordinator checks the attempt ID and image hash and acknowledges retries by index. Expired leases interrupt the field without reassigning possibly submitted prompts. Inspect the worker's lease, per-cell intent, submission and history receipts before retrying. Stop after current retains completed images. A restart does not automatically reconcile ambiguous submissions.
 
