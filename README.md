@@ -2,7 +2,11 @@
 
 A local studio for branching image experiments. Choose an image, explore variations in a field, then follow one result into another field. Geometry and Print room work on the CPU. SDXL adds image generation through a separate Python worker and ComfyUI.
 
-The original research directory and local URLs retain the name diffusion-experiments. See [agent and model setup](AGENTS.md), [UX review and incantations](notes/shadow-cauldron-ux.md), [publication review](notes/publication-review.md) and [local API](notes/field-api.md). This is a working research build. Hosted providers, remote workers and off-machine access remain proposals.
+**Start with the CPU studio below.** You can create a field, choose an image and branch from it without a GPU, model download or account. The [MIT license](LICENSE) covers the studio source. Models and generated collections are separate.
+
+This is a research build. The [Linux pilot](notes/host-auth.md) supports personal and shared studios on a private network, with [optional passkeys](deploy/personal-login/README.md). Remote generation workers and automatic updates are still planned. Keep the workstation services on loopback.
+
+See [agent and model setup](AGENTS.md), [design notes](notes/shadow-cauldron-ux.md) and the [local API](notes/field-api.md). Local URLs retain the original research directory name, diffusion-experiments.
 
 ## New CPU studio
 
@@ -211,7 +215,7 @@ Check `GET /api/worker` for worker presence and the workstation-wide active coun
 
 `python scripts/check_queue.py` exercises coordination in a disposable library. `python scripts/check_live_worker.py --render` makes **four real images** in two new personal fields, verifies their receipts and links, and leaves both in the library. It requires an idle worker. Never repeat an uncertain submission without inspecting its saved field first.
 
-See [deployment and worker plan](notes/deployment.md) for the proposed move to Borges.
+See [deployment and worker plan](notes/deployment.md) for the proposed connection between the hosted studio and GPU workers.
 
 ## Hosted pilot and disposable development
 

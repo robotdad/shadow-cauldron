@@ -4,12 +4,14 @@
 
 One workstation runs the web process, one field worker and a separate loopback ComfyUI service. The worker needs the studio's files and local Comfy input directory. Web and worker use a local operating system lock and atomic manifest replacement. This protocol only coordinates processes on one host in one checkout. Do not use the file queue to connect computers.
 
+The [Linux pilot](host-auth.md) runs separately with its own library. Members can sign in, share work and branch from shared images. Connecting that library to a remote GPU worker is the next deployment milestone.
+
 ## Proposed release workflow
 
 Develop on Ducasse. Keep the normal local test cycle fast. Use isolated synthetic data for migrations, destructive tests and experiments with new storage formats. A preview server on the NAS is optional for changes that require testing the real environment.
 
 1. Before publication, audit tracked files and Git history for private records, machine paths, media and licenses. Keep credentials, user configuration, generated catalogs, runs and model weights outside all source and image build contexts.
-2. Use the private GitHub repository for source. The planned built-in updater will check for stable releases automatically, verify the selected revision and build locally on Borges from an allowlist. Keep worker code separate from GPU libraries and weights. No GitHub-hosted image builds are required.
+2. Use the public GitHub repository for source. The planned built-in updater will check for stable releases automatically, verify the selected revision and build locally on Borges from an allowlist. Keep worker code separate from GPU libraries and weights. No GitHub-hosted image builds are required.
 3. Ship a companion with the application to test a candidate, wait for active experiments to finish, replace the studio and roll back on failed health checks. Keep repository access read-only on the NAS and Docker administration outside the web process. Verify the persistent mounts, permissions and backup restore before the first rollout.
 4. Back up state before schema changes. Prefer additive migrations. Verify sign-in, isolation, queue health, historical links, a print and a small GPU branch. Keep the previous image digest for rollback. A database restore needs a separate plan if a migration is incompatible with the previous application.
 5. Keep both current loopback interfaces private. The existing operator endpoint grants owner access. The Windows SMB login helper also requires replacement or a dedicated identity service before a Linux deployment. Provide one authenticated HTTPS origin with member permissions, independent of Ducasse. Qualify access before inviting collaborators.
