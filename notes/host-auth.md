@@ -12,6 +12,14 @@ For an occasional inspection from a development machine, open the hosted URL in 
 
 Run `python scripts/check_hosted.py` as a non-root Linux user with the studio dependencies. This exercises the container source allowlist, real local peer credentials, HTTP over Unix sockets, a CPU print, sharing, read-only access, restart and reassignment rejection. It does not install a proxy or test a container. Run `python scripts/check_dev.py` on the development host. Append the path to a Chromium headless executable to render both studios.
 
+## Compare two regular members
+
+Every account listed in the hosted configuration is a regular member. Host group membership never grants application operator privileges. Use distinct studio IDs even for accounts belonging to the same person. An account absent from the mapping cannot redeem its own host identity. The workstation operator stays local.
+
+After building the Compose image, run `python3 scripts/check_members.py shadow-cauldron-studio` on the Docker host (use the actual image name for a different Compose project). This launches a separate container with two synthetic Unix identities, no network or host mounts and a temporary library. It checks that each member can save privately, that neither can read the other's original, thumbnail or metadata, that each can branch the same shared snapshot and that a third UID is denied. The test stops its own container on exit.
+
+For a manual comparison, use separate browser profiles. Each person can create a private print and share a copy. Open Shared, branch the same copy from each profile and compare the two results. Shared branches stay in Shared. Keep private observations out of the shared prompt.
+
 ## Single-host Compose pilot
 
 Use a clean Linux checkout and run `docker compose -f deploy/compose.yaml config -q`. Review the build context in `deploy/Dockerfile.dockerignore` before building. Only the web app and studio dependencies belong in this image. It has a read-only root, no network, no published ports and no GPU access.
@@ -20,10 +28,10 @@ Provision these under the ignored `deploy/local/` directory on a private local f
 
 - `data/` must be empty on first use, owned by the service and mode 0700. Keep the marker, bindings and all field files together when backing up.
 - `sockets/` must be owned by the service and mode 0750. Restrict group membership to the trusted local proxy and pilot participants. Both sockets are group-accessible. The HTTP socket still needs authentication. Check UID translation across the container boundary, especially with Docker user namespaces. Verify an unlisted account is denied. Do not forward the account socket through another process.
-- `config.json` must be administrator-managed, readable by the service and outside version control. Use the exact canonical HTTPS origin with no trailing slash. Example with a fictitious non-root host UID and a stable studio ID
+- `config.json` must be administrator-managed, readable by the service and outside version control. Use the exact canonical HTTPS origin with no trailing slash. Example with two fictitious host UIDs and stable studio IDs
 
 ```json
-{"origin":"https://studio.example.test","accounts":{"1201":"artist-a"}}
+{"origin":"https://studio.example.test","accounts":{"1201":"artist-a","1202":"artist-b"}}
 ```
 
 Never list the proxy or service account. The kernel supplies the caller's UID through [Linux peer credentials](https://man7.org/linux/man-pages/man7/unix.7.html). A host UID is distinct from a NAS application ID. Verify the account on the host. Remove its mapping and restart **before** deleting an account or reusing a UID. Bindings prevent configuration reassignment but cannot detect another person inheriting the same OS UID. Use one instance. Stop before changing configuration, restoring backups or migrating identities.
