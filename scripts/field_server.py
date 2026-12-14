@@ -28,6 +28,7 @@ HOST = "127.0.0.1:8191"
 URL = "/diffusion-experiments/field-guide/field.html"
 LOCK = threading.RLock()
 JOBS = {}
+RENDER = None
 FILES = {}
 
 
@@ -161,7 +162,7 @@ def resolve(url):
     k = run
     while k in JOBS:
         j = JOBS[k]
-        chain.append({key:v for key,v in j.items() if key!="images"})
+        chain.append({key:v for key,v in j.items() if key not in ("images","_until","_attempt")})
         k = j["parentRun"]
     return dict(run=run, draft=draft, image=FILES.get(file), images=[] if file else rows, lineage=chain[::-1])
 
@@ -186,6 +187,10 @@ def normalize(d):
     allowed_keys={"file","hash","mode","prompt","denoise","mask","plate","mix","axis","values","rowAxis","rowValues"}
     if d.get("mode")=="prompt":
         allowed_keys={"mode","prompt","negative","base","axis","values","rowAxis","rowValues"}
+    if RENDER and "target" in d:
+        allowed_keys.add("target")
+        if d["target"]!="auto" and d["target"] not in RENDER.config:
+            raise ValueError("Unknown worker")
     if set(d)-allowed_keys:
         raise ValueError("Unexpected field options.")
     return d
@@ -271,7 +276,11 @@ def start(d):
     with LOCK:
         d = normalize(d)
         x, axes = spec(d)
-        if not (queue.spool(STORE)/"configured").is_file():
+        if RENDER is not None:
+            if not RENDER.config:
+                raise ValueError("No generation workers configured.")
+            axes.update(target=d.get("target","auto"),requiresLab=x.get("params",{}).get("noise_kind")=="geometry")
+        elif not (queue.spool(STORE)/"configured").is_file():
             raise ValueError("Start the SDXL worker with python scripts/field_worker.py in the ComfyUI environment after setting up ComfyUI. See AGENTS.md. Geometry and Print room work on CPU.")
         key = "field-" + uuid.uuid4().hex[:12]
         path = STORE.create(key)
@@ -375,7 +384,7 @@ def print_request(data):
 
 
 def allowed(path):
-    guide = {"spaces.js","studio.html","studio.js","studio.css","shell.js","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","field.css","guide.js","catalog.js","index.html"}
+    guide = {"workers.html","spaces.js","studio.html","studio.js","studio.css","shell.js","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","field.css","guide.js","catalog.js","index.html"}
     if path.parent == HOME and path.name in guide:
         return True
     scene = ROOT.parent / "creative-intelligence/ancient-alive/scene-02"
@@ -580,6 +589,13 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Location", sc.prefix+URL.replace("field.html","studio.html"))
             return self.end_headers()
         if route == "/api/worker":
+            if RENDER is not None:
+                admin=sc.user in RENDER.admins and not sc.readonly
+                if route=="/api/worker" and "detail" in parse_qs(urlsplit(self.path).query):
+                    if not admin:
+                        return self.reply({"error":"Admin access required"},403)
+                    return self.reply(RENDER.status(True))
+                return self.reply(RENDER.status())
             state=dict(online=queue.online(STORE),configured=(queue.spool(STORE)/"configured").is_file())
             if sc.operator:
                 with LOCK:
@@ -621,6 +637,8 @@ class Handler(SimpleHTTPRequestHandler):
                 else:
                     data = [dict(j, images=list(j["images"])) for j in jobs]
             for row in data:
+                row.pop("_attempt",None)
+                row.pop("_until",None)
                 row["mine"]=sc.owns(row)
                 if not sc.operator and row.get("error"):
                     row["error"]="Generation failed. Ask the host to check the worker."

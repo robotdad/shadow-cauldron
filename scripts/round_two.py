@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 from PIL.PngImagePlugin import PngInfo
 
-from sweep import ROOT, RUNTIME, FORGE, api, graph, save_json, sha256
+from sweep import COMFY_URL, ROOT, RUNTIME, FORGE, api, graph, save_json, sha256
 
 ROUND = ROOT / 'runs/round-02-main'
 PROMPTS = {
@@ -89,7 +89,7 @@ def submit(run, index, workflow, context):
     for node, filename in [('7', f'images/{index:03d}.png'), ('25', f'noise/{index:03d}.png')]:
         if node in result['outputs']:
             item = result['outputs'][node]['images'][0]
-            with urllib.request.urlopen('http://127.0.0.1:8190/view?' + urllib.parse.urlencode(item), timeout=60) as response:
+            with urllib.request.urlopen(COMFY_URL+'/view?' + urllib.parse.urlencode(item), timeout=60) as response:
                 data = response.read()
             (run / filename).write_bytes(data)
     with Image.open(target) as image:

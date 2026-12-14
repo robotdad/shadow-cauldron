@@ -1,0 +1,20 @@
+# Outbound SDXL workers
+
+The Linux studio coordinates generation through POST /render/v1 on its HTTPS origin. Each trusted worker receives the assigned recipe and the selected parent if applicable. A worker can see that material and retains local render receipts and source images. Only enroll machines you trust with members' private artwork. No shared library mount, inbound worker port or browser login is needed.
+
+## Configuration
+
+- Use the current private LAN proxy template and the updated Dockerfile.dockerignore on the updater host. Include the render pool and worker page in the fixed build allowlist.
+- After initializing the hosted studio, provision a private /data/.workers.json owned by the studio service. Use a keys object mapping lowercase worker names to SHA-256 hex digests of separate random 48-byte URL-safe tokens, and an admins array of studio IDs. Restart while idle. Never add the tokens or rendered settings to source control.
+- On each worker prepare a private worker.json with name, key (the corresponding token), origin (exact HTTPS URL without trailing slash), certificate (SHA-256 hex digest of the independently verified TLS leaf) and state (private local scratch directory). Pin rotation requires updating enrolled workers. Scratch, Comfy input and output directories can contain private material. Protect these and plan retention.
+- Use the verified SDXL checkpoint from AGENTS.md. Set SHADOW_COMFY, SHADOW_CHECKPOINTS, SHADOW_COMFY_INPUT and SHADOW_COMFY_PORT to the local paths and loopback port. For a git checkout the agent reads its revision. For an archived runtime set revision to the verified source commit in worker.json.
+- Run python scripts/remote_worker.py /path/to/worker.json in the Comfy environment. A worker without a service setting uses an existing loopback instance only. Keep local queues idle during qualification. A busy Comfy queue prevents new claims.
+- The systemd user examples assume a dedicated root under ~/.local/share/shadow-cauldron with app, runtime, venv, comfy and the host-managed comfy-worker-guard.py. Register the diffusion_lab node under comfy/custom_nodes. Set service to shadow-comfy.service for on-demand operation. Enable only shadow-render.service. The example requires a cooperating host GPU lock, no foreign CUDA processes and 96 GiB of available system memory. Install only on a host with those controls and the matching supervisor. Do not replace existing inference services.
+
+## Operation
+
+Choose Auto or a machine when starting or branching a field. A pin waits for that machine. Auto selects an admitted worker with compatible model and sampler, preferring faster recent render times and warm runtimes. Each field stays together. Administration → Workers shows recent heartbeats, queue depth, model, field ID and time per image. Availability is refreshed while the page is open.
+
+Agents heartbeat during rendering. The coordinator checks the attempt ID and image hash and acknowledges retries by index. Expired leases interrupt the field without reassigning possibly submitted prompts. Inspect the worker's lease, per-cell intent, submission and history receipts before retrying. Stop after current retains completed images. A restart does not automatically reconcile ambiguous submissions.
+
+Run scripts/check_remote.py for synthetic routing and delivery tests and scripts/check_hosted.py under unprivileged Linux for the hosted boundary. Verify a real prompt and branch on each GPU before relying on it. The signed studio update does not install worker code or model weights.

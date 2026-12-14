@@ -63,7 +63,7 @@ def prepare(x):
             raise ValueError("Unsupported workflow.")
     for node, key in (("8", "source_png_base64"), ("9", "mask_png_base64"), ("13","plate_png_base64")):
         if node in graph:
-            staged = RUNTIME / "input" / graph[node]["inputs"]["image"]
+            staged = comp.input_dir() / graph[node]["inputs"]["image"]
             if staged.read_bytes() != base64.b64decode(data["context"][key]):
                 raise ValueError("Original input differs from the retained image.")
     if runtime_info()["checkpoint_sha256"] != data["runtime"]["checkpoint_sha256"]:

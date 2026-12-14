@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workers · Shadow Cauldron</title>
+<style>
+body{margin:0;color:#f2ead7;background:radial-gradient(ellipse at 80% 0,#203932,transparent 55%),#101514;font:16px/1.6 system-ui;min-height:100vh}
+main{max-width:780px;margin:auto;padding:36px 6vw}header,article{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}a,small{color:#a4daca}small{letter-spacing:.17em}h1,h2{font:normal clamp(38px,6vw,52px) Georgia;margin:30px 0 12px}h2{font-size:29px;margin:0;text-transform:capitalize}article{border-top:1px solid #485651;padding:20px 0}strong{color:#f2cb8d;font-weight:500}p{color:#bbc8bf}article p{flex-basis:100%;margin:0;overflow-wrap:anywhere}#list{margin-top:32px}
+</style>
+<main><header><a href="/">← Studio</a><small>ADMINISTRATION</small><a href="/admin/updates">Updates</a></header>
+<h1>Render workers</h1><p>Auto sends a field to an available SDXL worker. Choose a machine when starting a field to wait for that worker.</p>
+<div id="list"></div><p id="status" role="status">Checking workers…</p></main>
+<script src="spaces.js"></script><script>
+const list=document.getElementById('list'), notice=document.getElementById('status')
+async function refreshWorkers(){
+ try{
+  const r=await studioFetch('/api/worker?detail=1')
+  if(r.status===403){list.replaceChildren();notice.textContent='Only studio administrators can view worker details.';return}
+  if(!r.ok)throw Error()
+  const data=await r.json()
+  list.replaceChildren(...data.workers.map(w=>{
+   const item=document.createElement('article'), title=document.createElement('h2'), state=document.createElement('strong'), detail=document.createElement('p')
+   title.textContent='◇ '+w.name
+   state.textContent=({ready:'Ready',standby:'On demand',busy:'Local queue busy',rendering:'Rendering',offline:'Offline',unavailable:'Waiting for resources'})[w.state]
+   detail.textContent=[w.model?'SDXL base 1.0 · 0.9 VAE':'Model unconfirmed',w.geometry?'Geometry sampler':'',w.job?'Field '+w.job:'',w.queue?'Local queue '+w.queue:'',w.seconds?w.seconds+' s / image':'',w.seen?'Last seen '+new Date(w.seen*1000).toLocaleTimeString():'No heartbeat yet'].filter(Boolean).join(' · ')
+   item.append(title,state,detail);return item
+  }))
+  notice.textContent='Updated '+new Date().toLocaleTimeString()+' · Idle Sparks start only when their GPU and memory checks pass.'
+ }catch{notice.textContent='Could not reach the studio. Retrying…'}
+}
+refreshWorkers()
+setInterval(()=>{if(!document.hidden)refreshWorkers()},10000)
+</script></html>

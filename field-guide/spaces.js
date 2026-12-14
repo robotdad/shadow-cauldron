@@ -61,7 +61,10 @@ function studioMenu(nav){
      const link=document.createElement('a')
      link.href='/admin/updates'
      link.textContent='Administration · Updates'
-     access.after(link)
+     const workers=document.createElement('a')
+     workers.href='/diffusion-experiments/field-guide/workers.html'
+     workers.textContent='Administration · Workers'
+     access.after(link,workers)
     }).catch(()=>{})
   }
   const signout=document.createElement('button')
@@ -75,3 +78,21 @@ function studioMenu(nav){
  document.body.append(panel)
  toggle.onclick=()=>panel.showModal()
 }
+
+function renderTarget(){
+ const select=document.getElementById('renderTarget')
+ return select?{target:select.value}:{}
+}
+if(space.provider==='host'&&!space.readonly)window.addEventListener('DOMContentLoaded',async()=>{
+ const anchor=document.querySelector('#sweepForm footer')||document.getElementById('textError')
+ if(!anchor)return
+ const data=await (await studioFetch('/api/worker')).json()
+ if(!data.workers?.length)return
+ const label=document.createElement('label'), select=document.createElement('select')
+ label.textContent='Render on '
+ select.id='renderTarget'
+ select.add(new Option('Auto · first available','auto'))
+ for(const worker of data.workers)select.add(new Option(worker.name+' · '+worker.state,worker.name))
+ label.append(select)
+ anchor.before(label)
+})

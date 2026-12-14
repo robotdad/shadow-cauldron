@@ -9,6 +9,7 @@ import threading
 from urllib.parse import urlsplit
 
 import field_server as app
+from render_pool import Pool
 from host_auth import COOKIE, HostAuth
 from storage import FieldStorage
 from studios import Studio
@@ -26,6 +27,19 @@ class Handler(app.Handler):
         auth=self.server.auth
         if self.headers.get_all("Host")!=[auth.host]:
             return self.send_error(403)
+        if post and self.path=="/render/v1":
+            name=self.headers.get("X-Worker","")
+            if (self.headers.get("Origin") or self.headers.get("Cookie") or
+                    self.headers.get("Content-Type")!="application/json" or
+                    not app.RENDER.authorize(name,self.headers.get("X-Render-Key",""))):
+                return self.reply({"error":"Denied"},403)
+            try:
+                length=int(self.headers.get("Content-Length",0))
+                if not 0<length<=40*1024*1024:
+                    return self.reply({},413)
+                return self.reply(app.RENDER.handle(name,json.loads(self.rfile.read(length))))
+            except (KeyError,TypeError,ValueError,IndexError,OSError,AttributeError):
+                return self.reply({"error":"Rejected worker request"},409)
         if post and (self.headers.get_all("Origin")!=[auth.origin] or
                      self.headers.get_all("Content-Type")!=["application/json"] or
                      self.headers.get_all("X-Field")!=["1"]):
@@ -123,6 +137,17 @@ def main():
     auth=HostAuth(config["origin"],config["accounts"])
     os.umask(0o077)
     initialize(args.data,auth.accounts)
+    registry=args.data/".workers.json"
+    workers=json.loads(registry.read_text()) if registry.exists() else {}
+    app.RENDER=Pool(app,workers.get("keys",{}))
+    app.RENDER.admins=set(workers.get("admins",[])) & set(auth.accounts.values())
+    def sweep():
+        import time
+        while True:
+            time.sleep(15)
+            with app.LOCK:
+                app.RENDER.expire()
+    threading.Thread(target=sweep,daemon=True).start()
     # Dedicated service-owned directory. Never unlink a live or unknown socket.
     base=args.sockets.resolve(strict=True)
     if base.stat().st_uid!=os.geteuid() or base.stat().st_mode&0o022:

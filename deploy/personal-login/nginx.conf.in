@@ -75,6 +75,15 @@ http {
             client_body_buffer_size 64k;
             proxy_pass http://unix:/run/shadow-auth.sock:;
         }
+        location = /render/v1 {
+            limit_req zone=studio burst=10 nodelay;
+            proxy_set_header Host $http_host;
+            proxy_set_header Connection close;
+            proxy_set_header Cookie "";
+            client_max_body_size 40m;
+            client_body_buffer_size 40m;
+            proxy_pass http://unix:@STUDIO@:;
+        }
         location = /api/login {
             limit_req zone=signin burst=5 nodelay;
             client_max_body_size 256;

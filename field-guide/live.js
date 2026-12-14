@@ -127,7 +127,7 @@ function trail(){
 function progress(j){
  const line=[...jobs.values()].filter(x=>x.status==='queued').reverse()
  const status=j.status==='queued'?'queued · waiting #'+(line.indexOf(j)+1):j.status
- return j.images.length+' / '+total(j)+' · '+status
+ return j.images.length+' / '+total(j)+' · '+status+(j.worker?' · '+j.worker:j.target&&j.target!=='auto'?' · waiting for '+j.target:'')
 }
 function liveDesk(){
  const box=$('liveList');box.replaceChildren()
@@ -332,7 +332,7 @@ $('sweepForm').onsubmit=async e=>{
  e.preventDefault();if(busy)return
  busy=true;count()
  try{
- const result=await request('start',payload())
+ const result=await request('start',{...payload(),...renderTarget()})
  $('sweep').close()
  try{
   if(params.has('seams'))studioStorage.setItem('shadow.seams.'+result.id,'1')

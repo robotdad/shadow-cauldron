@@ -22,9 +22,12 @@ RUNTIME = Path(os.environ.get("SHADOW_COMFY", ROOT.parent.parent / "comfyui-loca
 FORGE = Path(os.environ.get("SHADOW_CHECKPOINTS", "C:/source/stable-diffusion-webui-forge/models/Stable-diffusion")).resolve()
 
 
+COMFY_URL = "http://127.0.0.1:" + str(int(os.environ.get("SHADOW_COMFY_PORT", "8190")))
+
+
 def api(route, payload=None):
     data = None if payload is None else json.dumps(payload).encode()
-    request = urllib.request.Request('http://127.0.0.1:8190/' + route, data=data,
+    request = urllib.request.Request(COMFY_URL+'/' + route, data=data,
                                      headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response)
@@ -148,7 +151,7 @@ def main():
         else:
             raise TimeoutError('Job may still be running. Inspect queue and saved submission before retrying.')
         output = result['outputs']['7']['images'][0]
-        url = 'http://127.0.0.1:8190/view?' + urllib.parse.urlencode(output)
+        url = COMFY_URL+'/view?' + urllib.parse.urlencode(output)
         target = run / 'images' / f'{index:03d}.png'
         with urllib.request.urlopen(url, timeout=60) as response:
             target.write_bytes(response.read())

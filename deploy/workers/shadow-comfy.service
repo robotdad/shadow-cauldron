@@ -1,0 +1,19 @@
+[Unit]
+Description=Shadow Cauldron guarded on-demand ComfyUI
+StartLimitIntervalSec=300
+StartLimitBurst=2
+PartOf=shadow-render.service
+
+[Service]
+Type=simple
+ExecStart=/bin/bash %h/.local/share/shadow-cauldron/app/deploy/workers/start-comfy.sh
+WorkingDirectory=%h/.local/share/shadow-cauldron
+Restart=no
+KillMode=control-group
+TimeoutStopSec=45
+MemoryHigh=80G
+MemoryMax=88G
+MemorySwapMax=0
+OOMPolicy=stop
+Nice=10
+UMask=0077

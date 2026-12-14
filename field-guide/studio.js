@@ -558,7 +558,7 @@ function promptField(){
   el('submitPrompt').disabled=true
   el('textError').textContent=''
   try{
-   const result=await post('start',plan())
+   const result=await post('start',{...plan(),...renderTarget()})
    location.href=url('field',{run:result.id})
   }catch(error){
    el('textError').textContent=error.message

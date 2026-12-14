@@ -82,17 +82,23 @@ def png(img):
     return buf.getvalue()
 
 
+def input_dir():
+    import os
+    from pathlib import Path
+    return Path(os.environ.get("SHADOW_COMFY_INPUT", RUNTIME/"input"))
+
+
 def stage(folder, data):
     import hashlib
     key=hashlib.sha256(data).hexdigest()+".png"
-    dest=RUNTIME/"input"/"fields"/folder
+    dest=input_dir()/"fields"/folder
     dest.mkdir(parents=True,exist_ok=True)
     f=dest/key
     if not f.exists():
         f.write_bytes(data)
     if f.read_bytes()!=data:
         raise ValueError("Input file changed.")
-    return f.relative_to(RUNTIME/"input").as_posix()
+    return f.relative_to(input_dir()).as_posix()
 
 
 def create(j,x,parent,path,mask):

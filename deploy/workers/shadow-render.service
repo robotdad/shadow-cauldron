@@ -1,0 +1,20 @@
+[Unit]
+Description=Shadow Cauldron outbound render agent
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/shadow-cauldron
+Environment=SHADOW_COMFY=%h/.local/share/shadow-cauldron/runtime
+Environment=SHADOW_CHECKPOINTS=%h/.local/share/shadow-cauldron/comfy/models/checkpoints
+Environment=SHADOW_COMFY_PORT=8192
+Environment=SHADOW_COMFY_INPUT=%h/.local/share/shadow-cauldron/comfy/input
+ExecStart=%h/.local/share/shadow-cauldron/venv/bin/python -u -B app/scripts/remote_worker.py worker.json
+Restart=on-failure
+RestartSec=45
+Nice=10
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
