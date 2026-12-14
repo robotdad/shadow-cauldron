@@ -49,6 +49,12 @@ http {
         proxy_buffering off;
         proxy_redirect off;
         proxy_read_timeout 180s;
+        if (-f /etc/shadow-cauldron/update/updating) { return 503; }
+        location = /admin/updates {
+            default_type text/html;
+            charset utf-8;
+            alias /etc/shadow-cauldron/updates.html;
+        }
         location = /login {
             default_type text/html;
             charset utf-8;
@@ -68,10 +74,6 @@ http {
             client_max_body_size 64k;
             client_body_buffer_size 64k;
             proxy_pass http://unix:/run/shadow-auth.sock:;
-        }
-        location ~ ^/(shared/)?diffusion-experiments/field-guide/spaces[.]js$ {
-            default_type application/javascript;
-            alias /etc/shadow-cauldron/spaces.js;
         }
         location = /api/login {
             limit_req zone=signin burst=5 nodelay;

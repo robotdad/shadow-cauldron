@@ -1,0 +1,8 @@
+[Unit]
+Description=Handle Shadow Cauldron administrator requests
+
+[Path]
+PathExistsGlob=@LOCAL@/login/update.*
+
+[Install]
+WantedBy=multi-user.target

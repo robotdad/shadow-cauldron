@@ -38,6 +38,16 @@ class SignIn(unittest.TestCase):
         del current[auth.SESSION]
         self.assertEqual(self.app.process("resume", {}, current, []), {})
 
+    def test_member_cannot_request_updates(self):
+        cookies = SimpleCookie(auth.SESSION + "=one")
+        self.assertEqual(self.app.process("admin", {}, cookies, []), {"updates":False})
+        with self.assertRaises(ValueError):
+            self.app.process("updates", {"action":"rollback"}, cookies, [])
+        self.app.admins = {"artist"}
+        self.assertEqual(self.app.process("admin", {}, cookies, []), {"updates":True})
+        with self.assertRaises(ValueError):
+            self.app.process("updates", {"action":"arbitrary"}, cookies, [])
+
     def test_refusal(self):
         with patch.object(nas, "authenticate", return_value=False) as check:
             for _ in range(5):

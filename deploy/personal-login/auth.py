@@ -55,6 +55,8 @@ class Auth:
         self.host, self.rp = url.netloc, url.hostname
         self.accounts = config["accounts"]
         require(all(re.fullmatch(r"[A-Za-z0-9_-]+", name) for name in self.accounts.values()))
+        self.admins = frozenset(config.get("update_admins", []))
+        require(self.admins <= self.accounts.keys())
         self.pin = config.get("certificate_sha256")
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.executescript("""
@@ -157,6 +159,22 @@ class Auth:
         session, device = read(SESSION), digest(read(DEVICE))
         db = self.db
         db.execute("DELETE FROM devices WHERE expires<=?", (int(time.time()),))
+        if action in ("admin", "updates"):
+            user = self.identify(session)
+            if action == "admin":
+                return {"updates":user in self.admins}
+            require(user in self.admins)
+            request = body.get("action")
+            if request is not None:
+                require(request in ("stable", "manual", "preview", "check", "install", "rollback"))
+                flag = Path("/run/shadow-auth-state") / ("update." + request)
+                try:
+                    flag.touch(mode=0o600, exist_ok=False)
+                except FileExistsError:
+                    pass
+            state = json.loads((HERE / "update/status.json").read_text())
+            return {key:state.get(key) for key in (
+                "channel", "phase", "current", "previous", "available", "history", "checked")}
         if action == "logout":
             db.execute("DELETE FROM devices WHERE token=?", (device,))
             self.recent.pop(digest(session), None)

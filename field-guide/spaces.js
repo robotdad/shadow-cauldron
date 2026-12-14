@@ -55,6 +55,14 @@ function studioMenu(nav){
    access.href='/login?manage=1'
    access.textContent='Passkeys and devices'
    panel.append(access)
+   fetch('/auth/admin',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:'{}'})
+    .then(r=>r.ok?r.json():null).then(data=>{
+     if(!data?.updates)return
+     const link=document.createElement('a')
+     link.href='/admin/updates'
+     link.textContent='Administration · Updates'
+     access.after(link)
+    }).catch(()=>{})
   }
   const signout=document.createElement('button')
   signout.textContent='Sign out'
