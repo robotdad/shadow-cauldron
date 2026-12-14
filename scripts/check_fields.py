@@ -3,6 +3,7 @@ import json
 import numpy as np
 from PIL import Image
 import field_server as app
+import field_worker as worker
 
 def verify():
     catalog = json.loads((app.HOME / 'catalog.js').read_text(encoding='utf-8').split('=',1)[1])
@@ -60,7 +61,7 @@ def verify():
             with Image.open(app.STORE.media(x["thumb"])) as thumb:
                 thumb.load()
                 assert max(thumb.size) == 320
-        app.prepare(x)
+        worker.prepare(x)
     for j in jobs:
         if j.get('mode')=='prompt':
             assert j['parent'] is j['parentRun'] is j['parentHash'] is None

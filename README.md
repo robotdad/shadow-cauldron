@@ -1,6 +1,6 @@
 # Shadow Cauldron
 
-A local studio for branching image experiments. Choose an image, explore variations in a field, then follow one result into another field. Geometry and Print room work on the CPU. SDXL adds image generation through an optional, separately installed ComfyUI worker.
+A local studio for branching image experiments. Choose an image, explore variations in a field, then follow one result into another field. Geometry and Print room work on the CPU. SDXL adds image generation through a separate Python worker and ComfyUI.
 
 The original research directory and local URLs retain the name diffusion-experiments. See [agent and model setup](AGENTS.md), [UX review and incantations](notes/shadow-cauldron-ux.md), [publication review](notes/publication-review.md) and [local API](notes/field-api.md). This is a working research build. Hosted providers, remote workers and off-machine access remain proposals.
 
@@ -72,12 +72,13 @@ and Import in Experiments to move them. New plan and LTX remain planning only.
 After a restart, run these from the project directory in separate PowerShell
 terminals if the corresponding listener is down.
 
-- `.\Start-Comfy.ps1` runs the existing offline SDXL worker on 127.0.0.1:8190.
+- `.\Start-Comfy.ps1` runs the local ComfyUI inference service on 127.0.0.1:8190.
+- `.\Start-Worker.ps1` runs the independent SDXL queue consumer. It uses the Comfy Python environment and has no listening port.
 - `.\Start-Field.ps1` serves the UI and local API on 127.0.0.1:8191.
 
 Choose **New field** on the Studio light table to start from text alone. A new 768 × 768 SDXL field uses an empty latent. The default gives eight distinct seeds from a random starting seed, holding the prompt and sampler settings fixed. Set the prompt, optional negative prompt, seed and sampler, then vary seeds, steps, guidance or samplers. **Seeds × steps** makes a matrix. The local GPU worker and checkpoint are required for rendering.
 
-The server queues GPU fields in submission order. Studio shows the running field and waiting fields with links, counts and cancellation controls. Cancel queued work before it starts or stop a running field after its current image. The studio keeps queued jobs on disk and resumes unstarted jobs after a restart. It marks in-flight jobs interrupted to avoid duplicate submissions. CPU prints remain independent.
+Use a separate terminal for each process. Run the worker once to enable queuing. After that, the web app can queue work while the worker is offline. The worker waits for ComfyUI to be idle before claiming a field in submission order. Studio shows the running field and waiting fields with links, counts and cancellation controls. Cancel queued work before it starts or stop a running field after its current image. The studio keeps queued jobs on disk and resumes unstarted jobs after a restart. Web restarts leave rendering alone. A replacement worker marks previously claimed, unfinished jobs interrupted to avoid duplicate submissions. CPU prints remain independent.
 
 For image branches, **Generate field** starts in Evolve. **Replay original** preserves the original workflow. Steps starts with 16 values, seeds with 64.
 Choose Across and Down for a matrix. Values run left to right, then top to bottom.
@@ -180,3 +181,14 @@ Use lowercase NAS names. The owner receives the historic archive and configured 
 Use a trusted Windows host, a trusted NAS with guest access disabled and a share accessible to the invited users. This checks SMB account access, independent of the NAS web UI and its MFA. Windows uses a temporary outbound logon and explicitly connects to the configured share, checks the connection name and opens the directory. The server handles the password transiently. Never put passwords in configuration, URLs, or agent messages. Sessions expire after eight hours or on server restart. Remove a member in configuration and restart to revoke access. Before any remote deployment address TLS, authentication, session protection, resource limits and the trusted host boundary.
 
 Run `python scripts/check_studios.py` for disposable HTTP isolation and branching tests using simulated identities and a simulated GPU worker. Test NAS sign-in separately on the target Windows host.
+
+
+## Running the local renderer
+
+The studio and worker must use the same checkout and field roots. The web app validates recipes and persists the initial field. The worker builds graphs, stages inputs, renders and writes progress after each image. Both processes coordinate through local OS file locks under `runs/worker`. Keep that directory local. Pending tickets are a disposable index rebuilt from field manifests when the worker starts. One renderer per checkout is supported. Two checkouts must never share a writable field root.
+
+Check `GET /api/worker` for worker presence and the workstation-wide active count. Check ComfyUI separately on port 8190. To take the renderer down, wait for the active count and Comfy queue to reach zero, then stop the worker terminal. A web-only restart can leave the worker running. Restart both after changing storage paths or the queue format.
+
+`python scripts/check_queue.py` exercises coordination in a disposable library. `python scripts/check_live_worker.py --render` makes **four real images** in two new personal fields, verifies their receipts and links, and leaves both in the library. It requires an idle worker. Never repeat an uncertain submission without inspecting its saved field first.
+
+See [deployment and worker plan](notes/deployment.md) for the proposed move to Borges.

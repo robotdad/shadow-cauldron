@@ -299,7 +299,7 @@ function lightTable(){
    const response=await studioFetch('/api/fields?since='+encodeURIComponent(JSON.stringify(counts)))
    if(!response.ok)return
    const updates=await response.json()
-   if(!updates.some(j=>j.images.length||existing.get(j.id)?.status!==j.status))return
+   if(!updates.some(j=>j.images.length||existing.get(j.id)?.status!==j.status)){if(activeFields().length)workerState();return}
    jobs=updates.map(j=>({...j,images:[...(existing.get(j.id)?.images||[]),...j.images]}))
    recentFields()
    if(feed!=='stars'&&pool().length>wall.children.length)el('nextSet').disabled=el('rotate').disabled=false
@@ -478,11 +478,19 @@ function lightTable(){
 }
 
 const activeFields=()=>jobs.filter(j=>['queued','running','stopping'].includes(j.status)).reverse()
+async function workerState(){
+ try{
+  const state=await (await studioFetch('/api/worker')).json()
+  const note=state.online?'SDXL worker online':state.configured?'Worker offline · queued fields will wait':'Start the SDXL worker to render'
+  el('workerState').textContent=note
+  el('queueStatus').textContent=note+' · '+activeFields().length+' active in this studio'
+ }catch{el('workerState').textContent='Worker status unavailable'}
+}
 function showQueue(){
  const list=activeFields()
  el('queueRows').replaceChildren()
  el('queuePanel').hidden=!list.length
- el('queueStatus').textContent=list.length?'Will wait behind '+list.length+' field'+(list.length===1?'':'s')+'.':'No other fields in the studio queue.'
+ workerState()
  let waiting=0
  for(const j of list){
   const queued=j.status==='queued'

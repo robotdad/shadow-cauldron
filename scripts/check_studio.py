@@ -35,7 +35,7 @@ sys.path.insert(0, 'scripts')
 import field_server as app
 app.load()
 assert len(app.FILES)==6 and not app.JOBS
-assert app.RUNTIME.name=='absent runtime' and app.FORGE.name=='absent models'
+assert 'field_worker' not in sys.modules and 'round_two' not in sys.modules
 handler=object.__new__(app.Handler)
 handler.directory=str(app.ROOT.parent)
 for suffix in ['field-guide/studio.html','field-guide/studio.js','field-guide/studio.css','field-guide/shell.js','field-guide/field.html','field-guide/catalog.js','runs/fields/starter/images/000.png']:

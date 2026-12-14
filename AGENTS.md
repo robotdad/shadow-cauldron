@@ -19,7 +19,7 @@ The tested reference workstation uses an RTX 4080 with 16 GiB of VRAM, 768 × 76
 
 1. Use a separate Git checkout of [ComfyUI](https://github.com/Comfy-Org/ComfyUI) and a dedicated .venv in that checkout. For a new setup select the recorded revision, install CUDA PyTorch appropriate to the host, then the checkout's requirements. Check pip dependencies and CUDA before attempting generation. The workstation freeze in notes/requirements.lock.txt is historical evidence. Keep unrelated runtimes separate.
 2. Obtain the SDXL base checkpoint from the [model publisher](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/tree/main) under its applicable terms or use an existing local file. Place `sd_xl_base_1.0_0.9vae.safetensors` directly inside the checkpoint directory. The qualified file SHA-256 is `e6bb9ea85bbf7bf6478a7c6d18b71246f22e95d41bcdd80ed40aa212c33cfeff`. Avoid duplicate names across Comfy search paths. Historical replay checks the digest. Never rename unrelated weights to satisfy this check. Other installed models have not been qualified for this graph.
-3. In **both** terminals, set absolute paths for this session. Run from the studio repository. The launcher sets SHADOW_STUDIO for its child. SHADOW_PYTHON is optional for a separate CPU studio environment. Otherwise Start-Field uses the Comfy .venv. Without overrides the original workstation layout remains in effect.
+3. In the ComfyUI and worker terminals, set absolute paths for this session. Run from the studio repository. The launcher sets SHADOW_STUDIO for its child. SHADOW_PYTHON is optional for a separate CPU studio environment. Otherwise Start-Field uses the Comfy .venv. Without overrides the original workstation layout remains in effect.
 
 ```powershell
 $env:SHADOW_COMFY = 'D:\Art\ComfyUI'
@@ -39,16 +39,17 @@ if (Test-Path -LiteralPath $node) { throw 'Existing node found. Inspect before c
 Copy-Item -LiteralPath .\comfy_node\diffusion_lab -Destination $node -Recurse
 ```
 
-5. Check existing listeners before starting processes. Use .\Start-Comfy.ps1 for the dedicated worker on 127.0.0.1 port 8190 and .\Start-Field.ps1 for the studio on port 8191 in separate terminals. The two processes must agree about model paths and the worker's input directory. If switching from CPU mode, ensure the studio process also receives the overrides. Do not stop an active render. Check readiness using read-only requests.
+5. Check existing listeners first. Run .\Start-Comfy.ps1 for inference on loopback 8190, .\Start-Worker.ps1 for the independent queue consumer, and .\Start-Field.ps1 for the studio on 8191 in separate terminals. The worker and ComfyUI must agree about model paths and input files. The worker and web server must use the same checkout, storage configuration and local queue directory. Keep one worker per checkout. Never stop an active render. Check readiness using read-only requests.
 
 ```powershell
 Invoke-RestMethod 'http://127.0.0.1:8190/queue'
 (Invoke-RestMethod 'http://127.0.0.1:8190/object_info/LabStudySampler').LabStudySampler.display_name
 (Invoke-RestMethod 'http://127.0.0.1:8190/object_info/CheckpointLoaderSimple').CheckpointLoaderSimple.input.required.ckpt_name[0]
+Invoke-RestMethod 'http://127.0.0.1:8191/api/worker'
 Invoke-RestMethod 'http://127.0.0.1:8191/api/fields' | Select-Object id,status
 ```
 
-A file on disk or a healthy listener alone does not establish working inference. When generation is requested, test one small Evolve cell from a starter plate, then check the PNG, model digest, receipt and parent. Test Seed with geometry separately to exercise LabStudySampler. Check the queue and saved intent before retrying an uncertain submission. Do not clear someone else's queue. The SDXL worker and the field server load Python modules at startup. After edits coordinate a restart when idle and report the revision actually exercised.
+A file on disk or a healthy listener alone does not establish working inference. For an authorized live generation and branch test, scripts/check_live_worker.py --render creates a two-seed field and a two-image Evolve child. Check the PNGs, model digest, receipts and parent. For one cell, submit a single value using field_client.py instead. Test Seed with geometry separately to exercise LabStudySampler. Check the queue and saved intent before retrying an uncertain submission. Do not clear someone else's queue. The SDXL worker and the field server load Python modules at startup. After edits coordinate a restart when idle and report the revision actually exercised.
 
 ## Agent workflow and checks
 

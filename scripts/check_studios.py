@@ -7,6 +7,8 @@ import threading
 from urllib.parse import urljoin
 from PIL import Image
 import field_server as app
+import field_worker as worker
+import field_queue as queue
 import studios
 from storage import FieldStorage
 
@@ -16,9 +18,11 @@ def verify():
         root=Path(temp)
         app.STORE=FieldStorage(root,{})
         app.STORE.local.mkdir(parents=True)
-        app.RUNTIME=app.FORGE=root
+        worker.STORE=FieldStorage(root,{})
+        worker.RUNTIME=worker.FORGE=root
+        (queue.spool(app.STORE)/"configured").touch()
         (root/"main.py").touch()
-        (root/app.lab.MODEL).touch()
+        (root/worker.lab.MODEL).touch()
         studios.USERS=["alice","bob"]
         studios.authenticate=lambda n,p: p=="fake"
         for x in app.sharing.starters(app.STORE):
@@ -91,17 +95,18 @@ def verify():
             call("bob","/shared/api/stop",job)
             # Exercise Evolve with a simulated worker, then reload from disk.
             app.comp.RUNTIME=root
-            app.api=lambda route:dict(queue_running=[],queue_pending=[])
-            app.runtime_info=lambda: {}
+            worker.api=lambda route:dict(queue_running=[],queue_pending=[])
+            worker.runtime_info=lambda: {}
             def submit(path,i,graph,ctx):
                 assert graph["2"]["inputs"]["text"]=="Test"
                 assert ctx["parent"]==x["file"]
                 out=path/f"images/{i:03d}.png"
                 Image.new("RGB",(32,32)).save(out)
                 return out
-            app.lab.submit=submit
+            worker.lab.submit=submit
             key=call("alice","/shared/api/start",args)["id"]
-            app.work(app.JOBS[key])
+            worker.work(queue.claim(worker.STORE,"test"))
+            app.refresh()
             assert app.JOBS[key]["status"]=="complete"
             assert asset(key)["prompt"]=="Test"
             app.JOBS.clear()

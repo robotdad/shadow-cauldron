@@ -193,7 +193,7 @@ Use POST /api/plan to validate this example without rendering. POST /api/start w
 {"mode":"prompt","prompt":"A quartz prism at dusk","negative":"lettering","base":{"steps":24,"seed":42,"cfg":6,"sampler_name":"euler","scheduler":"normal"},"axis":"seed","values":[42,43,44,45]}
 ```
 
-The prompt field has null parent, parentRun and parentHash. Omit file, hash and url. Its axes may vary any base key. Draft links still require an image. The server assigns an ID immediately and schedules one GPU field at a time. Read GET /api/fields and sort waiting entries by ascending created time. POST /api/stop with id and queuedOnly set to true to cancel a waiting field without stopping one that has since started. Unclaimed fields survive server restarts. Inspect interrupted submissions manually before retrying.
+The prompt field has null parent, parentRun and parentHash. Omit file, hash and url. Its axes may vary any base key. Draft links still require an image. The server assigns an ID immediately. The standalone worker claims one GPU field at a time. GET /api/worker reports configured after the first worker startup and online while the renderer lock is held. The operator endpoint additionally reports activeAcrossStudios. ComfyUI availability is separate. New fields record the claiming worker name at claim time and in the PNG runtime receipt. Read GET /api/fields and sort waiting entries by ascending created time. POST /api/stop with id and queuedOnly set to true to cancel a waiting field without stopping one that has since started. Unclaimed fields survive server restarts. Inspect interrupted submissions manually before retrying.
 
 ## Local storage and collection
 

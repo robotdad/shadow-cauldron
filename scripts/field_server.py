@@ -1,13 +1,8 @@
 """Loopback-only server for recorded and nested SDXL fields."""
 import base64
-import copy
 import json
-import os
-import subprocess
 import threading
 import traceback
-import time
-from types import SimpleNamespace
 import uuid
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -15,7 +10,9 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 
 from PIL import Image
-import round_two as lab
+import field_queue as queue
+from field_queue import ACTIVE
+from field_spec import CHOICES, RANGES, PLATE_AXES, cells, prompt_source
 import composition as comp
 import geometry
 import printroom
@@ -24,32 +21,32 @@ import sharing
 import studios
 from studios import current
 from storage import STORE, CONFIGURATION
-from sweep import graph as text_graph
-from sweep import ROOT, RUNTIME, FORGE, api, save_json, sha256
+from sweep import ROOT, save_json, sha256
 
 HOME = ROOT / "field-guide"
 HOST = "127.0.0.1:8191"
 URL = "/diffusion-experiments/field-guide/field.html"
 LOCK = threading.RLock()
-READY = threading.Condition(LOCK)
 JOBS = {}
 FILES = {}
-SAMPLERS = ["euler", "euler_ancestral", "heun", "dpmpp_2m", "dpm_2", "dpmpp_sde", "lms", "ddim"]
-CHOICES = {"sampler_name": SAMPLERS, "scheduler": ["normal", "karras", "exponential", "simple"]}
-RANGES = {"steps": (1, 300), "seed": (0, 2**53-1), "cfg": (0, 20),
-          "mix": (0, 1), "threshold": (0, 100), "denoise": (0.01, 1)}
-RANGES.update(comp.GEO)
-PLATE_AXES={"plateDepth":"depth","platePhase":"phase","plateWeight":"weight","plateRatio":"ratio"}
-RANGES.update({k:geometry.LIMITS[v] for k,v in PLATE_AXES.items() if v!="ratio"})
-CHOICES["plateRatio"]=["1:1","2:1","3:2","4:3","5:4","5:3","7:4","8:5","9:8","7:5","9:5","11:6","11:8","13:8","13:9","15:8"]
-ACTIVE = {"queued", "running", "stopping"}
 
 
 def persist(j):
-    path = STORE.folder(j["id"]) / "field.json"
-    temp = path.with_suffix(".tmp")
-    save_json(temp, j)
-    os.replace(temp, path)
+    queue.persist(STORE,j)
+
+
+def remember(j):
+    JOBS[j["id"]]=j
+    for x in j["images"]:
+        FILES[x["file"]]=x
+
+
+def refresh():
+    # Only active manifests can change outside this process.
+    with LOCK:
+        for j in list(JOBS.values()):
+            if j["status"] in ACTIVE:
+                remember(queue.read(STORE,j["id"]))
 
 
 def load():
@@ -60,16 +57,7 @@ def load():
             for x in rows:
                 FILES[x["file"]] = dict(x, k=k)
     for path in STORE.manifests():
-        j = json.loads(path.read_text(encoding="utf-8"))
-        if j["id"] != path.parent.name:
-            raise ValueError("Field manifest and directory disagree")
-        # Only unclaimed fields from the serial scheduler are safe to resume.
-        if j["status"] in ACTIVE and not (j["status"]=="queued" and j.get("queueVersion")==1 and not j["images"]):
-            j.update(status="interrupted", error="Check Comfy history and saved receipts before retrying.")
-            persist(j)
-        JOBS[j["id"]] = j
-        for x in j["images"]:
-            FILES[x["file"]] = x
+        remember(queue.read(STORE,path.parent.name))
 
 
 def visible(run):
@@ -199,28 +187,6 @@ def normalize(d):
     return d
 
 
-def prompt_source(d):
-    if "file" in d or "hash" in d or "denoise" in d:
-        raise ValueError("A prompt field starts without a parent or denoise setting.")
-    base=dict(seed=0,steps=24,cfg=6,sampler_name="euler",scheduler="normal")
-    overrides=d.get("base",{})
-    if not isinstance(overrides,dict) or overrides.keys()-base.keys():
-        raise ValueError("Unknown prompt settings.")
-    base.update(overrides)
-    for name,value in base.items():
-        if name in CHOICES:
-            if value not in CHOICES[name]:
-                raise ValueError("Unknown "+name)
-        else:
-            lo,hi=RANGES[name]
-            if type(value) not in (int,float) or not lo<=value<=hi or (name!="cfg" and type(value)!=int):
-                raise ValueError("Invalid "+name)
-    negative=d.get("negative","")
-    if not isinstance(negative,str) or len(negative)>4000:
-        raise ValueError("Use a negative prompt of at most 4000 characters.")
-    return dict(file=None,k=None,hash=None,params=base,model=lab.MODEL,prompt=d.get("prompt",""),negative=negative)
-
-
 def validate(d):
     if not isinstance(d, dict):
         raise ValueError("Invalid request")
@@ -297,21 +263,12 @@ def spec(d):
     return x,axes
 
 
-def cells(j):
-    for row in j.get("rowValues") or [None]:
-        for v in j["values"]:
-            changes = {j["axis"]:v}
-            if row is not None:
-                changes[j["rowAxis"]] = row
-            yield changes
-
-
 def start(d):
     with LOCK:
         d = normalize(d)
         x, axes = spec(d)
-        if not (RUNTIME / "main.py").is_file() or not (FORGE / lab.MODEL).is_file():
-            raise ValueError("Local SDXL needs ComfyUI and its checkpoint. See AGENTS.md. Geometry and Print room work on CPU.")
+        if not (queue.spool(STORE)/"configured").is_file():
+            raise ValueError("Start the SDXL worker with Start-Worker.ps1 after setting up ComfyUI. See AGENTS.md. Geometry and Print room work on CPU.")
         key = "field-" + uuid.uuid4().hex[:12]
         path = STORE.create(key)
         for sub in ("images", "noise", "graphs", "metadata", "inputs"):
@@ -332,192 +289,15 @@ def start(d):
             ancestor=previous["parentRun"]
         if chain:
             j["creativeHistory"]=chain[::-1]
-        persist(j)
-        JOBS[key] = j
-        READY.notify()
+        queue.enqueue(STORE,j)
+        remember(j)
         return key
 
 
-def stop(j):
-    with READY:
-        if j["status"]=="queued":
-            j.update(status="cancelled")
-        elif j["status"]=="running":
-            j.update(status="stopping")
-        else:
-            return
-        persist(j)
-        READY.notify()
-
-
-def serve_queue():
-    # A single consumer owns the worker. Mark the claim durably before any
-    # submission, so interruption never replays a possibly submitted cell.
-    while True:
-        with READY:
-            READY.wait_for(lambda:any(j["status"]=="queued" for j in JOBS.values()))
-            j=min((j for j in JOBS.values() if j["status"]=="queued"),key=lambda j:j["created"])
-            j.update(status="running")
-            try:
-                persist(j)
-            except OSError:
-                j.update(status="queued")
-                READY.wait(timeout=10)
-                continue
-        try:
-            work(j)
-        except OSError:
-            # If recording a failed job also failed, do not replay it or
-            # lose the scheduler. The durable claim is already "running".
-            traceback.print_exc()
-
-
-def prepare(x):
-    src = STORE.media(x["file"])
-    if sha256(src) != x["hash"]:
-        raise ValueError("Parent PNG has changed.")
-    if x.get("starter") or x.get("snapshot"):
-        runtime_info()
-        return None, {}
-    if x.get("imported"):
-        # Only use the ancestor's runtime check. Never send its graph to the edit.
-        parent = JOBS[x["k"]]
-        origin = FILES[parent["parent"]]
-        if origin["hash"] != parent["parentHash"]:
-            raise ValueError("Edit ancestry mismatch")
-        prepare(origin)
-        return None, {}
-    with Image.open(src) as img:
-        data = json.loads(img.info["experiment"])
-    graph = data["generation_graph"]
-    if graph["1"]["inputs"]["ckpt_name"] != lab.MODEL:
-        raise ValueError("Unexpected checkpoint.")
-    for node in graph.values():
-        if node["class_type"] not in {"CheckpointLoaderSimple","CLIPTextEncode","EmptyLatentImage",
-                "KSampler","LabStudySampler","VAEDecode","SaveImage","VAEEncode","LoadImage",
-                "ImageToMask","SetLatentNoiseMask","ImageCompositeMasked"}:
-            raise ValueError("Unsupported workflow.")
-    for node, key in (("8", "source_png_base64"), ("9", "mask_png_base64"), ("13","plate_png_base64")):
-        if node in graph:
-            source = RUNTIME / "input" / graph[node]["inputs"]["image"]
-            if source.read_bytes() != base64.b64decode(data["context"][key]):
-                raise ValueError("Original input differs from the retained image.")
-    if runtime_info()["checkpoint_sha256"] != data["runtime"]["checkpoint_sha256"]:
-        raise ValueError("Installed SDXL differs from the parent checkpoint.")
-    return graph, data["context"]
-
-
-def runtime_info():
-    if not lab.RUNTIME_INFO:
-        lab.RUNTIME_INFO = dict(model=lab.MODEL, checkpoint_sha256=sha256(FORGE/lab.MODEL),
-            comfy_revision=subprocess.check_output(["git","-C",str(RUNTIME),"rev-parse","HEAD"],text=True).strip(),
-            geometry_sha256=sha256(Path(geometry.__file__)),
-            composition_sha256=sha256(Path(comp.__file__)),
-            lab_node_sha256=sha256(ROOT/"scripts/lab_nodes.py"), runner_sha256=sha256(Path(__file__)),
-            submit_sha256=sha256(Path(lab.__file__)), resolution=768)
-    return lab.RUNTIME_INFO
-
-
-def generate(j, x, graph, original, index, changes, mask=None):
-    k, axis = j["id"], j["axis"]
-    path = STORE.folder(k)
-    variation={PLATE_AXES[k]:v for k,v in changes.items() if k in PLATE_AXES}
-    if variation:
-        plate={**x["plate"], **variation}
-        if mask:
-            mask=dict(mask,plate=plate)
-            x=dict(x,plate=plate)
-            original=dict(original,plate=plate)
-        else:
-            graph,original,x=comp.seed_graph(dict(j,plate=plate),x,path,index)
-    workflow = copy.deepcopy(graph)
-    workflow["5"]["inputs"].update({k:v for k,v in changes.items() if k not in comp.GEO and k not in PLATE_AXES})
-    for node in ("7", "25"):
-        if node in workflow:
-            workflow[node]["inputs"]["filename_prefix"] = f"fields/{k}/{index:03d}-{node}"
-    params = dict(x["params"])
-    params.update(changes)
-    if "sampler" in params:
-        params["sampler"] = params["sampler_name"]
-    ctx = {a:b for a,b in original.items() if a not in ("description","family","study","parameters")}
-    ctx.update(study=k, parameters=params, parent=x["file"], parent_sha256=x["hash"], axis=axis, changes=changes)
-    ctx["mode"]=j["mode"]
-    if j.get("creativeHistory"):
-        ctx["creativeHistory"]=j["creativeHistory"]
-    if mask:
-        x=dict(x,aux=comp.apply_mask(j,path,index,mask,params,workflow,ctx))
-    target = lab.submit(path, index, workflow, ctx)
-    rec = dict(context={a:b for a,b in ctx.items() if not a.endswith("_base64")},
-               generation_graph=workflow, runtime=lab.RUNTIME_INFO)
-    save_json(path/f"metadata/{index:03d}.json", rec)
-    base = f"../runs/fields/{k}"
-    aux = f"{base}/noise/{target.name}" if "25" in workflow else x.get("aux")
-    with Image.open(target) as image:
-        image.thumbnail((320,320))
-        image.convert("RGB").save(path/f"images/{index:03d}.jpg", quality=90)
-    return dict(x, k=k, params=params, thumb=f"{base}/images/{index:03d}.jpg", file=f"{base}/images/{target.name}", aux=aux,
-                hash=sha256(target), meta=f"{base}/metadata/{index:03d}.json")
-
-
-def fresh_graph(j,x):
-    p=x["params"]
-    args=SimpleNamespace(model=lab.MODEL,prompt=j["prompt"],size=768,scheduler=p["scheduler"])
-    graph=text_graph(args,p["sampler_name"],p["steps"],p["cfg"],p["seed"],"field")
-    graph["3"]["inputs"]["text"]=j["negative"]
-    return graph,dict(prompt=j["prompt"],negative=j["negative"])
-
-
-def work(j):
-    try:
-        if j["mode"]=="prompt":
-            x=prompt_source(j)
-            runtime_info()
-            graph,ctx=fresh_graph(j,x)
-        else:
-            x=FILES[j["parent"]]
-            if x["hash"]!=j["parentHash"]:
-                raise ValueError("Queued source changed.")
-            graph,ctx=prepare(x)
-        if x.get("imported"):
-            x=dict(file=x["file"],hash=x["hash"],model=lab.MODEL,
-                   prompt=x["prompt"],params=x["branchDefaults"])
-        mask=None
-        if j["mode"]=="seed":
-            graph,ctx,x=comp.seed_graph(j,x,STORE.folder(j["id"]))
-        elif j["mode"] not in ("replay","prompt"):
-            path=STORE.folder(j["id"])
-            if j["mode"]=="compose":
-                mask=json.loads((path/"inputs/paint.json").read_text(encoding="utf-8"))
-            graph,ctx,x=comp.create(j,x,STORE.media(x["file"]),path,mask)
-            x.pop("plate",None)
-            if mask and "plate" in mask:
-                ctx["plate"]=x["plate"]=geometry.recipe(mask["plate"])
-        grid = list(cells(j))
-        for i, v in enumerate(grid):
-            while True:
-                with LOCK:
-                    if j["status"]=="stopping":
-                        break
-                q=api("queue")
-                if not q["queue_running"] and not q["queue_pending"]:
-                    break
-                time.sleep(2)
-            with LOCK:
-                if j["status"]=="stopping":
-                    break
-            result = generate(j, x, graph, ctx, i, v, mask)
-            with LOCK:
-                j["images"].append(result)
-                FILES[result["file"]] = result
-                persist(j)
-        with LOCK:
-            j.update(status="complete" if len(j["images"]) == len(grid) else "stopped")
-            persist(j)
-    except Exception as exc:
-        traceback.print_exc()
-        with LOCK:
-            j.update(status="failed", error=f"{type(exc).__name__}: {exc}. Check worker and receipts before retrying.")
-            persist(j)
+def stop(j,queued_only=False):
+    with LOCK:
+        updated=queue.cancel(STORE,j["id"],queued_only)
+        remember(updated)
 
 
 PRINT_LOCK = threading.BoundedSemaphore(3)
@@ -599,7 +379,7 @@ def allowed(path):
         return True
     if path.parent == scene/"receipts" and path.name in {"reveal-receipt.json","reveal-layout065-receipt.json"}:
         return True
-    if path.is_relative_to(lab.ROUND):
+    if path.is_relative_to(ROOT/"runs/round-02-main"):
         return path.suffix in {".png",".json",".html",".mp4",".jpg",".gif"}
     return STORE.visible(path)
 
@@ -670,6 +450,11 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(dict(error="Account changed. Reload this page."),401)
         ctx=current.set(sc)
         try:
+            if post or self.path.startswith(("/api/fields","/api/worker")):
+                try:
+                    refresh()
+                except (OSError,ValueError):
+                    return self.reply(dict(error="Field storage unavailable."),503)
             return self.post() if post else self.get()
         finally:
             current.reset(ctx)
@@ -767,9 +552,7 @@ class Handler(SimpleHTTPRequestHandler):
                     j = JOBS[d["id"]]
                     if not current.get().owns(j):
                         raise ValueError("Only the creator can stop a field.")
-                    if d.get("queuedOnly") and j["status"]!="queued":
-                        raise ValueError("This field has already started. Use Stop after current.")
-                    stop(j)
+                    stop(j,d.get("queuedOnly",False))
                 return self.reply({"ok":True})
             self.send_error(404)
         except OSError:
@@ -785,6 +568,12 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(302)
             self.send_header("Location", sc.prefix+URL.replace("field.html","studio.html"))
             return self.end_headers()
+        if route == "/api/worker":
+            state=dict(online=queue.online(STORE),configured=(queue.spool(STORE)/"configured").is_file())
+            if sc.host==HOST:
+                with LOCK:
+                    state["activeAcrossStudios"]=sum(j["status"] in ACTIVE for j in JOBS.values())
+            return self.reply(state)
         if route == "/api/storage":
             if sc.host!=HOST or sc.shared:
                 return self.reply(dict(fields="Shared studio" if sc.shared else "Personal studio",archives=[],
@@ -861,6 +650,5 @@ if __name__ == "__main__":
         members=ThreadingHTTPServer(("127.0.0.1",8192), Handler)
         members.members=True
         threading.Thread(target=members.serve_forever,daemon=True).start()
-    threading.Thread(target=serve_queue,daemon=True).start()
     print(f"Field ready at http://{HOST}/", flush=True)
     server.serve_forever()
