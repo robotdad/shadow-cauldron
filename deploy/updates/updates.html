@@ -12,6 +12,7 @@ p,time,li{color:#bdc9c3}li{padding:9px 0;list-style:none;border-bottom:1px solid
 <header><a href="/">← Studio</a><small>ADMINISTRATION</small></header>
 <svg viewBox="-52 -52 104 104" fill="none" stroke="currentColor" stroke-width=".8" aria-hidden="true"><circle r="50"/><circle r="43"/><path d="M0-49 42 24H-42ZM0 49 42-24H-42Z"/><circle r="24"/><path d="M0-24 24 0 0 24-24 0Z"/></svg>
 <h1>Studio updates</h1><p id="message" role="status">Checking access…</p>
+<button id="signin" class="primary" hidden>Sign in</button>
 <div id="details" hidden>
 <p id="phase"></p><p>Installed <strong id="installed"></strong> <a id="changelog" hidden target="_blank" rel="noopener noreferrer">Release notes ↗</a><br>Last checked <span id="checked"></span></p>
 <section><nav><h2>Release channel</h2><select id="channel" aria-label="Release channel"><option value="stable">Stable</option><option value="preview">Preview</option><option value="manual">Manual</option></select></nav>
@@ -26,16 +27,33 @@ const $=id=>document.getElementById(id)
 const descriptions={stable:'Install stable releases automatically.',preview:'Install stable releases and early previews automatically.',manual:'Check for releases and wait for you to choose Install.'}
 const date=t=>t?new Date(t*1000).toLocaleString():'Never'
 let busy=false, last, pendingUntil=0
+function request(endpoint,action){
+ return fetch('/auth/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify({action})})
+}
 async function refresh(action){
  if(busy)return
  busy=true
  try{
-  const r=await fetch('/auth/updates',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify({action})})
+  let r=await request('updates',action)
   if(r.status===401||r.status===403){
    $('details').hidden=true
-   $('message').textContent='Sign in with a studio administrator account to view updates.'
-   return
+   const session=await request('resume')
+   if(!session.ok)throw Error()
+   const {user}=await session.json()
+   // A remembered device can restore a session. Never replay an admin action.
+   if(user)r=await request('updates')
+   if(!user||r.status===401||r.status===403){
+    $('message').textContent=user
+     ?'Signed in as '+user+'. Only studio administrators can manage updates.'
+     :'Sign in with an administrator account to manage studio updates.'
+    $('signin').textContent=user?'Switch account':'Sign in'
+    $('signin').onclick=()=>location.assign('/login?next=updates'+(user?'&switch=1':''))
+    $('signin').hidden=false
+    return
+   }
+   action=undefined
   }
+  $('signin').hidden=true
   if(!r.ok)throw Error()
   const data=await r.json()
   if(action)pendingUntil=Date.now()+6000
@@ -73,5 +91,5 @@ $('check').onclick=()=>refresh('check')
 $('install').onclick=()=>{if(confirm('Install the latest compatible release and restart the studio?'))refresh('install')}
 $('rollback').onclick=()=>{if(confirm('Restore the previous version and pause automatic updates?'))refresh('rollback')}
 refresh()
-setInterval(()=>{if(!document.hidden)refresh()},5000)
+setInterval(()=>{if(!document.hidden&&$('signin').hidden)refresh()},5000)
 </script></html>

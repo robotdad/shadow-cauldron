@@ -28,7 +28,9 @@
 <p role="status" aria-live="polite" id="status">Checking this device…</p></main>
 <script>
 const $=id=>document.getElementById(id), form=$('login'), fields=form.elements
-const studio=()=>location.replace('/diffusion-experiments/field-guide/studio.html')
+const params=new URLSearchParams(location.search)
+const updates=params.get('next')==='updates'
+const studio=()=>location.replace(updates?'/admin/updates':'/diffusion-experiments/field-guide/studio.html')
 const supported=window.PublicKeyCredential?.parseCreationOptionsFromJSON&&PublicKeyCredential.parseRequestOptionsFromJSON
 let mode='password',busy=false
 async function api(action,data={}){
@@ -52,7 +54,7 @@ function showLogin(){
  $('settings').hidden=true
  form.hidden=false
  $('passkey').hidden=!supported
- document.querySelector('h1').textContent='Open your studio'
+ document.querySelector('h1').textContent=updates?'Sign in for studio updates':'Open your studio'
 }
 function choose(next){
  mode=next
@@ -113,7 +115,7 @@ $('passkey').onclick=()=>run(async()=>{
  const publicKey=PublicKeyCredential.parseRequestOptionsFromJSON(await api('options'))
  const credential=await navigator.credentials.get({publicKey})
  await api('passkey',{credential:credential.toJSON(),remember:$('remember').checked})
- if(location.search.includes('manage'))await settings()
+ if(params.has('manage'))await settings()
  else studio()
 })
 $('fallback').onclick=()=>{choose(mode==='password'?'request':'password');$('status').textContent=''}
@@ -130,16 +132,17 @@ form.onsubmit=e=>{
   const body={account,remember:$('remember').checked,[mode]:fields[mode].value}
   fields[mode].value=''
   const result=await api(mode,body)
-  if(supported&&(!result.enrolled||location.search.includes('manage')))await settings()
+  if(!updates&&supported&&(!result.enrolled||params.has('manage')))await settings()
   else studio()
  })
 }
 choose('password')
 run(async()=>{
  try{
+  if(updates&&params.get('switch')==='1')return showLogin()
   const result=await api('resume')
   if(!result.user)showLogin()
-  else if(location.search.includes('manage'))await settings()
+  else if(params.has('manage'))await settings()
   else studio()
  }catch(e){showLogin();throw e}
 })
