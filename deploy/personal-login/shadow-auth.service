@@ -1,0 +1,17 @@
+[Unit]
+Description=Shadow Cauldron passkeys and device sessions
+
+[Service]
+ExecStart=/usr/bin/setpriv --reuid=20193 --regid=20193 --clear-groups --no-new-privs /usr/bin/python3 -I -B /etc/shadow-cauldron/auth.py
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+BindPaths=@STATE@:/run/shadow-auth-state
+BindReadOnlyPaths=@SOCKETS@:/run/shadow-auth-sockets
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077

@@ -50,6 +50,12 @@ function studioMenu(nav){
   const sessions=new BroadcastChannel('cauldron-account')
   sessions.onmessage=()=>location.replace('/')
 
+  if(space.provider==='host'&&!space.readonly){
+   const access=document.createElement('a')
+   access.href='/login?manage=1'
+   access.textContent='Passkeys and devices'
+   panel.append(access)
+  }
   const signout=document.createElement('button')
   signout.textContent='Sign out'
   signout.onclick=async()=>{

@@ -1,10 +1,10 @@
-# Personal-folder sign-in
+# Private LAN sign-in
 
-Optional Linux pilot for a private LAN. The studio remains offline in Docker. A dedicated nginx process terminates TLS, forwards requests to the studio's Unix socket and serves /login. The username selects a delivery route. Only redemption of a valid code creates a browser session.
+The Linux pilot serves /login through a dedicated HTTPS proxy. The studio stays offline in Docker. An allowlisted member can sign in with their UGOS username and password, then choose **Add a passkey** or **Open studio**. On a personal device, select **Remember this device** before signing in to allow returns through / for up to 30 days. Sign out to clear that device.
 
-1. Open /login and enter your host username.
-2. Open **Shadow Cauldron / Sign in.txt** in your personal share. Use the code within two minutes. Never enter a NAS password in the studio.
-3. Choose **Sign in**. Open the studio menu to switch between Personal and Shared or sign out. To request a fresh code after signing out, wait 30 seconds from the previous request.
+Open the studio menu and choose **Passkeys and devices**. Adding or removing keys requires verification within the last five minutes. A remembered visit alone cannot authorize changes. Removing a passkey also clears all remembered devices. Active studio sessions continue until logout, explicit revocation or expiry.
+
+For recovery select **Use a personal-folder code**, enter the host username and choose **Send code**. Open **Shadow Cauldron / Sign in.txt** in your personal share and enter the code within two minutes. Wait 30 seconds before requesting another.
 
 Use this only where the share already authenticates users, isolates their home directories and protects file access in transit. Anyone who can read a live code can redeem it. The delivery service replaces the file on a new request and removes the last file on normal expiry. Backup or sync copies may survive. The server rejects expired and redeemed codes independently.
 
@@ -25,5 +25,19 @@ location = /access/artist {
     proxy_pass http://unix:/run/shadow-code-artist.sock:/request;
 }
 ~~~
+
+## Sign-in service
+
+- Reserve UID/GID 20193 for the sign-in service. This is a trusted identity broker for all configured users. Give it access to studio.sock and its own private state directory (0700). Keep it separate from the proxy, Docker and member storage. Review socket ownership after every host update.
+- Install auth.py, nas.py, grant.py and field-guide/spaces.js under /etc/shadow-cauldron. Install webauthn==2.8.0 and cryptography==51.0.1 with dependencies in libs/ there for the host Python. Run python3 test_auth.py from a staging copy with those libraries. It uses synthetic credentials and an in-memory database.
+- Create /etc/shadow-cauldron/auth.json owned by root and group 20193 with mode 0640. For example, use the following structure with the exact studio origin and a lowercase studio ID mapped to its OS account. Replace the fingerprint with the independently verified SHA-256 hex digest of the UGOS leaf certificate on 127.0.0.1 port 9443.
+
+~~~json
+{"origin":"https://studio.example.test:8193","accounts":{"artist":"Artist"},"certificate_sha256":"REPLACE_WITH_VERIFIED_HEX"}
+~~~
+
+- The broker receives a password over HTTPS and verifies it through UGOS loopback using the pinned certificate. It discards the password and NAS response token. Keep request body logging disabled. A changed certificate requires verification and pin rotation. Use folder recovery meanwhile. Use a stable hostname and browser-trusted HTTPS for passkeys.
+- Replace @STATE@ and @SOCKETS@ in shadow-auth.service with absolute paths for persistent private SQLite state and the studio socket directory. Install shadow-auth and shadow-grant@ socket and service units, reload systemd and enable shadow-auth.socket plus one shadow-grant@USERNAME.socket per mapped account. The grant service runs under that OS identity. Its socket accepts only the broker UID.
+- Treat devices.db and backups as sensitive. The database holds passkey public keys, user handles and hashed device tokens. A return rotates the token without extending its original expiry. The studio revoke command clears active studio sessions and pending codes only. To deprovision a member, also remove the broker mapping, stop and disable the member's grant and delivery sockets and services, clear the member's devices, keys and users rows while the broker is stopped, and restart the broker and studio with updated mappings before reusing any account name.
 
 Enable shadow-web.service and verify the TLS certificate from a client. Test sign-in, both studios and sign-out from Shared. Do not expose this pilot to the internet. This flow uses an authenticated personal share and the OS account issuer. It does not provide native UGOS desktop single sign-on.

@@ -1,0 +1,11 @@
+[Unit]
+Description=Shadow Cauldron sign-in API
+
+[Socket]
+ListenStream=/run/shadow-auth.sock
+ExecStartPost=/usr/bin/chown 20192:20192 /run/shadow-auth.sock
+SocketMode=0600
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

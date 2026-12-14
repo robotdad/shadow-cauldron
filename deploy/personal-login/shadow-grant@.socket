@@ -1,0 +1,11 @@
+[Unit]
+Description=Private Shadow Cauldron grant for %i
+
+[Socket]
+ListenStream=/run/shadow-grant-%i.sock
+ExecStartPost=/usr/bin/chown 20193:20193 /run/shadow-grant-%i.sock
+SocketMode=0600
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
