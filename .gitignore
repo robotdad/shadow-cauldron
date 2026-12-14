@@ -8,3 +8,5 @@ notes/*.log
 /.venv/
 /models/
 /shadow.local.json
+
+/deploy/local/

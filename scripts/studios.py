@@ -33,9 +33,24 @@ class Studio:
     shared: bool = False
     host: str = LOCAL
     session: str = ""
+    provider: str = "workstation"
+    readonly: bool = False
+
+    @property
+    def origin(self):
+        return ("https://" if self.provider=="host" else "http://")+self.host
+
+    @property
+    def operator(self):
+        return self.provider=="workstation" and self.host==LOCAL
+
 
     @property
     def area(self):
+        if self.provider=="host":
+            return "host:shared" if self.shared else "host:user:"+self.user
+        if self.provider=="development":
+            return "shared" if self.shared else "user:dev"
         return "shared" if self.shared else "owner" if self.user==OWNER else "user:"+self.user
 
     @property
@@ -52,6 +67,8 @@ class Studio:
         return self.sees(job) and job.get("author",OWNER)==self.user
 
     def library(self):
+        if self.provider!="workstation":
+            return {}
         if self.user==OWNER:
             return CONFIGURATION
         return dict(curiosities=CONFIG.get("libraries",{}).get(self.user),

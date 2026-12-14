@@ -77,7 +77,7 @@ def image_for(ref):
 
 def page_url():
     sc=current.get()
-    return "http://"+sc.host+sc.prefix+URL
+    return sc.origin+sc.prefix+URL
 
 
 def publish(d):
@@ -107,9 +107,9 @@ def publish(d):
 def resolve(url):
     u = urlsplit(url)
     sc=current.get()
-    if u.netloc!=sc.host or u.path.startswith("/shared/")!=sc.shared:
+    if u.scheme+"://"+u.netloc!=sc.origin or u.path.startswith("/shared/")!=sc.shared:
         raise ValueError("Open the link in the correct studio.")
-    u=u._replace(netloc=HOST,path=u.path.removeprefix(sc.prefix))
+    u=u._replace(scheme="http",netloc=HOST,path=u.path.removeprefix(sc.prefix))
     if u.scheme=="http" and u.netloc==HOST and u.path==URL.replace("field.html","studio.html"):
         from urllib.parse import urlencode
         recipe=json.loads(parse_qs(u.query)["recipe"][0])
@@ -448,6 +448,11 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(dict(error="Sign in again."),401)
             if (post or self.path.startswith("/api/fields")) and self.headers.get("X-Studio")!=sc.session:
                 return self.reply(dict(error="Account changed. Reload this page."),401)
+        return self.serve_studio(sc,post)
+
+    def serve_studio(self,sc,post):
+        if sc.readonly and post and self.path not in {"/api/resolve","/api/plan","/api/preview","/api/print"}:
+            return self.reply(dict(error="Read-only session."),403)
         ctx=current.set(sc)
         try:
             if post or self.path.startswith(("/api/fields","/api/worker")):
@@ -509,6 +514,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(collect_art.save(config,STORE,item,technique,
                     d.get("collection",collection),d.get("observation","")))
             if self.path == "/api/print":
+                if current.get().readonly and d.get("action") not in ("preview","thumb","download"):
+                    return self.reply(dict(error="Read-only session."),403)
                 with PRINT_LOCK:
                     result=print_request(d)
                 if isinstance(result,dict):
@@ -570,12 +577,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self.end_headers()
         if route == "/api/worker":
             state=dict(online=queue.online(STORE),configured=(queue.spool(STORE)/"configured").is_file())
-            if sc.host==HOST:
+            if sc.operator:
                 with LOCK:
                     state["activeAcrossStudios"]=sum(j["status"] in ACTIVE for j in JOBS.values())
             return self.reply(state)
         if route == "/api/storage":
-            if sc.host!=HOST or sc.shared:
+            if not sc.operator or sc.shared:
                 return self.reply(dict(fields="Shared studio" if sc.shared else "Personal studio",archives=[],
                     curiosities="Personal library" if sc.library().get("curiosities") else None,collection=collect_art.PROJECT))
             return self.reply(dict(fields=str(STORE.output),archives=[str(p) for p in STORE.roots if p!=STORE.output],
@@ -611,18 +618,18 @@ class Handler(SimpleHTTPRequestHandler):
                     data = [dict(j, images=list(j["images"])) for j in jobs]
             for row in data:
                 row["mine"]=sc.owns(row)
-                if sc.host!=HOST and row.get("error"):
+                if not sc.operator and row.get("error"):
                     row["error"]="Generation failed. Ask the host to check the worker."
             return self.reply(data)
         path = Path(self.translate_path(self.path)).resolve()
+        if path==HOME/"catalog.js" and sc.area!="owner":
+            rows=[x for x in FILES.copy().values() if x["k"]=="seedplates"]
+            return self.send_bytes(("const studies="+json.dumps(dict(seedplates=rows))).encode(),"text/javascript")
         if not allowed(path) or not path.is_file():
             return self.send_error(404)
         if path.parent==HOME:
-            if path.name=="catalog.js" and sc.area!="owner":
-                rows=[x for x in FILES.copy().values() if x["k"]=="seedplates"]
-                return self.send_bytes(("const studies="+json.dumps(dict(seedplates=rows))).encode(),"text/javascript")
             if path.suffix==".html":
-                config=dict(user=sc.user,shared=sc.shared,member=sc.host!=HOST,session=sc.session)
+                config=dict(user=sc.user,shared=sc.shared,member=not sc.operator and sc.provider!="development",session=sc.session,readonly=sc.readonly,provider=sc.provider)
                 script="<script>window.shadowStudio="+json.dumps(config)+"</script>"
                 html=path.read_text(encoding="utf8")
                 pos=html.index("<script")

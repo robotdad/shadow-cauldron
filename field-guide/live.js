@@ -1,4 +1,4 @@
-const live=!!space.member||location.origin==='http://127.0.0.1:8191'
+const live=!!space.member||space.provider==="development"||location.origin==='http://127.0.0.1:8191'
 const liveURL=live?new URL('field.html',location.href).href:'http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html'
 const jobs=new Map()
 const axes={position:'Image',palette:'Palette',finish:'Finish',opacity:'Opacity',blend:'Blend',...geometryLabels,plateDepth:"Pattern depth",plateRatio:"Pattern ratio",platePhase:"Pattern phase",plateWeight:"Line width",steps:'Steps',sampler_name:'Sampler',seed:'Seed',cfg:'Guidance',scheduler:'Schedule',mix:'Noise mix',threshold:'Threshold',denoise:'Denoise'}

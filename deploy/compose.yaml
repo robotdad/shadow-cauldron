@@ -1,0 +1,28 @@
+services:
+  studio:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    user: "20191:20191"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 96
+    mem_limit: 2g
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    volumes:
+      - type: bind
+        source: ./local/config.json
+        target: /etc/studio.json
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./local/data
+        target: /data
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./local/sockets
+        target: /run/shadow-cauldron
+        bind: {create_host_path: false}

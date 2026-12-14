@@ -27,7 +27,7 @@ def snapshot(store, sources, prompt):
     folder=store.create(key)
     for sub in ("images","metadata"):
         (folder/sub).mkdir()
-    job=dict(id=key,mode="snapshot",studio="shared",author=current.get().user,
+    job=dict(id=key,mode="snapshot",studio="host:shared" if current.get().provider=="host" else "shared",author=current.get().user,
         parent=None,parentRun=None,parentHash=None,status="complete",images=[],
         created=datetime.now(timezone.utc).isoformat(),axis="position",
         values=list(range(1,len(sources)+1)),rowAxis=None,rowValues=[],prompt=prompt.strip())

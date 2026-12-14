@@ -192,3 +192,11 @@ Check `GET /api/worker` for worker presence and the workstation-wide active coun
 `python scripts/check_queue.py` exercises coordination in a disposable library. `python scripts/check_live_worker.py --render` makes **four real images** in two new personal fields, verifies their receipts and links, and leaves both in the library. It requires an idle worker. Never repeat an uncertain submission without inspecting its saved field first.
 
 See [deployment and worker plan](notes/deployment.md) for the proposed move to Borges.
+
+## Hosted pilot and disposable development
+
+See [Machine accounts and the hosted studio pilot](notes/host-auth.md) for the isolated Linux service, local development on port 8194 and verification steps. Keep hosted and workstation data separate. Never forward the workstation endpoints or mount a hosted data root into the development server.
+
+## License
+
+Shadow Cauldron is available under the [MIT License](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.txt) for the InvokeAI attribution. Model weights and external runtimes are distributed separately under their own terms.

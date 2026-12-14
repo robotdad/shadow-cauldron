@@ -1,10 +1,10 @@
 // The server injects identity into the page. Relative media URLs retain /shared/.
 const space=window.shadowStudio||{}
 const studioPath=space.shared?'/shared':''
-const storagePrefix=space.member||space.shared?'sc.'+space.user+'.'+(space.shared?'shared':'personal')+'.':''
+const storagePrefix=space.provider==='host'?'sc.'+space.session+'.'+(space.shared?'shared':'personal')+'.':space.member||space.shared?'sc.'+space.user+'.'+(space.shared?'shared':'personal')+'.':''
 const studioStorage={
- getItem:key=>localStorage.getItem(storagePrefix+key),
- setItem:(key,value)=>localStorage.setItem(storagePrefix+key,value)
+ getItem:key=>(space.provider==='host'?sessionStorage:localStorage).getItem(storagePrefix+key),
+ setItem:(key,value)=>(space.provider==='host'?sessionStorage:localStorage).setItem(storagePrefix+key,value)
 }
 async function studioFetch(route,options={}){
  const response=await fetch(studioPath+route,{...options,headers:{...options.headers,'X-Studio':space.session||''}})
@@ -17,6 +17,14 @@ async function studioFetch(route,options={}){
 if(space.member)window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 function studioMenu(nav){
  if(!space.user)return
+ if(space.readonly){
+  const ids=['launch','submitPrompt','save','saveGrid','evolve','run','sendCopy']
+  if(document.getElementById('launch'))ids.push('share')
+  for(const id of ids){
+   const button=document.getElementById(id)
+   if(button)button.style.display='none'
+  }
+ }
  if(space.shared){
   for(const id of ['launch','submitPrompt','save','run']){
    const button=document.getElementById(id)
@@ -30,13 +38,13 @@ function studioMenu(nav){
  const end=nav.querySelector('.sc-end')
  const toggle=document.createElement('button')
  toggle.className='studio-toggle'
- toggle.textContent=space.shared?'◈ Shared ▾':'◇ Personal ▾'
+ toggle.textContent=(space.provider==='development'?'Temporary \u00b7 ':space.readonly?'View only · ':'')+(space.shared?'◈ Shared ▾':'◇ Personal ▾')
  toggle.setAttribute('aria-label','Switch studio · '+(space.shared?'Shared':'Personal'))
  end.querySelector('span').replaceWith(toggle)
  const panel=document.createElement('dialog')
  panel.className='space-dialog'
  panel.innerHTML='<form method="dialog"><button aria-label="Close">×</button></form><small></small><h2>Studios</h2><a href="/">◇ Personal<span>Only you can see these fields.</span></a><a href="/shared/">◈ Shared<span>Everyone in this studio can view, download and branch. New fields and prompts here are shared.</span></a>'
- panel.querySelector('small').textContent=space.user+' · '+(space.member?'NAS account':'Local workspace')
+ panel.querySelector('small').textContent=space.user+' · '+(space.provider==='development'?'Temporary studio. Fields disappear on exit.':space.readonly?'Read-only preview':space.provider==='host'?'Host account':space.member?'NAS account':'Local workspace')
  panel.querySelectorAll('a')[space.shared?1:0].setAttribute('aria-current','page')
  if(space.member){
   const sessions=new BroadcastChannel('cauldron-account')

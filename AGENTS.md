@@ -72,3 +72,7 @@ Read GET /api/storage on the local host or inspect the ignored shadow.local.json
 ## Studio scope and identity
 
 Keep the trusted workstation endpoint and authenticated member endpoint loopback only. Read the README section on personal and shared studios. Resolve shared URLs through scripts/field_client.py. Check both spaces and all members for active work before restarting. A single studio's GET /api/fields only lists that studio. A local agent acts as the workstation owner. Never infer permission to publish a copy or submit a shared generation from permission to inspect a private image. Never retrieve member passwords. Test with scripts/check_studios.py using temporary users and libraries. Keep origin.json private and preserve the snapshot boundary in collectors, derived images, drafts and direct media URLs.
+
+## Hosted pilot and disposable development
+
+See [Machine accounts and the hosted studio pilot](notes/host-auth.md) for the isolated Linux service, local development on port 8194 and verification steps. Keep hosted and workstation data separate. Never forward the workstation endpoints or mount a hosted data root into the development server.

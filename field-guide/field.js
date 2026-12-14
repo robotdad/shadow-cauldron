@@ -184,7 +184,7 @@ async function previewCollection(){
   collectionStatus(x)
  }catch(error){if(version===collectionVersion)$('collected').textContent=error.message}
 }
-$('collectLink').hidden=!space.member&&location.origin!=='http://127.0.0.1:8191'
+$('collectLink').hidden=space.provider==='host'||!space.member&&location.origin!=='http://127.0.0.1:8191'
 $('collectLink').onclick=()=>{
  $('ref').open=true
  $('ref').scrollIntoView({block:'nearest'})
