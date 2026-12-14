@@ -13,7 +13,7 @@ p,time,li{color:#bdc9c3}li{padding:9px 0;list-style:none;border-bottom:1px solid
 <svg viewBox="-52 -52 104 104" fill="none" stroke="currentColor" stroke-width=".8" aria-hidden="true"><circle r="50"/><circle r="43"/><path d="M0-49 42 24H-42ZM0 49 42-24H-42Z"/><circle r="24"/><path d="M0-24 24 0 0 24-24 0Z"/></svg>
 <h1>Studio updates</h1><p id="message" role="status">Checking access…</p>
 <div id="details" hidden>
-<p id="phase"></p><p>Installed <strong id="installed"></strong><br>Last checked <span id="checked"></span></p>
+<p id="phase"></p><p>Installed <strong id="installed"></strong> <a id="changelog" hidden target="_blank" rel="noopener noreferrer">Release notes ↗</a><br>Last checked <span id="checked"></span></p>
 <section><nav><h2>Release channel</h2><select id="channel" aria-label="Release channel"><option value="stable">Stable</option><option value="preview">Preview</option><option value="manual">Manual</option></select></nav>
 <p id="description"></p><p>Updates wait for experiments to finish. You may need to sign in again after a restart.</p>
 <nav><button id="check">Check now</button><button id="install" class="primary" hidden>Install update</button></nav></section>
@@ -45,6 +45,8 @@ async function refresh(action){
   last=JSON.stringify(data)
   $('phase').textContent=data.phase
   $('installed').textContent=data.current.version
+  $('changelog').hidden=!data.current.version.startsWith('v')
+  $('changelog').href='https://github.com/robotdad/shadow-cauldron/releases/tag/'+encodeURIComponent(data.current.version)
   $('checked').textContent=date(data.checked)
   $('channel').value=data.channel
   $('description').textContent=descriptions[data.channel]
