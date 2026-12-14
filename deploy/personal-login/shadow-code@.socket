@@ -1,0 +1,11 @@
+[Unit]
+Description=Shadow Cauldron private code socket for %i
+
+[Socket]
+ListenStream=/run/shadow-code-%i.sock
+ExecStartPost=/usr/bin/chown 20192:20192 /run/shadow-code-%i.sock
+SocketMode=0600
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

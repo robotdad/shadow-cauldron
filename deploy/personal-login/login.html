@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open your studio · Shadow Cauldron</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#23342e,#101313 65%);min-height:100svh;display:grid;place-items:center;color:#efeadb;font:16px/1.5 system-ui}form{width:min(390px,88vw)}small{color:#a5d7c2;letter-spacing:.18em}h1{font:36px Georgia;margin:18px 0 8px}p{color:#c8c7bd}input,button{display:block;width:100%;border-radius:6px;padding:14px;font:inherit;margin:8px 0 20px;color:inherit;background:#0f1715;border:1px solid #676653}input{font:19px monospace;letter-spacing:.06em;text-transform:uppercase}button{color:#282114;background:#edc485;cursor:pointer}svg{display:block;margin-bottom:20px;color:#d9ad6f}code{color:#f4ce93}
+</style>
+<form method="post"><svg width="58" viewBox="0 0 48 48" fill="none" stroke="currentColor"><path d="M4 19h40M6 20a18 18 0 0036 0M10 19l14 24 14-24M10 37L24 9l14 28zM24 3v42M18 9h12"/><circle cx="24" cy="22" r="14"/></svg>
+<small>SHADOW CAULDRON</small><h1>Open your studio</h1>
+<p>Enter your NAS username to receive a code in your personal folder.</p>
+<label>NAS username<input name="account" autocomplete="username" maxlength="48" autocapitalize="none" spellcheck="false" style="text-transform:none" required></label>
+<section hidden><label>Studio access code<input name="code" autocomplete="one-time-code" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="24" spellcheck="false"></label></section>
+<button>Send code</button>
+<p role="status" aria-live="polite"></p>
+<a href="/login" hidden style="color:#edc485">Start over</a></form>
+<script>
+const form=document.querySelector('form'), account=form.elements.account, code=form.elements.code
+const submit=form.querySelector('button'), again=form.querySelector('a')
+const statusLine=form.querySelector('[role=status]'), section=form.querySelector('section')
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const request=section.hidden, name=account.value.trim().toLowerCase()
+ if(!/^[a-z0-9][a-z0-9._-]{0,47}$/.test(name)){
+  statusLine.textContent='Enter your NAS username.'
+  return
+ }
+ submit.disabled=true
+ try{
+  const response=await fetch(request?'/access/'+name:'/api/login',{method:'POST',
+   headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(request?{}:{code:code.value})})
+  if(response.status===429)statusLine.textContent='Please wait 30 seconds before trying again.'
+  else if(response.status>=500)statusLine.textContent='Sign-in is unavailable. Please try again shortly.'
+  else if(request&&(response.ok||response.status===404)){
+   section.hidden=again.hidden=false
+   code.required=account.readOnly=true
+   submit.textContent='Sign in'
+   statusLine.textContent='Open Shadow Cauldron / Sign in.txt in your NAS personal folder. Your code works once for two minutes.'
+   code.focus()
+  }else if(!request&&response.ok)location.replace('/')
+  else statusLine.textContent='Check the code or start over for a new one.'
+ }catch{statusLine.textContent='Unable to reach the studio.'}
+ finally{submit.disabled=false;code.value=''}
+}
+</script></html>

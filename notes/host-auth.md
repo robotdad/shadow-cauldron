@@ -40,6 +40,10 @@ On an authorized test host run `docker compose -f deploy/compose.yaml up --build
 
 From a signed-in host account run `python3 scripts/studio_access.py studio --socket deploy/local/sockets/accounts.sock`. Use the resulting code once within two minutes. Keep it private. The browser gets an eight-hour session. Substitute `preview` for 15 minutes of read-only access or `revoke` to end all your sessions and codes. Preview includes original downloads, prompts and metadata in both accessible studios. It cannot save a print, share, collect or change the queue. Hosted browser notes and stars are tab/session scoped. Restarting ends every session.
 
+## Browser access through a personal share
+
+The [personal-folder sign-in pilot](../deploy/personal-login/README.md) adds a LAN HTTPS login page and per-user code delivery. It uses the existing account issuer and does not require giving browser users shell access. Verify home-directory isolation and TLS trust before rollout.
+
 ## NAS and mobile milestone
 
 UGREEN documents [desktop login](https://developer.ugnas.com/doc/backend/system-capabilities/login-auth.html) for an embedded app and [separate tab behavior](https://developer.ugnas.com/doc/backend/application/open-type.html). Test a disposable [Docker application package](https://developer.ugnas.com/doc/backend/quick-start/develop-docker-app.html) against the installed firmware. Confirm the gateway authenticates the account, strips client identity headers, and exclusively controls the backend route. Verify the [SDK capabilities](https://developer.ugnas.com/en/doc/frontend/capacity/capacity.html) on a phone and iPad. Only then design a gateway-only issuer for a one-use browser grant bound to a mapped NAS application identity. Never grant shell access to make mobile login work.

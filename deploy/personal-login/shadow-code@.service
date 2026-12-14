@@ -1,0 +1,17 @@
+[Unit]
+Description=Deliver a private Shadow Cauldron code to %i
+
+[Service]
+User=%i
+Group=nogroup
+EnvironmentFile=/etc/shadow-cauldron/login.env
+ExecStart=/usr/bin/python3 -I -B /etc/shadow-cauldron/deliver.py
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths="/home/%i/Shadow Cauldron"
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+UMask=0077

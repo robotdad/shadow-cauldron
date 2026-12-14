@@ -1,0 +1,59 @@
+pid /tmp/shadow-web-nginx.pid;
+error_log stderr warn;
+worker_processes 1;
+events { worker_connections 256; }
+http {
+    access_log off;
+    server_tokens off;
+    client_body_temp_path /tmp/shadow-web-body;
+    proxy_temp_path /tmp/shadow-web-proxy;
+    fastcgi_temp_path /tmp/shadow-web-fastcgi;
+    scgi_temp_path /tmp/shadow-web-scgi;
+    uwsgi_temp_path /tmp/shadow-web-uwsgi;
+    client_max_body_size 1m;
+    client_body_timeout 15s;
+    client_header_timeout 10s;
+    limit_req_zone $binary_remote_addr zone=signin:1m rate=10r/m;
+    limit_req_zone $binary_remote_addr zone=studio:1m rate=40r/s;
+    limit_req_status 429;
+    server {
+        listen @IP@:@PORT@ ssl;
+        server_name @NAME@;
+        if ($http_host != "@NAME@:@PORT@") { return 403; }
+        allow @LAN@;
+        deny all;
+        ssl_certificate /etc/shadow-cauldron/studio.crt;
+        ssl_certificate_key /etc/shadow-cauldron/studio.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy no-referrer always;
+        proxy_set_header Host $http_host;
+        proxy_set_header Connection close;
+        proxy_buffering off;
+        proxy_redirect off;
+        proxy_read_timeout 180s;
+        location = /login {
+            default_type text/html;
+            charset utf-8;
+            alias /etc/shadow-cauldron/login.html;
+        }
+        location = / {
+            if ($http_cookie !~ "(^|; *)__Host-sc=") { return 302 /login; }
+            proxy_pass http://unix:@STUDIO@:;
+        }
+        location = /shared/api/logout { proxy_pass http://unix:@STUDIO@:/api/logout; }
+        location = /api/login {
+            limit_req zone=signin burst=5 nodelay;
+            client_max_body_size 256;
+            proxy_pass http://unix:@STUDIO@:;
+        }
+        @MEMBERS@
+        location /access/ { return 404; }
+        location / {
+            limit_req zone=studio burst=100 nodelay;
+            proxy_pass http://unix:@STUDIO@:;
+        }
+    }
+}

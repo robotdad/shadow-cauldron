@@ -39,7 +39,7 @@ class Handler(app.Handler):
             if not token:
                 return self.reply(dict(error="Invalid or expired code."),401)
             return self.set_session(token)
-        logout=post and self.path=="/api/logout"
+        logout=post and self.path in ("/api/logout", "/shared/api/logout")
         identity=auth.identify(self.headers.get("Cookie",""),logout)
         if logout:
             return self.set_session("")

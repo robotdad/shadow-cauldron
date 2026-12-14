@@ -126,7 +126,7 @@ def run():
             call("/api/print",dict(sample,action="save"),preview,view,403)
             for op in ["start","stop","draft","share","collect","print"]:
                 call("/api/"+op,{},preview,view,403)
-            call("/api/logout",{},preview,view,204)
+            call("/shared/api/logout",{},preview,view,204)
             call("/api/fields",None,preview,view,401)
             cli("revoke")
             call("/api/fields",None,session,nonce,401)
