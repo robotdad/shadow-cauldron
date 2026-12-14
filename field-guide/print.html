@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Print room · Doctor Ghoul</title>
+<title>Print room · Shadow Cauldron</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#141411;color:#f3edde;font:14px/1.5 "Segoe UI",sans-serif;--c:#f6bc84;--line:#404039}
 header,.bar,.pair,.cards,.strip,#swatches{display:flex;align-items:center;gap:10px}header,.bar{justify-content:space-between;flex-wrap:wrap}header{padding:15px 3%;border-bottom:1px solid var(--line)}
@@ -24,7 +24,7 @@ summary{cursor:pointer;margin:12px 0}details,section{margin-top:16px;border-top:
 #status{color:var(--c);font-size:13px}#error{background:#67281a;color:white;padding:10px}#error:empty,[hidden]{display:none!important}.bar select{width:auto}
 @media(max-width:850px){article{grid-template-columns:1fr}aside{border:0;padding:0}#grid{grid-template-columns:repeat(3,1fr)}.pair{gap:5px}header{gap:8px}}
 </style>
-<header><div class="pair"><h1>Print room</h1><small> / Doctor Ghoul</small></div><div class="bar"><a id="back" href="field.html">Image field</a><a id="geo">Change geometry</a><button id="copy">Copy study URL</button></div></header>
+<header><div class="pair"><h1>Print room</h1><small> / Shadow Cauldron</small></div><div class="bar"><a id="back" href="field.html">Image field</a><a id="geo">Change geometry</a><button id="copy">Copy study URL</button></div></header>
 <main><div id="error" role="alert"></div>
 <article><div>
 <div id="stage"><img id="base" alt="Source"><img id="after" alt="Processed print"><div id="line"></div><small style="left:8px">Source</small><small style="right:8px">Print</small><input id="wipe" aria-label="Reveal source" type="range" min="0" max="100" value="24"></div>
@@ -48,4 +48,4 @@ summary{cursor:pointer;margin:12px 0}details,section{margin-top:16px;border-top:
 <section id="siblings"><h2>Follow the source field</h2><p>Keep this treatment and switch the underlying image.</p><div id="variants" class="strip"></div></section>
 <section id="palettes"><div class="bar"><h2>Palette field</h2><select id="row" aria-label="Rows"><option value="finish">Finish down</option><option value="opacity">Opacity down</option><option value="blend">Blend down</option></select><button id="show">Preview field</button><button class="primary" id="saveGrid">Save field</button></div>
 <p id="legend"></p><div id="grid"></div></section>
-</main><script src="print.js"></script></html>
+</main><script src="catalog.js"></script><script src="print.js"></script></html>

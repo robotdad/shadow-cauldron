@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Image field · Doctor Ghoul</title>
+<title>Image field · Shadow Cauldron</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101210;color:#f8f6ed;font:15px/1.5 "Segoe UI",sans-serif;--lime:#c4ec99;--line:#3a4038}
 header,.row,.bar,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
@@ -67,7 +67,7 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 #ancestry details a{display:inline-block}#detail:has(#ancestry:not([hidden])) .split>div{overflow-y:auto;max-height:82vh}
 @media(max-width:800px){#detail:has(#ancestry:not([hidden])) .split>div{max-height:none}}
 </style>
-<header><div class="row"><h1>Image field</h1><button id="browse">Field</button><button id="saved">Saved</button><button id="plans">Experiments</button></div><div class="row"><a href="http://127.0.0.1:8191/diffusion-experiments/field-guide/geometry.html">Geometry</a><a href="http://127.0.0.1:8191/diffusion-experiments/field-guide/print.html">Print room</a><a href="index.html">Field guide ↗</a><button class="primary" id="create">＋ New plan</button></div></header>
+<header><div class="row"><h1>Shadow Cauldron</h1><button id="browse">Field</button><button id="saved">Saved</button><button id="plans">Experiments</button></div><div class="row"><a href="http://127.0.0.1:8191/diffusion-experiments/field-guide/geometry.html">Geometry</a><a href="http://127.0.0.1:8191/diffusion-experiments/field-guide/print.html">Print room</a><a href="index.html">Field guide ↗</a><button class="primary" id="create">＋ New plan</button></div></header>
 <div id="chosen" class="row" hidden></div><div id="offline" hidden></div><div id="field"><div class="row" id="trail"></div><div class="bar"><div class="row"><select id="family" aria-label="Study"></select><select id="subject" aria-label="Subject"></select><span class="muted" id="count"></span></div><div class="row"><span class="muted">Tap to inspect</span><button id="help">Shortcuts</button><span>⊞</span><input type="range" min="1" max="32" aria-label="Columns" id="size"></div></div><div id="tiles"></div></div>
 <section id="desk" hidden><small>Local workspace</small><h2>Experiments</h2><p>Start from a prompt or branch from an image. Plans stay in this browser until you export them. Marking one ready does not start a render.</p>
 <div class="row"><button id="backup">Export plans & saved references</button><button id="restore">Import backup</button><input type="file" accept=".json" id="upload" hidden></div>
@@ -106,4 +106,3 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 <p id="method"></p><div id="failure" role="alert"></div>
 </section></div><footer><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button type="button" id="share">Copy draft URL</button><button type="button" id="draft">Plan instead</button><button class="primary" id="launch">Generate field</button></footer>
 </form></dialog><dialog id="picker"><button id="leavePicker">Back to editor</button><iframe title="Geometry field" id="pickerFrame"></iframe></dialog><script src="field.js"></script><script src="compose.js"></script><script src="live.js"></script></html>
-

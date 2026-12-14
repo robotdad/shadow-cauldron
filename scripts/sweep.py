@@ -5,6 +5,7 @@ import hashlib
 import html
 import itertools
 import json
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -16,8 +17,8 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = ROOT.parents[1] / 'comfyui-local'
-FORGE = Path('C:/source/stable-diffusion-webui-forge/models/Stable-diffusion')
+RUNTIME = Path(os.environ.get("SHADOW_COMFY", ROOT.parent.parent / "comfyui-local")).resolve()
+FORGE = Path(os.environ.get("SHADOW_CHECKPOINTS", "C:/source/stable-diffusion-webui-forge/models/Stable-diffusion")).resolve()
 
 
 def api(route, payload=None):

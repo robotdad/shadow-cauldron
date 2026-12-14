@@ -103,7 +103,8 @@ function setMode(value){
  const next={steps:'sampler_name',sampler_name:'seed',seed:'cfg'}[jobs.get(selected.k)?.axis]
  a.value=mode==='seed'?'mix':mode==='replay'?(next||'steps'):'denoise'
  $('tune').open=false;changeAxis()
- if(selected.imported)$('explain').textContent+=' This image has no local replay graph. Local settings come from its SDXL ancestor. The full-size original is preserved.'
+ if(selected.starter)$('explain').textContent+=' This drawing uses suggested SDXL settings.'
+ else if(selected.imported)$('explain').textContent+=' This image has no local replay graph. Local settings come from its SDXL ancestor. The full-size original is preserved.'
  if(mode==='compose')previewMask()
 }
 for(const b of $('modes').children)b.onclick=()=>setMode(b.dataset.mode)
@@ -218,4 +219,3 @@ function restoreDraft(d){
  $('axis').value=d.axis;$('down').value=d.rowAxis||''
  changeAxis();fill(d.values,d.rowValues||[])
 }
-

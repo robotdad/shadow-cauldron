@@ -7,7 +7,7 @@ const active=j=>j&&['queued','running','stopping'].includes(j.status)
 const total=j=>j.values.length*(j.rowValues?.length||1)
 const axisTitle=j=>j.mode==='import'?j.story.title+' · Imagegen':(j.mode&&j.mode!=='replay'?j.mode+' · ':'')+(j.rowAxis?axes[j.rowAxis]+' × '+axes[j.axis]:axes[j.axis])
 const cellLabel=(j,n)=>[j.rowAxis?j.rowValues[Math.floor(n/j.values.length)]:null,j.values[n%j.values.length]].filter(v=>v!=null).join(' / ')
-const pathLabel=(j,x)=>j.mode==='print'?[x.params.palette,x.params.blend,x.params.finish,Math.round(100*x.params.opacity)+'%'].join(' · '):j.mode==='import'?j.story.title:[j.rowAxis,j.axis].filter(Boolean).map(k=>axes[k]+' '+x.params[k]).join(' × ')
+const pathLabel=(j,x)=>j.mode==='print'?[x.params.palette,x.params.finish,...(x.printSettings?.region==='plate'?['Geometry alone']:[x.params.blend,Math.round(100*x.params.opacity)+'% opacity'])].join(' · '):j.mode==='import'?j.story.title:[j.rowAxis,j.axis].filter(Boolean).map(k=>axes[k]+' '+x.params[k]).join(' × ')
 const liveTitle=k=>jobs.get(k)?.mode==='import'?'Imagegen reference edit':jobs.has(k)?axisTitle(jobs.get(k))+' · '+k.slice(-5):''
 let manualSize=false
 $('size').addEventListener('input',()=>manualSize=true)
@@ -131,7 +131,7 @@ function detailLinks(x){
  showAncestry(x)
  const box=$('children');box.replaceChildren()
  if(live){const b=action(box,'Copy image URL',async()=>{await copyURL(imageURL(x));b.textContent='Image link ready'})}
- $('grid').hidden=jobs.has(x.k)
+ $('grid').hidden=jobs.has(x.k)||!!x.starter
  $('branch').textContent=live?'＋ Generate field':'＋ Follow-up'
  if(!live){
  action(box,'Draft offline',()=>editPlan(cur))

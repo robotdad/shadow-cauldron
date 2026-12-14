@@ -89,6 +89,8 @@ function note(side){
  $('#download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content()],{type:'text/plain'}));a.download=x.file.split('/').slice(-3).join('-')+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
  $('#notes').showModal()
 }
-window.onhashchange=start;start()
-
-
+if(studies.starter){
+ $('#search').hidden=true
+ document.querySelector('a[href*="round-02-main"]').hidden=true
+ main.innerHTML='<h1>Start with geometry</h1><p>The historical field guide needs the original research library. You can explore the included geometry studies, choose a plate and make prints locally.</p><a class="link" href="field.html">Open the starter field</a>'
+}else{window.onhashchange=start;start()}

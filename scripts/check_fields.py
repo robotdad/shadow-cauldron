@@ -14,6 +14,15 @@ def verify():
     for x in all_images:
         path = app.HOME / x['file']
         assert app.sha256(path) == x['hash'], path
+        if x.get("starter"):
+            record=json.loads((app.HOME/x["meta"]).read_text(encoding="utf8"))
+            assert record.pop("asset")==x
+            assert record["kind"]=="geometry" and record["settings"]["plate"]==x["plate"]
+            with Image.open(path) as img:
+                assert json.loads(img.info["printroom"])==record
+                assert app.printroom.render(Image.new("RGB",img.size),record["settings"]).tobytes()==img.tobytes()
+            graphs[x["file"]]=None
+            continue
         if x.get("printSettings"):
             record=json.loads((app.HOME/x["meta"]).read_text(encoding="utf8"))
             assert record.pop("asset")==x

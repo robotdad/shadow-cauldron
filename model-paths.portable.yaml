@@ -1,0 +1,4 @@
+shadow_cauldron:
+  base_path: ${SHADOW_CHECKPOINTS}
+  is_default: true
+  checkpoints: .

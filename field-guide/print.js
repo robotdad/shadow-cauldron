@@ -48,6 +48,7 @@ function update(){
  $('blend').parentNode.hidden=$('tint').hidden=$('fade').hidden=alone
  if(alone)$('row').value='finish'
  $('row').disabled=alone
+ $('help').textContent=(alone?'Only the colored pattern is printed. The source supplies suggested settings. ':'')+'Evolve saves a print and opens SDXL settings. Generation waits for you to launch it.'
  $('partLabel').hidden=!['orbit','crown'].includes(g.family)
  $('part').value=g.layer||''
  $('desc').textContent=g.family+' · '+g.ratio+' · depth '+g.depth+' · '+g.phase+'° · '+g.weight+' px'
@@ -174,7 +175,8 @@ function figure(label,src,id){
 }
 async function init(){
  config=await (await fetch('/api/print')).json()
- ref=await resolve(field(q.get('image')||fallback))
+ const input=q.get('image')||studies.starter?.[0]?.file||fallback
+ ref=await resolve(field(input))
  x=ref.image
  const j=ref.lineage.at(-1)
  let inherited=x.plate

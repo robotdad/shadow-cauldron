@@ -1,0 +1,65 @@
+# Shadow Cauldron agent guide
+
+Read README.md first. Use [the UX review](notes/shadow-cauldron-ux.md) for design direction, [the field API](notes/field-api.md) for actions and [setup history](notes/setup.md) for the original workstation. The directory name and /diffusion-experiments/ URL prefix are compatibility identifiers. Preserve old links and receipts.
+
+## Working agreement
+
+- Work in this repository. Keep Git local unless publication is explicitly requested. Inspect staged files. Keep models, generated catalogs, virtual environments, private notes, logs, credentials and runs out of commits. Back up artwork independently of Git. Preserve the full run tree, its original inputs, the generated catalog and any linked external sources.
+- Preserve original media and receipts. Create descendants. Keep an artist's observation separate from recorded parameters. Distinguish inputs used as pixels, geometry, masks, palettes and suggested settings. Never imply that a sampler replay used the selected pixels.
+- Keep the image wall quiet. Use Incantation for a proposed reusable creative recipe. Retain plain verbs for actions. An experiment note is a browser record, a draft URL is a server snapshot, and a run has actual outputs. A star is local to the browser. Use Curiosities only for explicit collection requests and include technique and ancestry.
+- Do not move an existing runtime or model store. On the original workstation preserve the installed node shim and existing services. Machine administration and remote hosts have separate owners.
+
+## First run on a new machine
+
+The CPU studio uses Python 3.12, Pillow and NumPy. No model, GPU, Node build or historical archive is needed for the starter field. See README.md for commands. Use the starter initializer only in a fresh checkout. It creates six procedural images under runs/fields/starter and an ignored field-guide/catalog.js. It refuses an existing catalog, starter or live manifest. If a catalog goes missing in an existing installation, recover its backup. The historical build.cjs requires original SDXL and sibling LTX records. Do not run it on a starter library.
+
+## Optional local SDXL on Windows
+
+The tested reference workstation uses an RTX 4080 with 16 GiB of VRAM, 768 × 768 images, Python 3.12.12, PyTorch 2.14.1+cu130 and ComfyUI revision `e9afbccc2669677076feb08e52658f129cd8c12b`. This describes one working system. It is not a minimum hardware specification or a portability guarantee.
+
+1. Use a separate Git checkout of [ComfyUI](https://github.com/Comfy-Org/ComfyUI) and a dedicated .venv in that checkout. For a new setup select the recorded revision, install CUDA PyTorch appropriate to the host, then the checkout's requirements. Check pip dependencies and CUDA before attempting generation. The workstation freeze in notes/requirements.lock.txt is historical evidence. Keep unrelated runtimes separate.
+2. Obtain the SDXL base checkpoint from the [model publisher](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/tree/main) under its applicable terms or use an existing local file. Place `sd_xl_base_1.0_0.9vae.safetensors` directly inside the checkpoint directory. The qualified file SHA-256 is `e6bb9ea85bbf7bf6478a7c6d18b71246f22e95d41bcdd80ed40aa212c33cfeff`. Avoid duplicate names across Comfy search paths. Historical replay checks the digest. Never rename unrelated weights to satisfy this check. Other installed models have not been qualified for this graph.
+3. In **both** terminals, set absolute paths for this session. Run from the studio repository. The launcher sets SHADOW_STUDIO for its child. SHADOW_PYTHON is optional for a separate CPU studio environment. Otherwise Start-Field uses the Comfy .venv. Without overrides the original workstation layout remains in effect.
+
+```powershell
+$env:SHADOW_COMFY = 'D:\Art\ComfyUI'
+$env:SHADOW_CHECKPOINTS = 'D:\Art\models\checkpoints'
+$python = Join-Path $env:SHADOW_COMFY '.venv\Scripts\python.exe'
+& $python -m pip check
+& $python -c "import torch; print(torch.cuda.is_available(), torch.version.cuda)"
+git -C $env:SHADOW_COMFY rev-parse HEAD
+Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $env:SHADOW_CHECKPOINTS 'sd_xl_base_1.0_0.9vae.safetensors')
+```
+
+4. On a **new** installation, install the bundled entry point once. If one already exists, inspect it and preserve working installations. The new shim expects Start-Comfy.ps1 to provide SHADOW_STUDIO. It imports this checkout's scripts/lab_nodes.py. Leave other custom nodes disabled for the reference setup.
+
+```powershell
+$node = Join-Path $env:SHADOW_COMFY 'custom_nodes\diffusion_lab'
+if (Test-Path -LiteralPath $node) { throw 'Existing node found. Inspect before changing it.' }
+Copy-Item -LiteralPath .\comfy_node\diffusion_lab -Destination $node -Recurse
+```
+
+5. Check existing listeners before starting processes. Use .\Start-Comfy.ps1 for the dedicated worker on 127.0.0.1 port 8190 and .\Start-Field.ps1 for the studio on port 8191 in separate terminals. The two processes must agree about model paths and the worker's input directory. If switching from CPU mode, ensure the studio process also receives the overrides. Do not stop an active render. Check readiness using read-only requests.
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:8190/queue'
+(Invoke-RestMethod 'http://127.0.0.1:8190/object_info/LabStudySampler').LabStudySampler.display_name
+(Invoke-RestMethod 'http://127.0.0.1:8190/object_info/CheckpointLoaderSimple').CheckpointLoaderSimple.input.required.ckpt_name[0]
+Invoke-RestMethod 'http://127.0.0.1:8191/api/fields' | Select-Object id,status
+```
+
+A file on disk or a healthy listener alone does not establish working inference. When generation is requested, test one small Evolve cell from a starter plate, then check the PNG, model digest, receipt and parent. Test Seed with geometry separately to exercise LabStudySampler. Check the queue and saved intent before retrying an uncertain submission. Do not clear someone else's queue. The SDXL worker and the field server load Python modules at startup. After edits coordinate a restart when idle and report the revision actually exercised.
+
+## Agent workflow and checks
+
+- For a local studio link use scripts/field_client.py resolve with the URL quoted. Inspect the chosen image and lineage before changing the experiment. Use plan to check axes and count. Use draft to hand back settings for inspection. Use start only for requested runs. Observe status until completion. Stop after current leaves the in-flight worker job alone. Print requests use /api/print as described in notes/field-api.md.
+- Run scripts/check_studio.py for a temporary CPU library, overwrite protection, URL resolution, printing and planning with unavailable model paths. Run scripts/check_fields.py against the actual library to verify existing work. Historical diffusion checks also require the configured worker checkout, checkpoint and retained inputs. scripts/check_lab_math.py needs the original historical reference tree. Use Node syntax checks and browser walkthroughs for interface changes.
+- For image exports consider embedded prompts, inputs, private conversation history and file paths. Explicitly inspect anything intended for external sharing. A copied local URL only identifies work on this installation.
+
+## Future boundaries
+
+Keep the UI, agent API and execution destination separable. Express the requested operation and input roles independently of a worker. Keep execution receipts specific to the backend. The current adapter assumes a local Comfy input directory and local HTTP endpoint. A Spark adapter will need explicit asset transfer, identity, model matching, job status and receipt retrieval. Coordinate with its owner. A local task grants no remote administration authority.
+
+Future hosted model adapters, including OpenAI or Nano Banana, are deferred. They should expose capabilities, disclose inputs and estimated cost before submission, and keep provider keys out of browser state, URLs and receipts. Never silently substitute a remote model for a local one.
+
+Keep the current service loopback-only. A future Tailscale collaboration session for Jay needs an explicitly scoped library and separate permissions for viewing, downloading and submitting work. Review origin handling, authentication, resource limits and private metadata before enabling access. Do not expose the Comfy worker or forward the current unrestricted personal archive.

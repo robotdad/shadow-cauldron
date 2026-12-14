@@ -215,6 +215,8 @@ def start(d):
     with LOCK:
         d = normalize(d)
         x, axes = spec(d)
+        if not (RUNTIME / "main.py").is_file() or not (FORGE / lab.MODEL).is_file():
+            raise ValueError("Local SDXL needs ComfyUI and its checkpoint. See AGENTS.md. Geometry and Print room work on CPU.")
         if any(j["status"] in ACTIVE for j in JOBS.values()):
             raise ValueError("Another field is active. Open Experiments to check it.")
         key = "field-" + uuid.uuid4().hex[:12]
@@ -248,6 +250,9 @@ def prepare(x):
     src = HOME / x["file"]
     if sha256(src) != x["hash"]:
         raise ValueError("Parent PNG has changed.")
+    if x.get("starter"):
+        runtime_info()
+        return None, {}
     if x.get("imported"):
         # Only use the ancestor's runtime check. Never send its graph to the edit.
         parent = JOBS[x["k"]]
@@ -271,6 +276,12 @@ def prepare(x):
             source = RUNTIME / "input" / graph[node]["inputs"]["image"]
             if source.read_bytes() != base64.b64decode(data["context"][key]):
                 raise ValueError("Original input differs from the retained image.")
+    if runtime_info()["checkpoint_sha256"] != data["runtime"]["checkpoint_sha256"]:
+        raise ValueError("Installed SDXL differs from the parent checkpoint.")
+    return graph, data["context"]
+
+
+def runtime_info():
     if not lab.RUNTIME_INFO:
         lab.RUNTIME_INFO = dict(model=lab.MODEL, checkpoint_sha256=sha256(FORGE/lab.MODEL),
             comfy_revision=subprocess.check_output(["git","-C",str(RUNTIME),"rev-parse","HEAD"],text=True).strip(),
@@ -278,9 +289,7 @@ def prepare(x):
             composition_sha256=sha256(Path(comp.__file__)),
             lab_node_sha256=sha256(ROOT/"scripts/lab_nodes.py"), runner_sha256=sha256(Path(__file__)),
             submit_sha256=sha256(Path(lab.__file__)), resolution=768)
-    if lab.RUNTIME_INFO["checkpoint_sha256"] != data["runtime"]["checkpoint_sha256"]:
-        raise ValueError("Installed SDXL differs from the parent checkpoint.")
-    return graph, data["context"]
+    return lab.RUNTIME_INFO
 
 
 def generate(j, x, graph, original, index, changes, mask=None):
@@ -454,6 +463,16 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT.parent), **kwargs)
 
+    def translate_path(self, path):
+        # Preserve existing field URLs when the checkout directory has another name.
+        prefix = "/diffusion-experiments/"
+        translated = super().translate_path(path)
+        if urlsplit(path).path.startswith(prefix):
+            logical = ROOT.parent / "diffusion-experiments"
+            if Path(translated).is_relative_to(logical):
+                return str(ROOT / Path(translated).relative_to(logical))
+        return translated
+
     def end_headers(self):
         self.send_header("Cache-Control", "private, max-age=86400" if self.path.endswith((".jpg",".png")) else "no-store")
         self.send_header("X-Frame-Options","SAMEORIGIN" if urlsplit(self.path).path == URL.replace("field.html","geometry.html") else "DENY")
@@ -576,7 +595,8 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1",8191), Handler)
+    if not (HOME / "catalog.js").exists():
+        raise SystemExit("Missing field catalog. For a new library run scripts/init_studio.py. For an existing one restore the catalog.")
     load()
     print(f"Field ready at http://{HOST}/", flush=True)
     server.serve_forever()
-

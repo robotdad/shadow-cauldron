@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id)
-const labels={'low-mix-noise':'Fine noise mix',convergence:'Sampler & steps',schedules:'Noise schedule',cfg:'Guidance', 'threshold-perlin':'Threshold × Perlin','structured-noise':'Noise fields','soft-masks':'Soft masks','soft-ring':'Feathered ring','animated-mask':'Moving mask',source:'Source images','extension-control':'Sampler control'}
+if(studies.starter)document.querySelector('a[href="index.html"]').hidden=true
+const labels={starter:'Geometry studies','low-mix-noise':'Fine noise mix',convergence:'Sampler & steps',schedules:'Noise schedule',cfg:'Guidance', 'threshold-perlin':'Threshold × Perlin','structured-noise':'Noise fields','soft-masks':'Soft masks','soft-ring':'Feathered ring','animated-mask':'Moving mask',source:'Source images','extension-control':'Sampler control'}
 const subjects={forest:'Forest monument',elder:'Elder idol',ribbon:'Ribbon',urban:'Laundromat',crystal:'Crystal'}
 const runs=Object.keys(studies).filter(k=>Array.isArray(studies[k]))
 const group=k=>Object.keys(labels).find(g=>k===g||k.startsWith(g+'-'))
@@ -23,9 +24,10 @@ function restore(d){
 }
 function readLocal(){try{const s=localStorage.getItem(key);if(s)restore(JSON.parse(s))}catch{notify('Could not load browser storage.')}}
 option($('family'),'All studies','')
-for(const [g,label] of Object.entries(labels))option($('family'),label,g)
+for(const [g,label] of Object.entries(labels))if(runs.some(k=>group(k)===g))option($('family'),label,g)
 option($('subject'),'All subjects','')
-for(const [s,label] of Object.entries(subjects))option($('subject'),label,s)
+for(const [s,label] of Object.entries(subjects))if(runs.some(k=>subject(k)===s))option($('subject'),label,s)
+$('subject').hidden=$('subject').options.length===1
 for(const k of ['Steps & sampler','Seed variants','Guidance sweep','Noise mix','Threshold × Perlin','Masked edit','Image to image','Moving mask','LTX video','Custom'])option($('kind'),k,k)
 $('size').value=innerWidth<700?3:5
 $('size').oninput=()=>$('tiles').style.setProperty('--cols',$('size').value)
@@ -77,6 +79,7 @@ function toggle(n){
 }
 function starLabel(){$('star').textContent=saved[view[cur].file]?'★ Saved':'☆ Save locally'}
 function technique(x){
+ if(x.starter)return 'Procedural geometry · '+JSON.stringify(x.plate)
  if(x.printSettings)return 'Print room · '+JSON.stringify(x.printSettings)
  if(x.imported)return 'Reference edit · original file retained. Suggested SDXL prompt follows.'
  const p=x.params
@@ -104,7 +107,16 @@ function inspect(n){
 }
 $('reason').oninput=()=>{const x=view[cur];notes.set(x.file,reason.value);if(saved[x.file]){saved[x.file].note=$('reason').value;persist()}$('copy').textContent='Copy note'}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('reason').value+'\n'+$('recipe').value);$('copy').textContent='Copied'}catch{$('recipe').select()}}
-$('detail').onclose=()=>{forgetImage();if(page==='saved'||live)render()}
+$('detail').onclose=()=>{
+ const file=view[cur]?.file
+ forgetImage()
+ if(page==='saved'||live)render()
+ if(document.querySelector('dialog[open]')||page==='plans')return
+ const n=view.findIndex(x=>x.file===file)
+ if(n<0&&page!=='saved')return
+ const target=n>=0?n:Math.min(cur,view.length-1)
+ $('tiles').children[target]?.querySelector('button')?.focus()
+}
 $('prev').onclick=()=>inspect(cur-1);$('next').onclick=()=>inspect(cur+1);$('star').onclick=()=>toggle(cur)
 $('branch').onclick=()=>branchFrom(cur)
 $('detail').onkeydown=e=>{
@@ -145,7 +157,7 @@ function desk(){
  if(!plans.length)$('list').textContent='No plans yet. Choose New plan or use ＋ on an image.'
  for(const p of plans)row('list',p.file,p.name,p.status+' · '+p.kind,'Edit plan',()=>editPlan(null,p))
  for(const k of runs)row('runs',studies[k][0].file,title(k),studies[k].length+' images','View field',()=>enter(k))
- row('runs',null,'LTX 2.5 · Sanctuary','Blender guide and two generated videos','Compare',()=>location.href='index.html#video-12')
+ if(studies.reveal)row('runs',null,'LTX 2.5 · Sanctuary','Blender guide and two generated videos','Compare',()=>location.href='index.html#video-12')
 }
 $('backup').onclick=()=>{
  const refs=Object.entries(saved).map(([f,x])=>({file:f,note:x.note,technique:recipe(lookup.get(f))}))
@@ -158,5 +170,3 @@ $('upload').onchange=async e=>{
  catch{notify('Could not import this backup. Check its format and source files.')}
  e.target.value=''
 }
-
-

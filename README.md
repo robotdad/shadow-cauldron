@@ -1,6 +1,29 @@
-# Diffusion experiments
+# Shadow Cauldron
 
-Temporary working name. Local image-generation studies, started November 15, 2026.
+A local studio for branching image experiments. Choose an image, explore variations in a field, then follow one result into another field. Geometry and Print room work on the CPU. SDXL adds image generation through an optional, separately installed ComfyUI worker.
+
+The original research directory and local URLs retain the name diffusion-experiments. See [agent and model setup](AGENTS.md), [UX review and incantations](notes/shadow-cauldron-ux.md), [publication review](notes/publication-review.md) and [local API](notes/field-api.md). This is a working research build. Reusable multistep incantations, hosted providers, remote workers and shared access remain proposals.
+
+## New CPU studio
+
+From a fresh checkout on Windows with Python 3.12, use PowerShell in the project directory.
+
+```powershell
+py -3.12 -m venv .venv
+$env:SHADOW_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
+& $env:SHADOW_PYTHON -m pip install -r requirements-studio.txt
+& $env:SHADOW_PYTHON scripts/check_studio.py
+& $env:SHADOW_PYTHON scripts/init_studio.py
+.\Start-Field.ps1
+```
+
+Open [Shadow Cauldron](http://127.0.0.1:8191/). Select one of the six geometric studies, choose **Print room**, change a color, then **Save to field**. Use **Edit print** to revisit the recipe. Choose **Geometry** to construct a new plate. SDXL actions require the [optional worker setup](AGENTS.md#optional-local-sdxl-on-windows).
+
+Initialize only once. On subsequent launches set SHADOW_PYTHON again or run `.\.venv\Scripts\python.exe scripts/field_server.py`. The starter field is separate from the private research library. Never initialize over an existing archive. Study and video links below refer to the original installation.
+
+## Research history
+
+Local image-generation studies began November 15, 2026.
 
 The goal is to explore parameter spaces and browse labeled grids, then use selected
 images as sequences. This carries forward Doctor Ghoul's experiments, not its code
@@ -20,7 +43,7 @@ or InvokeAI dependency. Shadow Cauldron was an unfinished attempt to return to t
 - `runs/` retains graphs, receipts, original outputs, grids and previews.
 
 Keep every run in a new directory. Preserve failures and useful earlier revisions.
-No project name, application architecture or publication decision is settled.
+Shadow Cauldron is the current working name. Publication remains undecided.
 
 ## Reviewing and collecting
 
@@ -37,7 +60,7 @@ Routine browsing and favorites stay local.
 ## Live nested fields
 
 Open [the live field](http://127.0.0.1:8191/). Click an image and choose Generate
-field, or hover and click +. A field varies one or two settings in the parent PNG's recorded graph. This reuses the recipe, including the original source and mask for
+field, or hover and click +. Replay varies one or two settings in the parent PNG's recorded graph. This reuses the recipe, including the original source and mask for
 edits. It does not feed the selected result back in as a new input image.
 
 Pick a value in the new field and repeat. The diagonal arrow opens existing branches.
