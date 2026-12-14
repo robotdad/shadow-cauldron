@@ -1,0 +1,111 @@
+"""Geometry as pigment, relief and a registered layer on a catalog image."""
+import json
+import re
+from functools import lru_cache
+from io import BytesIO
+import numpy as np
+from PIL import Image, ImageChops, ImageFilter
+from PIL.PngImagePlugin import PngInfo
+import geometry
+
+PALETTES = {
+    "Verdigris": ["#101b23","#125458","#409a88","#c17b41","#ffe5ac"],
+    "Garnet": ["#140d20","#542140","#b33154","#ff926a","#fff2cf"],
+    "Cyanotype": ["#091931","#123469","#286aa5","#79c7d6","#f8f3d7"],
+    "Sumi": ["#110f11","#312d2c","#817464","#c5bba4","#fff6db"],
+    "Orchid": ["#191536","#4e3580","#be5893","#f59d94","#ffefa3"],
+    "Lichen": ["#101b13","#244633","#839254","#d1c67f","#faf5ce"]
+}
+BLENDS=["normal","multiply","screen","overlay","difference","soft light"]
+FINISHES=["flat","paper","relief","etched"]
+AXES={"palette":list(PALETTES),"blend":BLENDS,"finish":FINISHES,"opacity":[.15,.35,.6,.9]}
+LIMITS={"opacity":(0,1),"tone":(0,1),"angle":(-180,180),"scale":(.25,2),"dx":(-384,384),"dy":(-384,384)}
+DEFAULTS=dict(opacity=.62,tone=.35,angle=0,scale=1,dx=0,dy=0,blend="screen",
+              finish="relief",palette="Verdigris",region="shape")
+
+
+def validate(raw):
+    if not isinstance(raw,dict) or raw.keys()-DEFAULTS.keys()-{"colors","plate","sample"}:
+        raise ValueError("Unknown print settings")
+    d={**DEFAULTS,**raw}
+    d["plate"]=geometry.recipe(d["plate"])
+    for key,(lo,hi) in LIMITS.items():
+        v=d[key]
+        if type(v) not in (float,int) or not lo<=v<=hi:
+            raise ValueError("Out of range "+key)
+    for k in ("finish","blend"):
+        if d[k] not in AXES[k]:
+            raise ValueError("Unknown "+k)
+    if d["region"] not in ["shape","edges","outside","whole","plate"]:
+        raise ValueError("Unknown coverage")
+    if d["palette"]=="Custom":
+        colors=d.get("colors")
+        if not isinstance(colors,list) or len(colors)!=5 or not all(isinstance(c,str) and re.fullmatch("#[a-fA-F0-9]{6}",c) for c in colors):
+            raise ValueError("Supply five hex colors")
+        if "sample" in d and not re.fullmatch("[0-9a-f]{64}",d["sample"]):
+            raise ValueError("Invalid palette source")
+    elif d["palette"] in PALETTES:
+        d["colors"]=PALETTES[d["palette"]]
+        d.pop("sample",None)
+    else:
+        raise ValueError("Unknown palette")
+    return d
+
+
+@lru_cache(32)
+def raster(key,size):
+    return geometry.render(json.loads(key),size)
+
+
+def render(source,d,size=768):
+    base=source.convert("RGB").resize((size,size),Image.Resampling.LANCZOS)
+    ink=raster(json.dumps(d["plate"],sort_keys=True),size)
+    s=size/768
+    if any(d[k]!=DEFAULTS[k] for k in ("scale","angle","dx","dy")):
+        t=np.deg2rad(d["angle"])
+        a,b=np.cos(t)/d["scale"],np.sin(t)/d["scale"]
+        r=size/2
+        x,y=r+s*d["dx"],r+s*d["dy"]
+        ink=ink.transform(ink.size,Image.Transform.AFFINE,(a,b,r-a*x-b*y,-b,a,r+b*x-a*y),Image.Resampling.BICUBIC)
+    colors=np.array([list(bytes.fromhex(c[1:])) for c in d["colors"]])
+    lut=[round(v) for channel in colors.T for v in np.interp(np.arange(256),[0,70,128,181,255],channel)]
+    def tint(gray):
+        return gray.convert("RGB").point(lut)
+    if d["tone"]:
+        base=Image.blend(base,tint(base.convert("L")),d["tone"])
+    edges=ImageChops.subtract(ink.filter(ImageFilter.MaxFilter(3)),ink.filter(ImageFilter.MinFilter(3)))
+    pigment=tint(ink)
+    region=d["region"]
+    if region=="plate":
+        out=pigment
+    else:
+        op=d["blend"]
+        layer=pigment if op=="normal" else getattr(ImageChops,op.replace(" ","_"))(base,pigment)
+        mask=edges if region=="edges" else ink
+        if region=="whole":
+            mask=Image.new("L",ink.size,255)
+        if region=="outside":
+            mask=ImageChops.invert(mask)
+        out=Image.composite(layer,base,mask.point(lambda v:v*d["opacity"]))
+    finish=d["finish"]
+    if finish=="flat":
+        return out
+    # A fixed grain field keeps the same paper under every color comparison.
+    rng=np.random.default_rng(9182)
+    grain=rng.normal(0,8,ink.size).astype(np.float32)
+    if finish=="paper":
+        grain+=rng.normal(0,4,(size,1))
+    else:
+        height=ink.filter(ImageFilter.GaussianBlur(max(.6,s*2)))
+        y,x=np.gradient(np.asarray(height,dtype=np.float32))
+        depth=(x+y)*1.65*s
+        grain+=depth if finish=="relief" else -depth-np.asarray(edges)*.36
+    return Image.fromarray(np.clip(np.asarray(out)+grain[:,:,None],0,255).astype("uint8"))
+
+
+def encode(im,receipt):
+    info=PngInfo()
+    info.add_text("printroom",json.dumps(receipt))
+    buf=BytesIO()
+    im.save(buf,format="PNG",pnginfo=info)
+    return buf.getvalue()

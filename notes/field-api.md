@@ -1,0 +1,182 @@
+# Working from a field link
+
+Open the live app at http://127.0.0.1:8191/. Only clients on Ducasse can use
+these links. An image link identifies the inspected cell. Copy field URL refers to
+the whole run. Copy draft URL writes a local snapshot including any mask strokes,
+prompt and both axes. Copy a fresh draft after changing settings. Merely opening a
+link never launches a job. The agent and the UI both use the same local API.
+
+## Conversation workflow
+
+Resolve the user's URL, inspect the referenced PNGs and their generation records,
+and preserve their ancestry. When a user describes a subject in a field, locate
+the exact row and column. Use plan to check a proposed batch or draft to give the
+user an editable preview. Start only when generation is requested. An agent can
+use several resolved links to compare recipes, transfer a mask or create separate
+related studies. A generation has one parent image.
+
+From the diffusion-experiments directory, the client runs with standard Python.
+Quote URLs in PowerShell. Replace $link with the local URL supplied in chat.
+
+```powershell
+python scripts/field_client.py resolve $link
+python scripts/field_client.py plan $link --recipe example.json
+python scripts/field_client.py draft $link --recipe example.json
+python scripts/field_client.py start $draftLink
+python scripts/field_client.py status $fieldId
+python scripts/field_client.py stop $fieldId
+```
+
+An example recipe for an image URL paints one off-center line and uses it to test
+three divisions and two angular offsets. It makes six cells.
+
+```json
+{
+  "mode": "compose",
+  "prompt": "A weathered bronze arch in a misty forest with small luminous inlays",
+  "denoise": 0.6,
+  "mask": {
+    "strokes": [{"width": 62, "points": [[384, 164], [384, 256]]}],
+    "centerX": 384, "centerY": 384, "feather": 6, "scale": 1
+  },
+  "axis": "copies", "values": [4, 6, 8],
+  "rowAxis": "rotation", "rowValues": [0, 15]
+}
+```
+
+## HTTP interface
+
+Use 127.0.0.1:8191, JSON, Origin http://127.0.0.1:8191 and X-Field 1 on POST.
+The app accepts catalog references. There is no remote download or arbitrary graph
+execution interface. Keep this service on loopback. Request bodies are limited to
+1,000,000 bytes.
+
+| Method and route | Request and result |
+| --- | --- |
+| POST /api/resolve | Send url. Returns run, image or images, lineage, and draft if present. Resolve each link separately. |
+| POST /api/preview | Send mask. Returns a base64 grayscale PNG in png. No inference. |
+| POST /api/plan | Send a recipe and image url, or a draft url. Returns validated settings and count. No inference. |
+| POST /api/draft | Same request as plan. Returns url for a snapshot under runs/fields/drafts. |
+| POST /api/start | Same request as plan. Returns field id. Never automatically retry an ambiguous response. |
+| GET /api/fields | Returns fields newest first with completed images. For incremental polling, since is a URL-encoded JSON object of field IDs to image counts. |
+| POST /api/stop | Send id. Stops after the current cell. No global queue cancellation. |
+
+An image URL can be replaced by the matching file and hash from the catalog.
+A draft URL supplies defaults. Top-level options override these defaults. For a
+different mode, use the original image URL. Set rowAxis to null for one axis.
+Each field appends its ID to the live field page as ?run=ID.
+
+- replay uses the exact parent workflow including the original inputs. Vary the
+  existing sampling controls. The painted mask stays fixed on replay.
+- evolve encodes the displayed parent as a whole-frame source. It uses the selected
+  model, seed, sampler, schedule, steps and CFG with standard KSampler. Initial
+  denoise defaults to 0.55. The target prompt defaults to the selected prompt.
+- compose adds a spatial mask to evolve. White permits change. A final
+  ImageCompositeMasked pass blends the result with the parent using the same
+  mask. Zero-mask pixels are protected. Soft edges can change. Evolve and Compose
+  start fresh from the visible pixels, including for historical noise studies.
+
+One axis accepts 1 to 256 unique values. Two accept up to 32 per axis. Use
+steps, seed, sampler_name, scheduler, cfg or denoise where supported. Structured
+noise replay also exposes mix and threshold. Compose adds copies (1 to 24),
+rotation (clockwise degrees from -360 to 360), scale (0.1 to 3), feather
+(0 to 96 pixels), centerX and centerY (0 to 768). The outer loop is rowAxis.
+Each cell's settings override the corresponding base controls.
+
+The mask uses 768-square top-left coordinates. A stroke has width and an ordered
+array of points. A single point stamps a disk. Set erase true on a stroke to
+remove paint. Up to 500 strokes and 30,000 points are supported. The base shape
+is scaled around the center, rotated into equally spaced copies, combined by
+maximum, feathered, then optionally inverted with invert true. Use reuseMask
+with a Compose field ID instead of mask to transfer its original painted shape.
+Geometry determines where edits are allowed. It cannot guarantee symmetry of
+the generated details.
+
+Each Compose run retains inputs/paint.json, source.png and per-cell masks.
+Content-addressed working copies under the local ComfyUI input/fields directory
+support replay. The embedded PNG record retains source and mask bytes. Multi-image
+blending, remote sharing, audio and LTX submission are outside this interface.
+
+
+## Geometry fields
+
+Open [Geometry](http://127.0.0.1:8191/diffusion-experiments/field-guide/geometry.html).
+The gallery renders on the CPU. A pattern URL records a recipe and a field URL
+records the controls. Resolve either with the field client. The preview uses a
+smaller raster. Downloads are 768 px grayscale PNGs with a geometry text chunk.
+Use the numeric recipe for reproducibility rather than a screenshot.
+
+- Harmonic curves trace x = sin(a t + phase), y = sin(b t). Depth adds nested
+  trajectories at 82 percent of the preceding radius with another phase offset.
+- Nested polygons use a+b sides, except a square for 1:1. Each successive polygon
+  joins points a/(a+b) along the prior edges. The radial lines connect them to
+  the center.
+- Recursive partitions cut the longer side in a:b proportions and reverse the
+  ordering in alternate branches. Depth d produces 2^d terminal rectangles.
+
+GET /api/geometry?plate=URL_ENCODED_JSON returns a monochrome PNG. Add &thumb=1
+for 256 px. A plate has family harmonic, polygon or partition, a reduced ratio
+with integer terms 1 through 24, depth 1 through 10, phase 0 through 360 degrees,
+and weight 1 through 36 pixels. Pattern URLs carry all five.
+
+For Compose, put the plate under mask. Strokes may be empty when a plate is
+present. Brush and erase apply after the pattern and before the existing radial
+transforms, blur and inversion. The base recipe is in inputs/paint.json and the
+effective pattern appears on each image record.
+
+For a fresh SDXL generation, supply an image reference for the sampling settings
+and default prompt. Its pixels never enter the seed graph. The optional prompt
+overrides the reference text. Use this with the CLI plan or draft command.
+
+```json
+{
+  "mode": "seed",
+  "plate": {"family":"harmonic","ratio":"3:2","depth":3,"phase":15,"weight":5},
+  "axis":"mix", "values":[0,0.05,0.10,0.15],
+  "rowAxis":"plateRatio", "rowValues":["3:2","5:3"]
+}
+```
+
+Both routes accept plateDepth, platePhase, plateWeight and plateRatio sweeps.
+The ratio axis uses the gallery's 16 ratios. A cell override wins over the
+selected pattern. Replay repeats that cell's rendered inputs.
+
+The geometry branch of LabStudySampler uses an empty latent. At mix zero it
+passes native Comfy noise through unchanged. At positive mix it area-downsamples
+the monochrome pattern to latent resolution, centers it and scales it to unit
+standard deviation. The same signal enters each latent channel. It blends that
+signal linearly with seeded noise, then standardizes each channel. At mix one
+the initial noise contains no random component. Stochastic samplers can still
+add randomness later. No audio or video processing runs here.
+
+December 13 validation on Ducasse covered field-a68d9df266c7 (broad mix),
+field-37da4695245d (two ratios and four mixes) and field-1dc1efa9e247 (recursive
+masks at two depths and two denoise values). Both zero controls in the second
+run matched the reference RGB exactly. The first cold run differed slightly
+from the archived source at zero, with a mean absolute difference of 0.66 on
+a 0 to 255 scale. No bitwise guarantee across sessions. All four mask results
+passed the zero-mask pixel preservation check.
+
+## Bringing a reference edit into the field
+
+Archive the square RGB PNG, receipt.json and story.json together under runs. Use the Between Woods files as a template. From the project root with the local ComfyUI Python environment, run
+
+```powershell
+python scripts/import_edit.py runs/portal-5c075612f780-003-v1/receipt.json runs/portal-5c075612f780-003-v1/story.json
+```
+
+Registration checks the SHA-256 of the selected parent and the edited file. The same parent, edit and story return the existing field ID. Restart the field server when idle to discover new imports. Open field.html?run=<returned-id> and select the edit.
+
+The resolve API returns the import in lineage with its story. Record the actual provider, date, creative request, decision and edit prompt. Include the thread ID for the conversation link. Keep branchPrompt separate for future local work. Evolve and Compose use the edited pixels at 768 × 768. Seed uses generation settings for a fresh geometry study. Replay requires a local workflow and is unavailable on the imported edit. The full-size PNG and receipt remain available in the field's images and metadata directories.
+
+## Print room
+
+Open print.html with image set to a catalog file. The UI writes the current settings and row into its URL. Use /api/resolve on this local URL to recover the image, ancestors and printSettings. GET /api/print lists the defaults, palettes and sweep axes.
+
+POST /api/print with the same headers as /api/start and a JSON body containing file, hash, settings and action. Settings require a plate. Use palette Custom plus five colors in #rrggbb format for a sampled or hand-edited palette. The optional sample hash identifies the palette source. Preview and download return a 768 px PNG. Action thumb renders an approximate 220 px preview. Send lowercase action names.
+
+- save creates one new child and returns its id and url.
+- field makes a child field with palettes across and row set to finish, blend or opacity. Geometry alone (region plate) supports finish. The interactive source comparison previews different parents and saves the chosen cell individually.
+- Each saved PNG includes a printroom receipt. The JSON sidecar includes the receipt and catalog entry. Edit print reopens that recipe against the previous source. Add another layer uses the saved pixels as a new source. Branch with Evolve or Compose to use those pixels in SDXL. The parent supplies only lineage and generation defaults in Geometry alone mode.
+
+The finish applies to the whole sheet after compositing. Use flat and set tone to zero to isolate just the overlay. Paper, relief and etched add deterministic grain. The latter two also shade the geometry as height. For a pure color remap use flat with zero opacity and adjust tone.

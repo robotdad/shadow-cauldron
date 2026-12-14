@@ -68,6 +68,22 @@ def make_noise(shape, seed, kind, mix, normalize):
     return noise
 
 
+def geometry_noise(native, plate, mix):
+    """Introduce a standardized spatial signal without changing the seed stream."""
+    if mix == 0:
+        return native
+    if plate is None:
+        raise ValueError("Geometry requires a plate")
+    spatial = F.interpolate(plate[:1,:,:,:1].permute(0,3,1,2).to(native),
+                            size=native.shape[-2:], mode="area")
+    def standard(t):
+        return (t-t.mean(dim=(-2,-1),keepdim=True))/t.std(dim=(-2,-1),keepdim=True).clamp_min(1e-6)
+    if spatial.std().item()<1e-6:
+        raise ValueError("Geometry has no spatial contrast")
+    signal=standard(spatial)
+    return standard((1-mix)*native+mix*signal)
+
+
 class LabStudySampler(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -80,15 +96,16 @@ class LabStudySampler(io.ComfyNode):
             io.Float.Input('cfg', default=6, min=0, max=100),
             io.Combo.Input('sampler_name', options=comfy.samplers.SAMPLER_NAMES),
             io.Combo.Input('scheduler', options=comfy.samplers.SCHEDULER_NAMES),
-            io.Combo.Input('noise_kind', options=['perlin', 'coarse', 'stripes']),
+            io.Combo.Input('noise_kind', options=['perlin', 'coarse', 'stripes', 'geometry']),
             io.Float.Input('mix', default=0, min=0, max=1),
             io.Boolean.Input('normalize', default=False),
-            io.Float.Input('threshold', default=0, min=0, max=100)],
+            io.Float.Input('threshold', default=0, min=0, max=100),
+            io.Image.Input('plate', optional=True)],
             outputs=[io.Latent.Output(), io.Image.Output(display_name='noise preview')])
 
     @classmethod
     def execute(cls, model, positive, negative, latent_image, seed, steps, cfg,
-                sampler_name, scheduler, noise_kind, mix, normalize, threshold):
+                sampler_name, scheduler, noise_kind, mix, normalize, threshold, plate=None):
         if threshold > 0:
             model = model.clone()
             warmup_max = max(0.8 * steps, steps - 10)
@@ -102,7 +119,10 @@ class LabStudySampler(io.ComfyNode):
             model.set_model_sampler_post_cfg_function(post_cfg)
         # Native prepare_noise seeds CPU/CUDA RNG as well as constructing the field.
         native_noise = comfy.sample.prepare_noise(latent_image['samples'], seed)
-        noise = native_noise if mix == 0 else make_noise(latent_image['samples'].shape, seed, noise_kind, mix, normalize)
+        if noise_kind == 'geometry':
+            noise = geometry_noise(native_noise, plate, mix)
+        else:
+            noise = native_noise if mix == 0 else make_noise(latent_image['samples'].shape, seed, noise_kind, mix, normalize)
         preview = noise[0, :3].permute(1, 2, 0).unsqueeze(0)
         preview = ((preview + 3) / 6).clamp(0, 1)
         callback = latent_preview.prepare_callback(model, steps)

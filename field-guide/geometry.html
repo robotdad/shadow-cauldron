@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geometry field · Doctor Ghoul</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{background:#101310;color:#f3f3e7;margin:0;font:15px/1.5 "Segoe UI",sans-serif;--green:#c4ec99;--edge:#384037}
+header,.line,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{padding:15px 2%;justify-content:space-between;border-bottom:1px solid var(--edge)}
+h1,h2{font:30px Georgia;margin:0}a,button,select,input{background:#1b211c;color:inherit;padding:8px 12px;font:14px "Segoe UI";border:1px solid var(--edge);border-radius:7px;text-decoration:none;cursor:pointer}
+button:hover,a:hover,select:hover{border-color:var(--green)}button[aria-pressed=true],.primary{color:#15200d;background:var(--green)}
+p,label{color:#bcc5bb}p{max-width:80ch}small{font:12px Consolas;letter-spacing:1px;color:var(--green);text-transform:uppercase}
+main{display:grid;grid-template-columns:250px minmax(0,1fr)}aside{padding:22px;border-right:1px solid var(--edge)}
+label{display:block;margin:14px 0;font-size:14px}input,select{display:block;margin-top:4px;width:100%;accent-color:var(--green)}
+input[type=range]{padding:0}output{float:right;color:var(--green)}#wall{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:2px}
+#wall button{padding:0;border-radius:0;border:1px solid transparent;background:#0a0c0b}#wall button:hover,#wall button:focus-visible{border-color:var(--green)}
+img{width:100%;display:block;aspect-ratio:1;object-fit:contain}#wall img,#big{filter:sepia(.4) hue-rotate(15deg);mix-blend-mode:screen}
+#caption{padding:12px 2%;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+dialog{background:#161b17;color:inherit;padding:18px;border:1px solid var(--edge);border-radius:14px;width:min(1040px,96vw);max-height:94vh}dialog::backdrop{background:#050705e3}
+.split{display:grid;grid-template-columns:1.4fr 1fr;gap:22px;align-items:center}.panel{padding:10px}
+.panel button,.panel a{display:block;margin:9px 0;width:100%;text-align:center}
+#big{max-height:78vh}#pin{width:72px;border-radius:6px}#pin[hidden]{display:none}
+@media(max-width:800px){main,.split{display:block}aside{padding:10px 14px}aside label{display:inline-block;width:45%;margin:5px 1%}aside p{margin:5px 0}#big{max-height:41vh}#wall{gap:0}nav button{padding:7px;font-size:12px}}
+body.metal #wall img,body.metal #big{filter:none;mix-blend-mode:normal}
+#parts label{margin:0}#parts select{width:auto;display:inline;margin-left:12px}
+#wall button{min-width:0}#legend{font:13px Consolas;color:#bac2b6}nav{justify-content:center}
+</style>
+<header><h1>Geometry field</h1><nav><button data-family="crown">Radial inlay</button><button data-family="orbit">Tangent circles</button><button data-family="harmonic">Harmonic curves</button><button data-family="polygon">Nested polygons</button><button data-family="partition">Recursive partitions</button></nav><a id="back" href="field.html">Image field ↗</a></header>
+<main><aside><small>Field settings</small><p id="definition"></p>
+<div id="panels"><label>Use as input<select id="layer"><option value="">Full relief</option><option value="inlay">Inlay</option><option value="seams">Seams</option><option value="nodes">Nodes</option></select></label>
+<label>View<select id="view"><option value="metal">Copper &amp; turquoise</option><option value="gray">Grayscale input</option></select></label></div>
+<label>Across<select id="bank"><option value="simple">Simple ratios</option><option value="high">Higher ratios</option><option value="wide">All 16 ratios</option></select></label>
+<label>Down<select id="axis"><option value="depth">Depth</option><option value="phase">Phase / rotation</option><option value="weight">Line width</option></select></label>
+<div id="sliders"></div>
+<label>Rows<select id="rows"><option>4</option><option selected>8</option><option>10</option></select></label>
+<button id="reset">Reset</button> <button id="share">Copy field URL</button>
+<p>Choose a shape to explore it, download the grayscale PNG or send it to an image field.</p>
+<div class="line"><img id="pin" hidden alt="Selected image"><small id="origin">Geometry only · CPU</small></div>
+</aside><section><div id="caption"><small id="stats"></small><span id="legend"></span></div><div id="wall"></div></section></main>
+<dialog id="detail"><div class="split"><img id="big" alt="Selected geometric pattern"><div class="panel">
+<div class="line"><small id="label"></small><button style="width:auto;margin-left:auto" id="close">Close ×</button></div>
+<h2 id="name"></h2><p id="info"></p>
+<div id="parts"><label>Use as input<select id="part"></select></label><button id="toggle"></button></div>
+<div class="line"><button style="width:45%" id="prev">← Previous</button><button style="width:45%" id="next">Next →</button></div>
+<button id="printRoom">Make a colored print</button><button class="primary" id="mask">Compose with this mask</button>
+<button id="noise">Use in starting noise</button><p id="where"></p>
+<button id="dive">Explore this ratio</button><button id="copy">Copy pattern URL</button><a id="download">Download grayscale PNG</a></div></div></dialog>
+<script src="geometry.js"></script></html>

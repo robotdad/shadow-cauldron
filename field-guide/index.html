@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diffusion field guide · Doctor Ghoul</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#151715;color:#f3f1e6;font:15px/1.5 system-ui}body,button,select,input,textarea{font-family:"Segoe UI",sans-serif}
+:root{--line:#383d37;--mint:#c4ec99;--muted:#a6aea4}
+header,nav,section,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:17px 3%;border-bottom:1px solid var(--line);justify-content:space-between}
+.brand{font:24px Georgia;letter-spacing:-.6px}svg{vertical-align:middle;margin-right:12px;color:var(--mint)}
+small,.tag,b{font:12px Consolas,monospace;letter-spacing:1px;text-transform:uppercase;color:var(--mint)}
+.wrap{display:grid;grid-template-columns:218px minmax(0,1fr);max-width:1480px;margin:auto}
+aside{padding:32px 16px;border-right:1px solid var(--line)}main{padding:30px 4% 60px;min-width:0}
+button,select,input,textarea,.link{background:#212520;color:inherit;border:1px solid #444b42;border-radius:7px;padding:9px 13px;font-size:14px;cursor:pointer}
+button:hover,select:hover,.link:hover{border-color:var(--mint)}button.on,.primary{background:var(--mint);color:#192414;border-color:var(--mint)}
+nav{display:block}nav button{width:100%;display:block;text-align:left;background:none;border-color:transparent;padding:9px 8px;color:#c9cdc5}nav button.on{color:var(--mint);background:#293426;border-color:transparent}
+nav small{display:block;margin:25px 8px 8px;color:var(--muted)}nav span{font:12px Consolas;margin-right:10px;opacity:.68}
+input{width:100%;cursor:text}h1,h2{font:normal clamp(36px,4vw,58px)/1.1 Georgia;margin:9px 0 12px;letter-spacing:-1.2px}h2{font-size:29px}
+p{margin:8px 0 16px;color:#c6cdc2;max-width:83ch;font-size:16px}
+section,footer{justify-content:space-between;margin:20px 0 14px}footer{padding-top:16px;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+figure:has(img){display:flex;flex-direction:column}figure>.row{order:-1;margin-bottom:10px}figure{margin:0;min-width:0}img,video{width:100%;display:block;border-radius:9px;background:#0c0e0c;object-fit:contain}img{aspect-ratio:1;max-height:56vh;cursor:zoom-in}video{aspect-ratio:1.5}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 0;flex-wrap:wrap}
+.row{gap:6px}select{max-width:100%}label{color:var(--muted);font-size:13px}label select{display:block;margin-top:3px;padding:6px 9px}
+a{color:var(--mint);text-underline-offset:4px}.link{text-decoration:none}
+.tip{border-left:2px solid var(--mint);padding:5px 16px;margin:14px 0;color:#d6dbd1}
+dialog{width:min(630px,94vw);background:#1c201c;border:1px solid #535b50;color:inherit;border-radius:14px;padding:23px}dialog::backdrop{background:#000b}textarea{width:100%;height:210px;cursor:text;line-height:1.5}dialog input{margin:7px 0 14px}details{margin:16px 0;color:var(--muted)}summary{cursor:pointer}input[type=range]{accent-color:var(--mint);flex:1;min-width:110px}#zoom{width:min(95vw,940px)}#zoom img{max-height:78vh;cursor:zoom-out}#zoom button{float:right;margin-bottom:8px}
+@media(max-width:850px){.wrap{display:block}aside{padding:12px 4%;border:0}nav{display:flex;flex-wrap:nowrap;overflow:auto;gap:5px;margin-top:8px}nav small,header small{display:none}nav button{white-space:nowrap;width:auto}main{padding-top:10px}.grid{gap:8px}figcaption button{font-size:12px;padding:6px}.brand{font-size:21px}label select{font-size:13px}.row{gap:4px}h1{font-size:34px}}
+</style>
+<header><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor"><ellipse id="e" cx="16" cy="16" rx="15" ry="6"/><use href="#e" transform="rotate(60 16 16)"/><use href="#e" transform="rotate(120 16 16)"/></svg>Diffusion field guide</div><small>Doctor Ghoul &nbsp; / &nbsp; SDXL + LTX</small><a class="link" href="field.html">Image field ↗</a><a class="link" href="../runs/round-02-main/index.html" target="_blank">Full gallery ↗</a></header>
+<div class="wrap"><aside><input id="search" type="search" placeholder="Find a term…" aria-label="Find a term"><nav></nav></aside><main></main></div>
+<dialog id="notes"><button style="float:right" onclick="notes.close()">Close</button><small>Curiosities</small><h2>Reference note</h2><label>What caught your eye?<input id="why" placeholder="Add your observation…"></label><label>Generation technique and provenance<textarea readonly id="recipe"></textarea></label><p>Copy this note or download a draft to share with the agent. Neither action adds it to your library.</p><div class="row"><button class="primary" id="copy">Copy note</button><button id="download">Download draft</button><a id="original" target="_blank">Original ↗</a></div></dialog>
+<dialog id="zoom" onclick="this.close()"><button>Close</button><img alt="Enlarged comparison"></dialog>
+<script src="catalog.js"></script><script src="guide.js"></script></html>
+
+

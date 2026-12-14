@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Image field · Doctor Ghoul</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101210;color:#f8f6ed;font:15px/1.5 "Segoe UI",sans-serif;--lime:#c4ec99;--line:#3a4038}
+header,.row,.bar,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.bar,footer{justify-content:space-between}header{padding:14px 2%;border-bottom:1px solid var(--line)}.bar{padding:12px 2%}
+h1,h2{font:normal 30px Georgia;margin:0 12px 0 0}h2{font-size:26px;margin:12px 0}
+small,b{font:12px Consolas,monospace;text-transform:uppercase;letter-spacing:1px;color:var(--lime)}
+button,a,select,input,textarea{font:inherit;font-size:14px;color:inherit;border:1px solid var(--line);padding:8px 12px;background:#1a1e19;border-radius:7px;cursor:pointer;text-decoration:none;max-width:100%}
+a:hover,button:hover,select:hover{border-color:var(--lime)}.active,button.primary{color:#152010;background:var(--lime)}
+input,textarea{cursor:text}input[type=range]{cursor:pointer;accent-color:var(--lime);width:100px;padding:0}
+#tiles{display:grid;gap:2px;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr))}
+.tile{container-type:inline-size;position:relative;aspect-ratio:1;background:#20241f;overflow:hidden}
+.tile>button:first-child,.tile img{width:100%;height:100%;display:block;padding:0;border:none;border-radius:0}
+.tile:focus-within{outline:2px solid var(--lime);outline-offset:-3px}
+.tools{position:absolute;right:9px;bottom:9px;display:flex;gap:5px;opacity:0;pointer-events:none}
+.tile:hover .tools,.tile:focus-within .tools{opacity:1;pointer-events:auto}
+.tools button{background:#101210dc;border-color:#ffffff55;font-size:20px;line-height:1;padding:9px;color:white}
+.tools button.mark{color:var(--lime)}
+@container (max-width:160px){.tools button{padding:4px;font-size:15px}}@container (max-width:110px){.tools{display:none}}@media(hover:none){.tools{display:none}}
+dialog{width:min(600px,96vw);max-height:94dvh;background:#181c18;color:inherit;border:1px solid var(--line);border-radius:14px;padding:20px}
+dialog::backdrop{background:#050705db}body:has(dialog[open]){overflow:hidden}
+#detail{width:min(1280px,97vw)}.split{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(310px,1fr);gap:24px;align-items:center}
+#photo{width:100%;max-height:82vh;object-fit:contain;display:block}
+p,label,summary,.muted{color:#b6beb4}summary{cursor:pointer;margin:14px 0}
+label{display:block;margin:13px 0 5px;font-size:14px}label input,label textarea,label select,textarea{display:block;width:100%;margin-top:5px;color:white}
+textarea{height:106px;resize:vertical}#recipe{height:200px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:5px 17px;font-size:14px;max-height:30vh;overflow:auto}dt{color:#a9b4a5}dd{margin:0;overflow-wrap:anywhere}
+footer{margin-top:18px}#desk{max-width:1060px;margin:30px auto;padding:0 20px}
+article{padding:14px 0;border-top:1px solid var(--line);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+article img,#parent img{width:76px;height:76px;object-fit:cover;border-radius:5px}
+article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0}
+#notice{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#e4f6ce;color:#13200f;padding:9px 18px;border-radius:20px;pointer-events:none}
+[hidden]{display:none!important}
+@media(max-width:800px){.split{display:block}#photo{max-height:46vh;margin-bottom:14px}header,.bar{padding:10px}.muted{font-size:13px}h1{font-size:24px}button,select,a{padding:7px 9px}#detail{padding:12px}.tools button{padding:5px}}
+#trail{padding:12px 2%;background:#1c231b;border-bottom:1px solid var(--line)}
+#trail:empty,#children:empty{display:none}
+#trail button{padding:6px 10px}#trail img,#sample{width:52px;height:52px;border-radius:5px;object-fit:cover}
+#choices label{display:inline-flex;gap:4px;margin:3px 0;border:1px solid var(--line);padding:6px;border-radius:5px}
+#choices input{width:auto;margin:0;accent-color:var(--lime)}#children{margin:12px 0}
+#failure,#offline{color:#ffbf91}#launch:disabled{opacity:.45;cursor:wait}
+.tile.pending{background:linear-gradient(140deg,#1f261e,#171a18);display:grid;place-items:center;color:#858f81}
+#trail a{font-size:13px}#method{margin:6px 0}
+#sweep{width:min(700px,96vw)}
+#presets button{padding:6px 10px}
+.axisPair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#preview{border-left:2px solid var(--lime);padding:4px 12px;margin-top:12px;overflow-wrap:anywhere}
+#preview p{margin:3px 0;font-size:14px}
+#rowChoices label{display:flex;gap:5px;margin:3px}#rowChoices input{width:auto;margin:0}
+#sweep summary{margin:10px 0}#method{font-size:13px}
+#modes{margin:14px 0 5px}#explain{margin:6px 0 14px}
+#sweep.wide{width:min(1170px,97vw)}
+.wide #stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+#surface{width:100%;display:block;cursor:crosshair;border-radius:7px;touch-action:none;margin:9px 0}
+#paint label{margin:3px 0}#paint input,#rewrite input{display:inline-block;width:auto;vertical-align:middle;margin:0;accent-color:var(--lime)}
+#geo input{display:block;width:100%}#geo output{color:var(--lime)}
+#paintStatus{font-size:13px;margin:5px 0}#target{height:88px}#strength{width:65%!important}
+#sweep footer{position:sticky;bottom:-20px;background:#181c18;padding:11px 0;border-top:1px solid var(--line)}
+@media(max-width:830px){.wide #stage{display:block}#tools button{padding:5px 8px}#sweep{padding:12px}#sweep footer{bottom:-12px}}
+#chosen,#patternBox{padding:10px 2%;background:#293322}#chosen img,#patternPic{width:62px;height:62px}#chosen img{border-radius:5px}#mixAmount{max-width:80px}#picker{width:96vw;height:94vh;padding:8px}#pickerFrame{width:100%;height:calc(100% - 48px);border:0}#leavePicker{margin-bottom:6px}#ancestry{display:block;padding:12px;background:#222a21;border-radius:8px}
+#ancestry p{font-size:14px;margin:8px 0}#ancestry details{max-height:25vh;overflow:auto}
+#ancestry summary{margin:7px 0}#ancestry .film{display:flex;gap:7px;overflow:auto;margin-top:7px}
+.film a{width:92px;flex-shrink:0;font-size:12px;padding:5px;line-height:1.3}
+.film img{width:100%;display:block;margin-bottom:4px;aspect-ratio:1;border-radius:4px}
+.film [aria-current]{border-color:var(--lime)}#ancestry blockquote{margin:10px 0;border-left:2px solid var(--lime);padding-left:11px;font:16px/1.35 Georgia}
+#ancestry details a{display:inline-block}#detail:has(#ancestry:not([hidden])) .split>div{overflow-y:auto;max-height:82vh}
+@media(max-width:800px){#detail:has(#ancestry:not([hidden])) .split>div{max-height:none}}
+</style>
+<header><div class="row"><h1>Image field</h1><button id="browse">Field</button><button id="saved">Saved</button><button id="plans">Experiments</button></div><div class="row"><a href="http://127.0.0.1:8191/diffusion-experiments/field-guide/geometry.html">Geometry</a><a href="http://127.0.0.1:8191/diffusion-experiments/field-guide/print.html">Print room</a><a href="index.html">Field guide ↗</a><button class="primary" id="create">＋ New plan</button></div></header>
+<div id="chosen" class="row" hidden></div><div id="offline" hidden></div><div id="field"><div class="row" id="trail"></div><div class="bar"><div class="row"><select id="family" aria-label="Study"></select><select id="subject" aria-label="Subject"></select><span class="muted" id="count"></span></div><div class="row"><span class="muted">Tap to inspect</span><button id="help">Shortcuts</button><span>⊞</span><input type="range" min="1" max="32" aria-label="Columns" id="size"></div></div><div id="tiles"></div></div>
+<section id="desk" hidden><small>Local workspace</small><h2>Experiments</h2><p>Start from a prompt or branch from an image. Plans stay in this browser until you export them. Marking one ready does not start a render.</p>
+<div class="row"><button id="backup">Export plans & saved references</button><button id="restore">Import backup</button><input type="file" accept=".json" id="upload" hidden></div>
+<div id="liveList"></div><h2>Plans</h2><div id="list"></div><h2>Recorded studies</h2><div id="runs"></div></section>
+<dialog id="detail"><div class="split"><img id="photo" alt="Selected result"><div>
+<div class="row"><button id="prev" aria-label="Previous">←</button><small id="place"></small><button id="next" aria-label="Next">→</button><button style="margin-left:auto" onclick="this.closest('dialog').close()">Close ×</button></div>
+<h2 id="title"></h2><div class="row"><button id="star"></button><button class="primary" id="branch">＋ Follow-up</button><a id="download">Download PNG</a></div>
+<div id="children" class="row"></div><section id="ancestry" hidden></section><p id="prompt"></p><dl id="facts"></dl><div class="row"><a target="_blank" id="record">Record ↗</a><a target="_blank" id="input">Input ↗</a><a target="_blank" id="grid">Grid ↗</a></div>
+<details id="ref"><summary>Curiosities note</summary><label>Why keep this?<input id="reason" placeholder="Your observation"></label><textarea readonly id="recipe" aria-label="Technique note"></textarea><button id="copy">Copy note</button><p>Saved locally with a starred image. Copy the note to request a Curiosities save.</p></details>
+</div></div></dialog>
+<dialog id="edit"><form id="form"><small>Experiment plan</small><h2 id="editTitle"></h2><div class="row" id="parent"></div>
+<label>Name<input required maxlength="120" id="name"></label><label>Technique<select id="kind"></select></label>
+<label>Prompt<textarea required id="words"></textarea></label><label>What should change? What should stay fixed?<textarea id="intent" placeholder="Try a finer sweep around this result…"></textarea></label>
+<label>Status<select id="status"><option>Draft</option><option>Ready</option><option>Archived</option></select></label><footer><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save plan</button></footer></form></dialog>
+<dialog id="keys"><h2>Explore the field</h2><p>Tap an image to inspect it. On desktop, hover for quick actions. The diagonal arrow opens existing child fields. ★ keeps a local reference and ＋ opens a field sweep or a follow-up plan.</p><p>In the inspector, use ← and → to move, S to save, N to branch and Esc to return. Download PNG keeps a copy of the original.</p><p>Saved references and plans live in this browser. Export a backup from Experiments to keep them elsewhere. Only an explicit request adds anything to Curiosities.</p><button onclick="this.closest('dialog').close()">Close</button></dialog>
+<div id="notice" hidden role="status"></div><script src="catalog.js"></script><dialog id="sweep"><form id="sweepForm">
+<small>Local SDXL / 768 &times; 768</small><h2>Branch into a new field</h2>
+<div class="row"><img alt="Parent" id="sample"><span id="base"></span></div>
+<div id="modes" class="row"><button type="button" data-mode="replay">Replay</button><button type="button" data-mode="evolve">Evolve</button><button type="button" data-mode="compose">Compose</button><button type="button" data-mode="seed">Seed with geometry</button></div>
+<p id="explain"></p><div class="row" id="patternBox" hidden><img id="patternPic" alt="Geometry" hidden><span id="patternName"></span><a id="choosePattern">Choose geometry</a><button id="removePattern" type="button">Remove</button></div>
+<div id="stage"><section id="paint" hidden>
+<div class="row" id="tools"><button type="button" data-tool="brush">Brush</button><button type="button" data-tool="erase">Erase</button><button type="button" data-tool="pivot">Set center</button><button type="button" id="undo">Undo</button><button type="button" id="clear">Clear</button></div>
+<canvas id="surface" width="768" height="768" aria-label="Paint an edit mask over the selected image"></canvas>
+<div class="row"><label>Brush <input id="diameter" type="range" min="4" max="400" value="90"></label><label><input type="checkbox" id="invert"> Protect paint</label><button type="button" id="motif">Try a motif</button></div>
+<div class="axisPair" id="geo"></div>
+<p id="paintStatus" role="status"></p>
+</section><section id="settings">
+<div id="rewrite" hidden><label>Target prompt<textarea id="target" maxlength="4000"></textarea></label><label id="mixControl" hidden>Base geometry mix <input id="mixAmount" type="number" value=".15" min="0" max="1" step=".01"></label><label id="denoiseControl">Base denoise <output id="strengthValue"></output><input id="strength" type="range" min=".01" max="1" step=".01" value=".55"></label></div>
+
+<div id="presets" class="row"></div>
+<div class="axisPair"><label>Across<select id="axis"></select></label><label>Down<select id="down"></select></label></div>
+<div id="preview"></div>
+<details id="tune"><summary>Adjust values</summary>
+<div id="choices" class="row"></div><label id="numbers">Across<input id="values" autocomplete="off"></label>
+<div id="rowChoices" class="row"></div><label id="rowNumbers">Down<input id="rowValues" autocomplete="off"></label></details>
+<p id="method"></p><div id="failure" role="alert"></div>
+</section></div><footer><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button type="button" id="share">Copy draft URL</button><button type="button" id="draft">Plan instead</button><button class="primary" id="launch">Generate field</button></footer>
+</form></dialog><dialog id="picker"><button id="leavePicker">Back to editor</button><iframe title="Geometry field" id="pickerFrame"></iframe></dialog><script src="field.js"></script><script src="compose.js"></script><script src="live.js"></script></html>
+
