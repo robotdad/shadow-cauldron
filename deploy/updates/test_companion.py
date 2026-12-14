@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import Mock, patch
 import tempfile
+import os
+import stat
 from pathlib import Path
 import json
 from companion import latest, Manager, version
@@ -35,6 +37,31 @@ class Updates(unittest.TestCase):
             self.app.tick()
             build.assert_not_called()
             self.assertEqual(self.app.state["available"]["version"], self.new["version"])
+
+    def test_service_umask_and_preflight(self):
+        base = self.app.base
+        (base / "Dockerfile").write_text("FROM scratch")
+        (base / "Dockerfile.dockerignore").write_text("!scripts/hosted_server.py")
+        raw = json.dumps(dict(version="v1.0.0", schema=1, commit="example",
+                              files={"scripts/hosted_server.py":"pass"})).encode()
+        def inspect(*args, **kwargs):
+            if args[:2] == ("docker", "build"):
+                script = args[-1] / "scripts/hosted_server.py"
+                self.assertEqual(stat.S_IMODE(script.stat().st_mode), 0o644)
+                self.assertEqual(stat.S_IMODE(script.parent.stat().st_mode), 0o755)
+            if args[:2] == ("docker", "run"):
+                self.assertIn("--user=20191:20191", args)
+                self.assertIn("--network=none", args)
+                raise RuntimeError("preflight failure")
+            return "sha256:" + "a"*64
+        mask = os.umask(0o027)
+        try:
+            with patch("companion.download", side_effect=[raw,b"signature"]), patch("companion.run", inspect):
+                with self.assertRaisesRegex(RuntimeError, "preflight failure"):
+                    self.app.build("v1.0.0")
+            self.app.apply.assert_not_called()
+        finally:
+            os.umask(mask)
 
     def test_busy(self):
         self.app.active.return_value=True

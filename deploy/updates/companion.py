@@ -116,10 +116,23 @@ class Manager:
                 path = context / name
                 path.parent.mkdir(exist_ok=True)
                 path.write_bytes(content.encode())
+            # A systemd umask may be stricter than a developer shell. Only
+            # signed public sources go into the private build context.
+            for path in context.rglob("*"):
+                path.chmod(0o755 if path.is_dir() else 0o644)
             self.save(phase="Building " + tag)
             label = self.project + "-release:" + tag
             run("docker", "build", "--network=default", "-t", label, context, timeout=900)
-            return {"version":tag, "image":image_id(label), "commit":payload["commit"]}
+            image = image_id(label)
+            self.save(phase="Testing " + tag)
+            # Load the real entrypoint and UI as the service UID, with no
+            # production mounts, permissions or network.
+            run("docker", "run", "--rm", "--network=none", "--read-only", "--cap-drop=ALL",
+                "--security-opt=no-new-privileges", "--user=20191:20191", "--pids-limit=96",
+                "--memory=2g", "--tmpfs=/tmp:size=64m,mode=1777", "--entrypoint=python",
+                image, "-B", "-c", "import sys,pathlib;sys.path.insert(0,'scripts');"
+                "import hosted_server;pathlib.Path('field-guide/spaces.js').read_bytes()", timeout=180)
+            return {"version":tag, "image":image, "commit":payload["commit"]}
 
     def active(self):
         # Inspect all personal and shared manifests without reading as root.
