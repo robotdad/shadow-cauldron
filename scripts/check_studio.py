@@ -15,10 +15,13 @@ def verify():
         (studio / "scripts").mkdir()
         for src in (root / "scripts").glob("*.py"):
             shutil.copyfile(src, studio / "scripts" / src.name)
-        for name in ("field.html", "field.js", "print.html", "print.js"):
+        for name in ("studio.html", "studio.js", "studio.css", "shell.js", "field.html", "field.js", "print.html", "print.js"):
             shutil.copyfile(root / "field-guide" / name, studio / "field-guide" / name)
         env = dict(os.environ, SHADOW_COMFY=str(studio / "absent runtime"),
                    SHADOW_CHECKPOINTS=str(studio / "absent models"))
+
+        for key in ("SHADOW_FIELDS","SHADOW_CURIOSITIES","CURIOSITIES_LIBRARY"):
+            env.pop(key,None)
 
         def run(*args, check=True):
             return subprocess.run([sys.executable, *args], cwd=studio, env=env, check=check)
@@ -35,7 +38,7 @@ assert len(app.FILES)==6 and not app.JOBS
 assert app.RUNTIME.name=='absent runtime' and app.FORGE.name=='absent models'
 handler=object.__new__(app.Handler)
 handler.directory=str(app.ROOT.parent)
-for suffix in ['field-guide/field.html','field-guide/catalog.js','runs/fields/starter/images/000.png']:
+for suffix in ['field-guide/studio.html','field-guide/studio.js','field-guide/studio.css','field-guide/shell.js','field-guide/field.html','field-guide/catalog.js','runs/fields/starter/images/000.png']:
     path=Path(handler.translate_path('/diffusion-experiments/'+suffix+'?a=b')).resolve()
     assert path.is_file() and app.allowed(path)
 x=next(iter(app.FILES.values()))
@@ -50,9 +53,27 @@ except ValueError as exc:
     assert 'ComfyUI' in str(exc)
 else:
     raise AssertionError('Missing model should stop submission')
+import json
+from urllib.parse import urlencode
+for family in ('vesica','rosette'):
+    settings=dict(plate=dict(family=family,ratio='1:1',phase=90,depth=2),palette='Garnet',region='plate')
+    recipe=dict(image=x['file'],settings=settings)
+    url='http://'+app.HOST+app.URL.replace('field.html','studio.html')+'?'+urlencode(dict(recipe=json.dumps(recipe)))
+    assert app.resolve(url)['incantation']['settings']['plate']['family']==family
+    for layer in (['lens','crescents'] if family=='vesica' else ['inlay','nodes','seams']):
+        mask=app.geometry.panel(app.geometry.recipe(dict(settings['plate'],layer=layer)),256)
+        assert mask.getextrema()==(0,255)
+    assert app.print_request(dict(request,action='thumb',settings=settings))
+matrix=app.print_request(dict(request,action='field',row='finish',settings=settings))
+rows=app.resolve(matrix['url'])['images']
+assert len(rows)==24
+assert len({(item['params']['palette'],item['params']['finish']) for item in rows})==24
+plan=app.normalize(dict(file=rows[0]['file'],hash=rows[0]['hash'],mode='evolve',axis='denoise',values=[.3,.48,.62,.76,.88],prompt='Study'))
+assert len(list(app.cells(app.spec(plan)[1])))==5
 print('Starter assets, print, URL resolution and SDXL planning passed')
 """)
         run("scripts/check_fields.py")
+        run("scripts/check_queue.py")
 
 
 if __name__ == "__main__":

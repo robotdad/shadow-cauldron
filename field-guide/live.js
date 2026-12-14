@@ -1,13 +1,13 @@
-const live=location.origin==='http://127.0.0.1:8191'
-const liveURL='http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html'
+const live=!!space.member||location.origin==='http://127.0.0.1:8191'
+const liveURL=live?new URL('field.html',location.href).href:'http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html'
 const jobs=new Map()
-const axes={palette:'Palette',finish:'Finish',opacity:'Opacity',blend:'Blend',...geometryLabels,plateDepth:"Pattern depth",plateRatio:"Pattern ratio",platePhase:"Pattern phase",plateWeight:"Line width",steps:'Steps',sampler_name:'Sampler',seed:'Seed',cfg:'Guidance',scheduler:'Schedule',mix:'Noise mix',threshold:'Threshold',denoise:'Denoise'}
+const axes={position:'Image',palette:'Palette',finish:'Finish',opacity:'Opacity',blend:'Blend',...geometryLabels,plateDepth:"Pattern depth",plateRatio:"Pattern ratio",platePhase:"Pattern phase",plateWeight:"Line width",steps:'Steps',sampler_name:'Sampler',seed:'Seed',cfg:'Guidance',scheduler:'Schedule',mix:'Noise mix',threshold:'Threshold',denoise:'Denoise'}
 const choices={plateRatio:["1:1","2:1","3:2","4:3","5:4","5:3","7:4","8:5","9:8","7:5","9:5","11:6","11:8","13:8","13:9","15:8"],sampler_name:['euler','euler_ancestral','heun','dpmpp_2m','dpm_2','dpmpp_sde','lms','ddim'],scheduler:['normal','karras','exponential','simple']}
 const active=j=>j&&['queued','running','stopping'].includes(j.status)
 const total=j=>j.values.length*(j.rowValues?.length||1)
-const axisTitle=j=>j.mode==='import'?j.story.title+' · Imagegen':(j.mode&&j.mode!=='replay'?j.mode+' · ':'')+(j.rowAxis?axes[j.rowAxis]+' × '+axes[j.axis]:axes[j.axis])
+const axisTitle=j=>j.mode==='snapshot'?'Shared by '+j.author:j.mode==='import'?j.story.title+' · Imagegen':(j.mode&&j.mode!=='replay'?j.mode+' · ':'')+(j.rowAxis?axes[j.rowAxis]+' × '+axes[j.axis]:axes[j.axis])
 const cellLabel=(j,n)=>[j.rowAxis?j.rowValues[Math.floor(n/j.values.length)]:null,j.values[n%j.values.length]].filter(v=>v!=null).join(' / ')
-const pathLabel=(j,x)=>j.mode==='print'?[x.params.palette,x.params.finish,...(x.printSettings?.region==='plate'?['Geometry alone']:[x.params.blend,Math.round(100*x.params.opacity)+'% opacity'])].join(' · '):j.mode==='import'?j.story.title:[j.rowAxis,j.axis].filter(Boolean).map(k=>axes[k]+' '+x.params[k]).join(' × ')
+const pathLabel=(j,x)=>j.mode==='snapshot'?'Shared by '+j.author+' · '+x.params.position:j.mode==='print'?[x.params.palette,x.params.finish,...(x.printSettings?.region==='plate'?['Geometry alone']:[x.params.blend,Math.round(100*x.params.opacity)+'% opacity'])].join(' · '):j.mode==='import'?j.story.title:[j.rowAxis,j.axis].filter(Boolean).map(k=>axes[k]+' '+x.params[k]).join(' × ')
 const liveTitle=k=>jobs.get(k)?.mode==='import'?'Imagegen reference edit':jobs.has(k)?axisTitle(jobs.get(k))+' · '+k.slice(-5):''
 let manualSize=false
 $('size').addEventListener('input',()=>manualSize=true)
@@ -44,7 +44,7 @@ function showAncestry(x){
  }
  add('small','Creative history')
  const film=add('div','');film.className='film'
- for(const item of [...chain.map(j=>lookup.get(j.parent)),x]){
+ for(const item of [...chain.filter(j=>j.parent).map(j=>lookup.get(j.parent)),x]){
  const j=jobs.get(item.k)
  const a=add('a','',film);a.href=imageURL(item)
  if(item===x)a.setAttribute('aria-current','true')
@@ -64,13 +64,13 @@ function showAncestry(x){
  add('p',s.editPrompt,more)
  if(s.thread&&/^[0-9a-f-]{36}$/.test(s.thread))add('a','Open conversation ↗',more).href='codex://threads/'+s.thread
  }
- if(x.imported)add('p','Original '+x.params.width+' × '+x.params.height+' · SDXL branches use a 768 × 768 copy.')
+ if(x.imported&&!x.snapshot)add('p','Original '+x.params.width+' × '+x.params.height+' · SDXL branches use a 768 × 768 copy.')
 }
 function lineage(x){
- return ancestors(x.k).map((j,i,a)=>(j.story?storyText(j)+'\n':'')+pathLabel(j,lookup.get(a[i+1]?.parent||x.file))+' from '+j.parent).join('\n')
+ return ancestors(x.k).map((j,i,a)=>(j.story?storyText(j)+'\n':'')+pathLabel(j,lookup.get(a[i+1]?.parent||x.file))+(j.parent?' from '+j.parent:' from prompt · '+j.prompt)).join('\n')
 }
 async function request(route,body){
- const r=await fetch('/api/'+route,body?{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(body)}:{cache:'no-store'})
+ const r=await studioFetch('/api/'+route,body?{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(body)}:{cache:'no-store'})
  const data=await r.json()
  if(!r.ok)throw Error(data.error||'Field service unavailable')
  return data
@@ -88,6 +88,8 @@ function trail(){
  const a=document.createElement('a');a.href=liveURL+location.search;a.textContent='Open live field to generate ↗';el.append(a);return
  }
  const j=jobs.get(exact)
+ if(space.shared&&j)el.append('Shared · '+j.author)
+ if(exact&&space.user&&!space.shared&&!active(j))action(el,'Share field…',()=>offerCopy(exact))
  if(exact)action(el,'Copy field URL',()=>copyURL(liveURL+'?run='+encodeURIComponent(exact)))
  if(!j){
  const recent=[...jobs.values()][0]
@@ -101,7 +103,7 @@ function trail(){
  const chain=ancestors(exact)
  action(el,'All images',()=>enter(''))
  const root=chain[0].parentRun
- action(el,title(root),()=>enter(root))
+ if(root)action(el,title(root),()=>enter(root))
  for(const [n,a] of chain.entries()){
  el.append('›')
  const next=chain[n+1]
@@ -109,38 +111,73 @@ function trail(){
  if(next)action(el,label,()=>enter(a.id))
  else{const b=document.createElement('b');b.textContent=label;el.append(b)}
  }
+ if(j.parent){
  const img=new Image();img.src=j.parent;img.alt='Parent image';el.append(img)
  action(el,'Inspect parent',()=>{enter(j.parentRun);inspect(view.findIndex(x=>x.file===j.parent))})
+ }else if(j.mode==='prompt'){
+  const prompt=document.createElement('span')
+  prompt.textContent=j.prompt.slice(0,100);prompt.title=j.prompt;el.append(prompt)
+ }
  el.append(progress(j))
- if(active(j)&&j.status!=='stopping')action(el,'Stop after current',async()=>{
- try{await request('stop',{id:j.id});await refresh()}catch(e){notify(e.message)}
- })
+ if(j?.mine!==false&&active(j)&&j.status!=='stopping')action(el,j.status==='queued'?'Cancel queued field':'Stop after current',async()=>{
+ try{await request('stop',{id:j.id,queuedOnly:j.status==='queued'});await refresh()}catch(e){notify(e.message)}
+ }).className='jobControl'
  if(j.error)el.append(j.error)
 }
-function progress(j){return j.images.length+' / '+total(j)+' · '+j.status}
+function progress(j){
+ const line=[...jobs.values()].filter(x=>x.status==='queued').reverse()
+ const status=j.status==='queued'?'queued · waiting #'+(line.indexOf(j)+1):j.status
+ return j.images.length+' / '+total(j)+' · '+status
+}
 function liveDesk(){
  const box=$('liveList');box.replaceChildren()
  if(!jobs.size)return
  const h=document.createElement('h2');h.textContent='Generated fields';box.append(h)
  for(const j of jobs.values()){
  const path=ancestors(j.id).map(axisTitle).join(' › ')
- row('liveList',j.mode==='import'?j.images[0].thumb:j.parent,path+' · '+j.id.slice(-5),progress(j)+' · '+(j.rowAxis?j.rowValues.length+' rows × '+j.values.length+' columns':j.values.slice(0,12).join(', ')+(j.values.length>12?' …':'')),'Dive in',()=>enter(j.id))
+ row('liveList',j.images[0]?.thumb||j.parent,(j.mode==='prompt'?j.prompt.slice(0,55)+' · ':'')+path+' · '+j.id.slice(-5),progress(j)+' · '+(j.rowAxis?j.rowValues.length+' rows × '+j.values.length+' columns':j.values.slice(0,12).join(', ')+(j.values.length>12?' …':'')),'Dive in',()=>enter(j.id))
  }
 }
 function detailLinks(x){
+ $('offer').hidden=!space.user||space.shared
+ $('offer').onclick=()=>offerCopy(x.k,x)
  showAncestry(x)
  const box=$('children');box.replaceChildren()
- if(live){const b=action(box,'Copy image URL',async()=>{await copyURL(imageURL(x));b.textContent='Image link ready'})}
+ if(live){
+ const recipeLink=$('recipeLink')
+ recipeLink.href='studio.html?'+new URLSearchParams({edit:'new',image:x.file})
+
+ const savedRecipe=studioStorage.getItem('shadow.run.'+x.k)
+ if(savedRecipe){
+  const original=document.createElement('a')
+  original.href='studio.html?'+new URLSearchParams({recipe:savedRecipe})
+  original.textContent='Reopen incantation'
+  box.append(original)
+ }
+ const parentPrint=lookup.get(jobs.get(x.k)?.parent)?.printSettings
+ if(parentPrint&&studioStorage.getItem('shadow.seams.'+x.k)){
+  const layer=document.createElement('a')
+  const settings={...parentPrint,plate:{...parentPrint.plate,layer:'seams'},region:'shape',blend:'screen',opacity:.56,tone:0}
+  layer.href='print.html?'+new URLSearchParams({image:x.file,settings:JSON.stringify(settings)})
+  layer.textContent='Reapply seams · Screen 56%'
+  box.append(layer)
+ }
+ const b=$('copyImage')
+ b.textContent='Copy image URL'
+ b.onclick=async()=>{await copyURL(imageURL(x));b.textContent='Link copied'}
+ }
  $('grid').hidden=jobs.has(x.k)||!!x.starter
- $('branch').textContent=live?'＋ Generate field':'＋ Follow-up'
+ $('branch').textContent=live?(pendingPlate?'Use selected geometry':'Generate field'):'Follow-up'
+ $('replayField').hidden=!live||!!x.imported||!!pendingPlate
+ for(const id of ['recipeLink','geometryLink','printLink','copyImage'])$(id).hidden=!live
  if(!live){
  action(box,'Draft offline',()=>editPlan(cur))
  const a=document.createElement('a');a.href=liveURL+'?run='+x.k+'&image='+encodeURIComponent(x.file);a.textContent='Generate from this image ↗';box.append(a)
  }
  if(live){
- const link=document.createElement('a');link.href=patternURL(x,x.plate);link.textContent=x.plate?'Inspect geometry':'Geometry';box.append(link)
- const print=document.createElement('a');print.textContent=x.printSettings?'Add another layer':'Print room'
- print.href='print.html?'+new URLSearchParams({image:x.file});box.append(print)
+ const link=$('geometryLink');link.href=patternURL(x,x.plate);link.title=x.plate?'Inspect geometry':'Explore geometry'
+ const print=$('printLink');print.title=x.printSettings?'Add another layer':'Print room'
+ print.href='print.html?'+new URLSearchParams({image:x.file})
  if(x.printSettings){
  const edit=document.createElement('a');edit.textContent='Edit print'
  edit.href='print.html?'+new URLSearchParams({image:jobs.get(x.k).parent,settings:JSON.stringify(x.printSettings)});box.append(edit)
@@ -150,12 +187,12 @@ function detailLinks(x){
  if(jobs.has(x.k))action(box,'Open this field',()=>enter(x.k))
  for(const j of jobs.values())if(j.parent===x.file)action(box,axisTitle(j)+' › '+progress(j),()=>enter(j.id))
 }
-function branchFrom(n){
+function branchFrom(n,initialMode='evolve'){
  if(!live){location.href=liveURL+'?run='+view[n].k+'&image='+encodeURIComponent(view[n].file)+'&branch=1';return}
  selected=view[n].imported?{...view[n],params:view[n].branchDefaults}:view[n]
  $('sample').src=selected.file
  $('base').textContent=title(selected.k)+' / '+selected.file.split('/').pop()
- beginStudio()
+ beginStudio(initialMode)
  $('draft').onclick=()=>{$('sweep').close();editPlan(n)}
  $('sweep').showModal();$('sweep').scrollTop=0
 }
@@ -187,6 +224,9 @@ function changeAxis(){
  $('axis').value=k;d.value=r;changeAxis();fill(v,w)
  for(const b of presets.children)b.classList.toggle('active',b.textContent===text)
  });btn.type='button'
+ btn.dataset.shape=r?'matrix':'line'
+ btn.style.setProperty('--spacing',(v.length>16?3:v.length>8?4:6)+'px')
+ btn.title=(r?w.length+' rows × ':'')+v.length+' '+axes[k]+' values'
  }
  if(plate&&(mode==='seed'||mode==='compose')){
  const axis=mode==='seed'?'mix':'denoise'
@@ -239,9 +279,9 @@ function fill(v,w){
  l.append(input,item.replaceAll('_',' '));box.append(l)
  }else $(r?'rowValues':'values').value=arr.join(', ')
  }
- const p=selected.params
  $('share').textContent='Copy draft URL'
- $('method').textContent=(selected.imported?'SDXL defaults · ':'Parent · ')+p.steps+' steps · '+p.sampler_name+' · seed '+p.seed+' · CFG '+p.cfg
+ $('numbers').firstChild.textContent=axes[$('axis').value]+' values'
+ if($('down').value)$('rowNumbers').firstChild.textContent=axes[$('down').value]+' values'
  count()
 }
 function values(row=false){
@@ -270,13 +310,22 @@ function count(){
  const text=document.createElement('b')
  text.textContent=error?'Check values':(r?w.length+' rows × '+v.length+' columns · ':'')+n+' images · roughly '+(seconds<60?Math.ceil(seconds)+' sec':Math.ceil(seconds/60)+' min')
  preview.append(text)
+ $('denoiseControl').hidden=mode==='seed'||[a,r].includes('denoise')
+ $('mixControl').hidden=mode!=='seed'||[a,r].includes('mix')
+ const fixed=document.createElement('p')
+ const defaults=selected.branchDefaults||selected.params
+ const held=['seed','steps','cfg','sampler_name','scheduler'].filter(k=>![a,r].includes(k)&&defaults[k]!=null)
+ fixed.textContent='Local SDXL · Fixed '+held.map(k=>axes[k]+' '+defaults[k]).join(' · ')
+ preview.append(fixed)
  for(const [k,l] of [[a,v],[r,w]])if(k){const line=document.createElement('p');line.textContent=summary(k,l);preview.append(line)}
  if(mode==='seed'&&!plate)error='Choose a geometric pattern.'
  if(mode==='compose'&&!strokes.length&&!plate)error='Paint a region or try a motif.'
- $('launch').textContent='Generate '+n+' image'+(n===1?'':'s')
+ $('launch').textContent=([...jobs.values()].some(active)?'Queue ':'Generate ')+n+' image'+(n===1?'':'s')
+ if(mode!=='replay'&&!$('target').value.trim())error='Enter a target prompt.'
  $('share').disabled=$('launch').disabled=busy||!!error
  $('failure').textContent=error
 }
+$('target').oninput=count
 $('axis').onchange=$('down').onchange=changeAxis
 $('tune').oninput=()=>{for(const b of $('presets').children)b.classList.remove('active');count()}
 $('sweepForm').onsubmit=async e=>{
@@ -285,6 +334,11 @@ $('sweepForm').onsubmit=async e=>{
  try{
  const result=await request('start',payload())
  $('sweep').close()
+ try{
+  if(params.has('seams'))studioStorage.setItem('shadow.seams.'+result.id,'1')
+  const original=studioStorage.getItem('shadow.run.'+selected.k)
+  if(original&&params.has('draft'))studioStorage.setItem('shadow.run.'+result.id,original)
+ }catch{notify('Generation started. Could not store the local recipe link.')}
  await refresh();enter(result.id)
  }catch(err){$('failure').textContent=err.message}
  finally{busy=false;$('share').disabled=$('launch').disabled=false}
@@ -307,7 +361,7 @@ async function refresh(first=false){
  if(first)return
  if(page==='plans')liveDesk()
  else if(!$('detail').open&&!$('sweep').open)render()
- else{trail();if($('detail').open)detailLinks(view[cur])}
+ else{trail();if($('detail').open)detailLinks(view[cur]);if($('sweep').open)count()}
 }
 function offline(){ $('offline').hidden=false;$('offline').textContent='Field service unavailable. Reconnecting…' }
 async function boot(){
@@ -327,3 +381,41 @@ async function boot(){
  }else if(pendingPlate||params.get('branch')==='1')branchFrom(n)}
 }
 boot()
+
+function offerCopy(run,image){
+ const rows=all.filter(x=>x.k===run)
+ if(!rows.length)return notify('Wait for the first image.')
+ const panel=$('publish'),send=$('sendCopy'),one=$('oneImage'),whole=$('allImages')
+ one.parentElement.hidden=!image
+ one.checked=!!image;whole.checked=!image
+ whole.disabled=active(jobs.get(run))
+ $('scopeText').textContent='Entire field · '+rows.length+' images'+(whole.disabled?' (wait for completion)':'')
+ $('publicPrompt').value=''
+ $('shareStatus').replaceChildren()
+ const present=()=>{
+  const list=one.checked?[image]:rows
+  $('sampleStrip').replaceChildren(...list.slice(0,6).map(x=>{
+   const im=new Image();im.src=x.thumb||x.file;im.alt='';return im
+  }))
+  send.textContent=one.checked?'Share image':'Share field'
+ }
+ one.onchange=whole.onchange=present
+ present()
+ send.onclick=async()=>{
+  const data=one.checked?{file:image.file,hash:image.hash}:{run,count:rows.length}
+  data.prompt=$('publicPrompt').value
+  const close=panel.querySelector('button')
+  send.disabled=one.disabled=whole.disabled=close.disabled=true
+  panel.oncancel=e=>e.preventDefault()
+  $('shareStatus').textContent='Preparing copies…'
+  try{
+   const result=await request('share',data)
+   location.href='/shared/'+location.pathname.slice(1)+'?run='+encodeURIComponent(result.id)
+  }catch(e){
+   $('shareStatus').textContent=e.message
+   send.disabled=one.disabled=close.disabled=false
+   whole.disabled=active(jobs.get(run))
+  }finally{panel.oncancel=null}
+ }
+ panel.showModal()
+}

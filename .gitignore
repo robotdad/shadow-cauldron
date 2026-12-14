@@ -7,3 +7,4 @@ notes/*.log
 /model-paths.local.yaml
 /.venv/
 /models/
+/shadow.local.json

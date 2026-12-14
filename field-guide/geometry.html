@@ -21,10 +21,10 @@ dialog{background:#161b17;color:inherit;padding:18px;border:1px solid var(--edge
 body.metal #wall img,body.metal #big{filter:none;mix-blend-mode:normal}
 #parts label{margin:0}#parts select{width:auto;display:inline;margin-left:12px}
 #wall button{min-width:0}#legend{font:13px Consolas;color:#bac2b6}nav{justify-content:center}
-</style>
-<header><h1>Geometry field</h1><nav><button data-family="crown">Radial inlay</button><button data-family="orbit">Tangent circles</button><button data-family="harmonic">Harmonic curves</button><button data-family="polygon">Nested polygons</button><button data-family="partition">Recursive partitions</button></nav><a id="back" href="field.html">Image field ↗</a></header>
+</style><link rel="stylesheet" href="studio.css"><script src="spaces.js"></script><script defer src="shell.js"></script>
+<header><h1>Geometry field</h1><nav><button data-family="rosette">Compass rose</button><button data-family="vesica">Vesica piscis</button><button data-family="crown">Radial inlay</button><button data-family="orbit">Tangent circles</button><button data-family="harmonic">Harmonic curves</button><button data-family="polygon">Nested polygons</button><button data-family="partition">Recursive partitions</button></nav><a id="back" href="field.html">Image field ↗</a></header>
 <main><aside><small>Field settings</small><p id="definition"></p>
-<div id="panels"><label>Use as input<select id="layer"><option value="">Full relief</option><option value="inlay">Inlay</option><option value="seams">Seams</option><option value="nodes">Nodes</option></select></label>
+<div id="panels"><label>Use as input<select id="layer"><option value="">Full relief</option><option value="inlay">Inlay</option><option value="seams">Seams</option><option value="nodes">Nodes</option><option value="lens">Lens</option><option value="crescents">Crescents</option></select></label>
 <label>View<select id="view"><option value="metal">Copper &amp; turquoise</option><option value="gray">Grayscale input</option></select></label></div>
 <label>Across<select id="bank"><option value="simple">Simple ratios</option><option value="high">Higher ratios</option><option value="wide">All 16 ratios</option></select></label>
 <label>Down<select id="axis"><option value="depth">Depth</option><option value="phase">Phase / rotation</option><option value="weight">Line width</option></select></label>
@@ -34,12 +34,16 @@ body.metal #wall img,body.metal #big{filter:none;mix-blend-mode:normal}
 <p>Choose a shape to explore it, download the grayscale PNG or send it to an image field.</p>
 <div class="line"><img id="pin" hidden alt="Selected image"><small id="origin">Geometry only · CPU</small></div>
 </aside><section><div id="caption"><small id="stats"></small><span id="legend"></span></div><div id="wall"></div></section></main>
-<dialog id="detail"><div class="split"><img id="big" alt="Selected geometric pattern"><div class="panel">
-<div class="line"><small id="label"></small><button style="width:auto;margin-left:auto" id="close">Close ×</button></div>
-<h2 id="name"></h2><p id="info"></p>
-<div id="parts"><label>Use as input<select id="part"></select></label><button id="toggle"></button></div>
-<div class="line"><button style="width:45%" id="prev">← Previous</button><button style="width:45%" id="next">Next →</button></div>
-<button id="printRoom">Make a colored print</button><button class="primary" id="mask">Compose with this mask</button>
-<button id="noise">Use in starting noise</button><p id="where"></p>
-<button id="dive">Explore this ratio</button><button id="copy">Copy pattern URL</button><a id="download">Download grayscale PNG</a></div></div></dialog>
+<dialog id="detail" aria-labelledby="name"><div class="split">
+<section class="mount"><div class="predella"><button id="prev" aria-label="Previous">←</button><small id="label"></small><button id="next" aria-label="Next">→</button><button id="close" aria-label="Close">×</button></div>
+<div class="plate-frame"><img id="big" alt="Selected geometric pattern"></div>
+<div id="parts"><label>Layer<select id="part"></select></label><button id="toggle"></button></div>
+</section>
+<div class="folio">
+<small>Compass study</small><h2 id="name"></h2><p id="info"></p>
+<div class="instruments"><button id="mask">Compose</button><button id="noise">Seed noise</button>
+<a id="toRecipe">Incantation</a><button id="printRoom">Print room</button></div>
+<p id="where"></p>
+<button id="dive">Explore this ratio</button>
+<div class="exports"><button id="copy">Copy pattern URL</button><a id="download">Grayscale PNG</a></div></div></div></dialog>
 <script src="geometry.js"></script></html>

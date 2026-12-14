@@ -1,0 +1,86 @@
+// Shared navigation. Keep the embedded geometry chooser inside the field dialog.
+(() => {
+ const page=location.pathname.split('/').pop().split('.')[0]
+ document.body.classList.add('sc','sc-'+page)
+ // Draw each tool from the construction it represents.
+ const forms={
+  rosette:Array.from({length:6},(_,i)=>'<circle cy="-5" r="5" transform="rotate('+60*i+')"/>').join(''),
+  vesica:'<circle cx="-3.5" r="7"/><circle cx="3.5" r="7"/>',
+  crown:'<circle r="10"/><path d="M0 -10 3 -3 10 0 3 3 0 10 -3 3 -10 0 -3 -3Z"/>',
+  orbit:'<circle cx="-3" cy="3" r="7"/><circle cx="5" cy="-5" r="4.3"/><circle cx="-3" cy="3" r="4"/>',
+  harmonic:'<ellipse rx="11" ry="5" transform="rotate(40)"/><ellipse rx="11" ry="5" transform="rotate(-40)"/>',
+  polygon:'<path d="M0 -10 10 -3 6 9 -6 9 -10 -3Z M-6 -5 6 -5 8 4 0 9 -8 4Z"/>',
+  partition:'<path d="M-9 -9H9V9H-9Z M2 -9V9M2 1H-9M-2 1V9M-9 5H-2"/>'
+ }
+ for(const tool of document.querySelectorAll('[data-family]')){
+  tool.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="1">'+forms[tool.dataset.family]+'</svg>')
+ }
+ // Each instrument has an engraved mark. Backgrounds survive text updates.
+ const rotate=(n,part)=>Array.from({length:n},(_,i)=>'<g transform="rotate('+i*360/n+')">'+part+'</g>').join('')
+ const circle=r=>'<circle r="'+r+'"/>'
+ const glyphs={
+  field:rotate(4,'<path d="M1 1H15V15H1Z"/><circle cx="8" cy="8" r="5"/><path d="M8 1V15M1 8H15"/>')+circle(19),
+  recipe:rotate(3,'<path d="M0 -19L16.5 9.5H-16.5Z"/><ellipse rx="8" ry="16"/>')+circle(16)+circle(4),
+  compass:rotate(6,'<circle cy="-9" r="9"/>')+circle(9)+circle(18),
+  print:rotate(1,'<path d="M-19 0L0 -12 19 0 0 12Z M-19 -6L0 -18 19 -6 0 6Z M-19 6L0 -6 19 6 0 18Z"/>')+circle(5),
+  replay:circle(15)+circle(9)+rotate(3,'<path d="M0 -15L-6 -19M0 -15L-6 -10"/>')+circle(2),
+  evolve:rotate(10,'<ellipse cy="-7" rx="6" ry="11"/>')+circle(5),
+  compose:'<circle cx="-6" r="12"/><circle cx="6" r="12"/><path d="M0 -10.4Q-12 0 0 10.4Q12 0 0 -10.4" fill="currentColor" fill-opacity=".35"/><path d="M-21 0H21M0 -17V17"/>',
+  seed:rotate(12,'<path d="M0 -6V-15"/><circle cy="-18" r="1"/>')+circle(12)+circle(5)
+ }
+ const register=(selector,type,color)=>{
+  const art='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-23 -23 46 46" stroke="'+color+'" stroke-width="1.05" fill="none">'+glyphs[type]+'</svg>'
+  for(const item of document.querySelectorAll(selector))item.style.setProperty('--engraving','url("data:image/svg+xml,'+encodeURIComponent(art)+'")')
+ }
+ register('#branch','field','#f2c77f')
+ register('#recipeLink,#toRecipe','recipe','#e7a797')
+ register('#geometryLink','compass','#8cccb4')
+ register('#printLink,#printRoom','print','#aebee6')
+ for(const [i,type] of ['replay','evolve','compose','seed'].entries())
+  register('[data-mode="'+type+'"]'+(i===2?',#mask':i===3?',#noise':''),type,['#f2c77f','#e7a797','#8cccb4','#cfbaf2'][i])
+ if(parent!==window)return
+ const logo='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 19h40M6 20a18 18 0 0036 0M10 19l14 24 14-24M10 37L24 9l14 28zM24 3v42M18 9h12"/><circle cx="24" cy="22" r="14"/><circle cx="24" cy="22" r="4"/></svg>'
+ const nav=document.createElement('div')
+ nav.className='sc-nav'
+ const links=[['studio','Studio'],['field','Fields'],['studio.html?library','Incantations'],['geometry','Geometry'],['print','Print room']]
+ const library=page==='studio'&&location.search
+ nav.innerHTML='<a href="studio.html" class="sc-brand" aria-label="Shadow Cauldron home">'+logo+'Shadow Cauldron</a><div class="sc-links">'+links.map(([url,name])=>'<a href="'+(url.includes('?')?url:url+'.html')+'" '+((library?url.includes('?'):page===url)?'aria-current="page"':'')+'>'+name+'</a>').join('')+'</div><div class="sc-end"><span>Local studio</span><a href="index.html" title="Field guide" aria-label="Field guide"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg></a></div>'
+ if(typeof studies!=='undefined'&&(studies.starter||studies.seedplates))nav.querySelector('.sc-end a').remove()
+ studioMenu(nav)
+ const marks=[
+  '<circle cx="12" cy="12" r="9"/><path d="m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/>',
+  '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+  '<path d="m12 2 9 16H3zM3 6h18l-9 16z"/>',
+  '<circle cx="8.5" cy="12" r="7"/><circle cx="15.5" cy="12" r="7"/>',
+  '<path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/>'
+ ]
+ nav.querySelectorAll('.sc-links a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35">'+marks[i]+'</svg>'))
+ document.body.prepend(nav)
+ if(page!=='field')return
+ const zoom=document.getElementById('zoom')
+ zoom.onclick=()=>{
+  const active=document.getElementById('viewport').classList.toggle('zoom')
+  zoom.textContent=active?'Fit':'Zoom'
+ }
+ const tools=document.getElementById('fieldTools')
+ tools.onclick=()=>{
+  const open=tools.getAttribute('aria-expanded')!=='true'
+  tools.setAttribute('aria-expanded',open)
+  document.body.classList.toggle('sc-expanded',open)
+ }
+ const tiles=document.getElementById('tiles'), key=document.getElementById('axisKey'), info=document.getElementById('readout')
+ function read(e){
+  const tile=e.target.closest('.tile')
+  if(!tile||!key.checked)return
+  const i=Array.prototype.indexOf.call(tiles.children,tile),x=view[i]
+  if(!x)return
+  const j=jobs.get(x.k)
+  const cols=j?.values.length||Number(document.getElementById('size').value)
+  const p=x.printSettings
+  info.textContent=[j?.rowAxis?'Row '+(1+Math.floor(i/cols))+' · Column '+(1+i%cols):'#'+(i+1),
+   p?[p.palette,p.finish,p.region==='plate'?'Geometry only':p.blend+' at '+Math.round(p.opacity*100)+'% opacity'].join(' · '):
+   j?[j.rowAxis,j.axis].filter(Boolean).map(k=>k+' '+x.params[k]).join(' · '):title(x.k)].join('   /   ')
+ }
+ key.onchange=()=>{info.hidden=!key.checked;info.textContent='Point to an image or focus it to read its settings'}
+ for(const event of ['pointerover','focusin','pointerdown'])tiles.addEventListener(event,read)
+})()

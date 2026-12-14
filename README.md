@@ -2,7 +2,7 @@
 
 A local studio for branching image experiments. Choose an image, explore variations in a field, then follow one result into another field. Geometry and Print room work on the CPU. SDXL adds image generation through an optional, separately installed ComfyUI worker.
 
-The original research directory and local URLs retain the name diffusion-experiments. See [agent and model setup](AGENTS.md), [UX review and incantations](notes/shadow-cauldron-ux.md), [publication review](notes/publication-review.md) and [local API](notes/field-api.md). This is a working research build. Reusable multistep incantations, hosted providers, remote workers and shared access remain proposals.
+The original research directory and local URLs retain the name diffusion-experiments. See [agent and model setup](AGENTS.md), [UX review and incantations](notes/shadow-cauldron-ux.md), [publication review](notes/publication-review.md) and [local API](notes/field-api.md). This is a working research build. Hosted providers, remote workers and off-machine access remain proposals.
 
 ## New CPU studio
 
@@ -17,7 +17,7 @@ $env:SHADOW_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
 .\Start-Field.ps1
 ```
 
-Open [Shadow Cauldron](http://127.0.0.1:8191/). Select one of the six geometric studies, choose **Print room**, change a color, then **Save to field**. Use **Edit print** to revisit the recipe. Choose **Geometry** to construct a new plate. SDXL actions require the [optional worker setup](AGENTS.md#optional-local-sdxl-on-windows).
+Open [Shadow Cauldron](http://127.0.0.1:8191/). Open **Fields**, select one of the six geometric studies, choose **Print room**, change a color, then **Save to field**. Use **Edit print** to revisit the recipe. Choose **Geometry** to construct a new plate. SDXL actions require the [optional worker setup](AGENTS.md#optional-local-sdxl-on-windows).
 
 Initialize only once. On subsequent launches set SHADOW_PYTHON again or run `.\.venv\Scripts\python.exe scripts/field_server.py`. The starter field is separate from the private research library. Never initialize over an existing archive. Study and video links below refer to the original installation.
 
@@ -59,7 +59,7 @@ Routine browsing and favorites stay local.
 
 ## Live nested fields
 
-Open [the live field](http://127.0.0.1:8191/). Click an image and choose Generate
+Open [the live field](http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html). Click an image and choose Generate
 field, or hover and click +. Replay varies one or two settings in the parent PNG's recorded graph. This reuses the recipe, including the original source and mask for
 edits. It does not feed the selected result back in as a new input image.
 
@@ -75,9 +75,13 @@ terminals if the corresponding listener is down.
 - `.\Start-Comfy.ps1` runs the existing offline SDXL worker on 127.0.0.1:8190.
 - `.\Start-Field.ps1` serves the UI and local API on 127.0.0.1:8191.
 
-The server runs one field at a time. Steps starts with 16 values, seeds with 64.
+Choose **New field** on the Studio light table to start from text alone. A new 768 × 768 SDXL field uses an empty latent. The default gives eight distinct seeds from a random starting seed, holding the prompt and sampler settings fixed. Set the prompt, optional negative prompt, seed and sampler, then vary seeds, steps, guidance or samplers. **Seeds × steps** makes a matrix. The local GPU worker and checkpoint are required for rendering.
+
+The server queues GPU fields in submission order. Studio shows the running field and waiting fields with links, counts and cancellation controls. Cancel queued work before it starts or stop a running field after its current image. The studio keeps queued jobs on disk and resumes unstarted jobs after a restart. It marks in-flight jobs interrupted to avoid duplicate submissions. CPU prints remain independent.
+
+For image branches, **Generate field** starts in Evolve. **Replay original** preserves the original workflow. Steps starts with 16 values, seeds with 64.
 Choose Across and Down for a matrix. Values run left to right, then top to bottom.
-Adjust values accepts overrides. One axis allows 256 values, two axes up to 32
+The value inputs accept overrides. One axis allows 256 values, two axes up to 32
 each. The 16 seeds by 16 steps preset starts with the parent seed. Times are
 rough estimates from 768px local runs and exclude cold start and other GPU work.
 The Ghoul presets reuse historical ranges with today's model and sampler choices.
@@ -102,7 +106,7 @@ showed partial results, completed the fields and reopened the chain after reload
 
 ## Branching and agent access
 
-Use [the live field](http://127.0.0.1:8191/) and select an image. Replay varies
+Use [the live field](http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html) and select an image. Replay varies
 the original recipe. Evolve starts from the displayed pixels. Compose lets you
 paint an edit or protection mask, set a rotation center and vary its geometry.
 The green preview shows the base mask. Axis settings override it per cell.
@@ -129,3 +133,50 @@ See [geometry recipes and controls](notes/field-api.md#geometry-fields).
 ### Cross-model experiments
 
 [Between Woods](http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html?run=field-a49724ac05e7) connects a local SDXL geometry study to an OpenAI reference edit and [two local variations](http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html?run=field-bf1a89655061). Select an image and open Creative history to revisit the source, conversation and prompt. See [reference edit registration](notes/field-api.md#bringing-a-reference-edit-into-the-field) for the import procedure.
+
+## Incantations
+
+Open [Studio](http://127.0.0.1:8191/) and choose **The Second Sun** to preview tangent circles. Change the ratio, depth or rotation, then use **Make 24 prints** to compare six palettes and four finishes on the CPU. Choose one result to prepare an editable five-image denoise sweep. Only **Generate** submits it to the local SDXL worker. With the seams option enabled, inspect a result in the same browser and choose **Reapply seams** to compare a Screen layer with the generated image.
+
+**Use in incantation** starts with an inspected source or construction. **Geometry only** keeps the source as a settings reference. Other coverage choices blend the source pixels. Try **Vesica piscis** at 1:1 for a lens mask, or **Compass rose** at depth one for a six-circle construction.
+
+Saved incantations, names and links back to the recipe live in this browser on this origin. Prints and run records live in the local library. **Copy recipe URL** includes the prompt, notes and source reference in plain text. Treat these links as private. They depend on a matching library.
+
+## Field storage and Curiosities
+
+Studio → **Storage on this computer** shows the configured destinations. The default is local `runs/fields`. Keep personal paths in the ignored `shadow.local.json` beside this README. See [the example](shadow.example.json). Every key is optional. Edit the existing file rather than overwriting it. Restart the studio when the queue is idle. The worker and model directories stay where they are.
+
+- `fields` chooses an existing dedicated folder for new field directories including images, thumbnails, graphs, inputs and receipts. Use an absolute path accessible to the studio process, such as `//server/share/Shadow Cauldron/fields`. `SHADOW_FIELDS` overrides it. Leave it unset for local storage. ComfyUI's own output, working inputs, the original catalog and draft links stay local.
+- The original local fields remain available. When switching away from another location keep it in `archives`, a list of previous field folders. A field ID must occur only once. Old field and image links are independent of the drive. These directories are trusted, single-studio storage. Do not point multiple running servers at them. Complete the queue before changing paths. If a configured folder is missing, reconnect it before starting. No files are migrated. An outage during a render can interrupt it. Inspect receipts before retrying.
+- `curiosities` points to an existing Curiosities library containing `library.sqlite3`. `SHADOW_CURIOSITIES` takes precedence, then this file, then `CURIOSITIES_LIBRARY`. Use the existing local library folder when it is already synchronized. The CLI must be on PATH or specified by absolute `curiosities_cli` or `SHADOW_CURIOSITIES_CLI`. `collection` sets the suggested collection. Use the installed tool's supported storage and backup practices.
+- On an image, **Collect** opens a preview. Edit the collection and observation, then **Save to Curiosities**. This retains the original PNG including its embedded metadata, with a project note containing prompts, settings, hashes, ancestry and a local link. A star is browser-only. An unchanged retry uses the same receipt ID. A partial receipt does not confirm the original.
+- Run `python scripts/check_storage.py` for an isolated test. It uses temporary roots, and when the CLI is available it also checks a disposable library.
+
+## Personal and shared studios
+
+Use the studio menu to switch between **Personal** and **Shared**. Shared has its own URLs under `/shared/`. Opening both in different tabs is safe. The studio in the URL determines where a prompt, print or branch will land. All members of this one shared studio can see, download and branch from all shared work, including work shared before they joined. Only the creator can cancel or stop a job. All studios use the same serial GPU queue. The queue display only includes fields in the current studio.
+
+In Personal choose **Share field** on a finished field, or **Share image or field** on an image. Review the count and optionally write a prompt. Each share creates an independent field containing new PNGs. Private text, earlier fields, masks, workflows, settings and embedded metadata stay out of the copy. Visible text in the image remains visible. The host retains a private origin record. Evolve, Compose, geometry, or print from the shared image. Replay becomes available on new diffusion descendants. Shared descendants include their own prompts, settings and ancestry. There is no automatic sync or recall.
+
+### NAS sign-in on Windows
+
+The workstation endpoint at http://127.0.0.1:8191/ retains direct owner access for the local operator and CLI. Anyone who can reach that port can act as the owner. Reserve the computer and filesystem for trusted operators. Never forward this port, the worker or the files. The separate member endpoint at http://localhost:8192/ requires sign-in and is also loopback only. No LAN or Tailscale listener is configured. Use separate browser profiles for different users. Local stars, plans and recipes remain in the browser after sign-out.
+
+To enable the member endpoint add a `studios` object to the existing ignored `shadow.local.json` and restart when all studios are idle. Example with fictitious accounts and a private SMB home share
+
+  ```json
+  {
+    "studios": {
+      "owner": "artist",
+      "members": ["collaborator"],
+      "nas": "\\\\fileserver\\personal_folder",
+      "libraries": {"collaborator": "D:/Collections/Collaborator"}
+    }
+  }
+  ```
+
+Use lowercase NAS names. The owner receives the historic archive and configured Curiosities library. Changing owner transfers that access. Other members see a new personal area with generated geometry starters. Member library mappings are optional, require host access and never inherit the owner's destination. Do not reuse account names for another person.
+
+Use a trusted Windows host, a trusted NAS with guest access disabled and a share accessible to the invited users. This checks SMB account access, independent of the NAS web UI and its MFA. Windows uses a temporary outbound logon and explicitly connects to the configured share, checks the connection name and opens the directory. The server handles the password transiently. Never put passwords in configuration, URLs, or agent messages. Sessions expire after eight hours or on server restart. Remove a member in configuration and restart to revoke access. Before any remote deployment address TLS, authentication, session protection, resource limits and the trusted host boundary.
+
+Run `python scripts/check_studios.py` for disposable HTTP isolation and branching tests using simulated identities and a simulated GPU worker. Test NAS sign-in separately on the target Windows host.

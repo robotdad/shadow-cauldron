@@ -71,16 +71,16 @@ function available(k){
  if(mode==='replay')return k in selected.params&&!(k in geometryLabels)
  return ['seed','steps','cfg','denoise','sampler_name','scheduler'].includes(k)||(mode==='compose'&&k in geometryLabels)
 }
-function beginStudio(){
+function beginStudio(initialMode){
  plate=pendingPlate||null;$('mixAmount').value=.15
  version++;strokes=[];overlay=stroke=null
- $('target').value=selected.prompt
+ $('target').value=$('originalPrompt').value=selected.prompt
  $('strength').value=.55;$('strength').oninput()
  $('invert').checked=false
  for(const [k,v] of Object.entries(geoDefaults))setGeo(k,v)
  under.onload=draw;under.src=selected.file
  document.querySelector('[data-mode=replay]').hidden=!!selected.imported
- setTool('brush');setMode(pendingPlate?(params.get('use')==='seed'?'seed':'compose'):selected.imported?'evolve':'replay')
+ setTool('brush');setMode(pendingPlate?(params.get('use')==='seed'?'seed':'compose'):selected.imported?'evolve':initialMode)
 }
 function setMode(value){
  mode=value
@@ -91,7 +91,7 @@ function setMode(value){
  $('explain').textContent={
  seed:'Generate from an empty latent using this prompt and sampler. Mix the pattern into seeded noise. Zero gives the ordinary seeded baseline. The image pixels are not used.',
  replay:'Repeat the saved recipe with its original inputs. Vary one or two settings.',
- evolve:'Start with the visible image. Redraw the whole frame toward a new prompt. Higher denoise allows more change.',
+ evolve:'Redraw this image with your prompt. Higher denoise changes more. Replay keeps the original workflow and inputs.',
  compose:'Paint where the prompt can change the image. Repeat the shape around a center or protect the painted region. Unmasked pixels stay fixed.'
  }[mode]
  $('sweep').classList.toggle('wide',mode==='compose')
@@ -102,11 +102,14 @@ function setMode(value){
  for(const [k,label] of Object.entries(axes))if(available(k)){option(a,label,k);option(d,label,k)}
  const next={steps:'sampler_name',sampler_name:'seed',seed:'cfg'}[jobs.get(selected.k)?.axis]
  a.value=mode==='seed'?'mix':mode==='replay'?(next||'steps'):'denoise'
- $('tune').open=false;changeAxis()
- if(selected.starter)$('explain').textContent+=' This drawing uses suggested SDXL settings.'
+ $('replaySource').hidden=mode!=='replay'
+ changeAxis()
+ if(selected.snapshot)$('explain').textContent+=' This shared copy has no private workflow. Enter a prompt to evolve the image.'
+ else if(selected.starter)$('explain').textContent+=' This drawing uses suggested SDXL settings.'
  else if(selected.imported)$('explain').textContent+=' This image has no local replay graph. Local settings come from its SDXL ancestor. The full-size original is preserved.'
  if(mode==='compose')previewMask()
 }
+$('editPrompt').onclick=()=>{setMode('evolve');$('target').focus()}
 for(const b of $('modes').children)b.onclick=()=>setMode(b.dataset.mode)
 $('strength').oninput=()=>$('strengthValue').textContent=$('strength').value
 function setTool(t){

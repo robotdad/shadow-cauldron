@@ -63,3 +63,11 @@ Keep the UI, agent API and execution destination separable. Express the requeste
 Future hosted model adapters, including OpenAI or Nano Banana, are deferred. They should expose capabilities, disclose inputs and estimated cost before submission, and keep provider keys out of browser state, URLs and receipts. Never silently substitute a remote model for a local one.
 
 Keep the current service loopback-only. A future Tailscale collaboration session for Jay needs an explicitly scoped library and separate permissions for viewing, downloading and submitting work. Review origin handling, authentication, resource limits and private metadata before enabling access. Do not expose the Comfy worker or forward the current unrestricted personal archive.
+
+## Library locations
+
+Read GET /api/storage on the local host or inspect the ignored shadow.local.json before changing storage. Use scripts/storage.py for field references. Do not assume a relative browser URL points to a physical directory below the checkout. Keep machine paths and library files out of Git. New storage roots require an idle restart. Use scripts/check_storage.py for isolated testing. Never submit an actual collection as a connectivity test.
+
+## Studio scope and identity
+
+Keep the trusted workstation endpoint and authenticated member endpoint loopback only. Read the README section on personal and shared studios. Resolve shared URLs through scripts/field_client.py. Check both spaces and all members for active work before restarting. A single studio's GET /api/fields only lists that studio. A local agent acts as the workstation owner. Never infer permission to publish a copy or submit a shared generation from permission to inspect a private image. Never retrieve member passwords. Test with scripts/check_studios.py using temporary users and libraries. Keep origin.json private and preserve the snapshot boundary in collectors, derived images, drafts and direct media URLs.

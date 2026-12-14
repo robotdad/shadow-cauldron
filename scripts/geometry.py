@@ -5,7 +5,7 @@ import json
 from PIL import Image, ImageDraw
 from PIL.PngImagePlugin import PngInfo
 
-PANELS = ("crown","orbit")
+PANELS = ("crown","orbit","vesica","rosette")
 FAMILIES = ("harmonic","polygon","partition")+PANELS
 DEFAULTS = dict(family="harmonic", ratio="3:2", depth=4, phase=15, weight=6)
 LIMITS = {"depth":(1,10),"phase":(0,360),"weight":(1,36)}
@@ -17,7 +17,10 @@ def recipe(raw):
     g={**DEFAULTS,**raw}
     if g["family"] not in FAMILIES:
         raise ValueError("Unknown geometry family")
-    if "layer" in g and (g["family"] not in PANELS or g["layer"] not in ("inlay","seams","nodes")):
+    layers=("inlay","seams","nodes")
+    if g["family"]=="vesica":
+        layers+=("lens","crescents")
+    if "layer" in g and (g["family"] not in PANELS or g["layer"] not in layers):
         raise ValueError("Unknown panel layer")
     for k,(low,high) in LIMITS.items():
         v=g[k]
@@ -59,7 +62,46 @@ def panel(g,size):
         disc(c,r,25,195,.55)
         disc(c,r*.62,255,255)
     n=g["depth"]
-    if g["family"]=="crown":
+    if g["family"]=="vesica":
+        # Each lens is the intersection of two equal discs. At 1:1 the
+        # distance between centers is one radius. Keep both centers visible.
+        from PIL import ImageChops
+        r=332/(1+frac)
+        offset=r*frac*ray(phi)
+        for c in (-offset,offset):
+            disc(c,r,90)
+        left=Image.new("L",im.size)
+        right=Image.new("L",im.size)
+        for c,mask in ((-offset,left),(offset,right)):
+            x,y=xy(c)
+            d=round(r*unit)
+            ImageDraw.Draw(mask).ellipse((x-d,y-d,x+d,y+d),255)
+        if g.get("layer") in ("lens","crescents"):
+            op=ImageChops.darker if g["layer"]=="lens" else ImageChops.difference
+            return op(left,right).resize((size,size),Image.Resampling.LANCZOS)
+        im.paste(145,mask=ImageChops.darker(left,right))
+        for i in range(n):
+            for c in (-offset,offset):
+                disc(c,r-i*(r-abs(offset))/n,None,195,1 if i==0 else .5)
+        for c in (-offset,offset):
+            node(c,10)
+        h=1j*ray(phi)*math.sqrt(r*r-abs(offset)**2)
+        for c in (-h,h):
+            node(c,8)
+    elif g["family"]=="rosette":
+        # Walk a compass around a circle and repeat the construction inward.
+        count=min(24,4+a+b)
+        disc(0,345,25)
+        for i in range(n):
+            r=164*(.52+.39*frac)**i
+            centers=[r*ray(phi+math.tau*(j+i/2)/count) for j in range(count)]
+            disc(0,r,90 if i%2 else 145)
+            for c in centers:
+                disc(c,r,None,195,.67)
+            for c in centers:
+                node(c,min(8,r*.09))
+        node(0,10)
+    elif g["family"]=="crown":
         count=max(3,a+b)
         disc(0,346,25)
         disc(0,333,90,195,.5)

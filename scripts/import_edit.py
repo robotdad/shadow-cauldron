@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from PIL import Image
 from sweep import ROOT, save_json, sha256
 
-OUT = ROOT / "runs/fields"
+from storage import STORE
 
 
 def register(receipt_path, story_path):
@@ -18,12 +18,13 @@ def register(receipt_path, story_path):
     source = receipt_path.parent / receipt["image"]
     parent = receipt["source"]
     parent_hash = receipt["source_sha256"].lower()
-    parent_path = (ROOT / "field-guide" / parent).resolve()
-    if not parent_path.is_relative_to(ROOT/"runs") or sha256(parent_path) != parent_hash:
+    manifests=STORE.manifests()
+    parent_path=STORE.media(parent)
+    if sha256(parent_path) != parent_hash:
         raise ValueError("Parent not in runs or hash mismatch")
     catalog = json.loads((ROOT/"field-guide/catalog.js").read_text(encoding="utf-8").removeprefix("const studies="))
     items = [dict(x,k=k) for k,rows in catalog.items() if isinstance(rows,list) for x in rows]
-    for path in OUT.glob("*/field.json"):
+    for path in manifests:
         items.extend(json.loads(path.read_text(encoding="utf-8"))["images"])
     x = next(x for x in items if x["file"]==parent and x["hash"]==parent_hash)
     digest = sha256(source)
@@ -38,13 +39,13 @@ def register(receipt_path, story_path):
             raise ValueError("Expected a square RGB PNG")
         side=im.width
     key="field-"+hashlib.sha256((parent+parent_hash+digest).encode()).hexdigest()[:12]
-    folder=OUT/key
+    folder=STORE.folder(key)
     if (folder/"field.json").exists():
         existing=json.loads((folder/"field.json").read_text(encoding="utf-8"))
         if existing["story"]!=story or sha256(folder/"images/000.png")!=digest:
             raise ValueError("Existing entry differs. Preserve it and check the record.")
         return key
-    folder.mkdir()
+    STORE.create(key)
     for d in ("images","metadata"):
         (folder/d).mkdir()
     target=folder/"images/000.png"

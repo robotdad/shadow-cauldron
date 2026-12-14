@@ -1,0 +1,561 @@
+'use strict'
+const el=id=>document.getElementById(id)
+const query=new URLSearchParams(location.search)
+const families={rosette:'Compass rose',vesica:'Vesica piscis',orbit:'Tangent circles',crown:'Radial inlay',harmonic:'Harmonic curves',polygon:'Nested polygons',partition:'Recursive partitions'}
+const panels=['rosette','vesica','orbit','crown']
+const storage='shadow.incantations.1'
+const library=()=>JSON.parse(studioStorage.getItem(storage)||'[]')
+const url=(page,args)=>page+'.html?'+new URLSearchParams(args)
+const presets=[
+ ['The Second Sun','orbit','3:2','Verdigris',51,'An antique celestial instrument, engraved brass and blue enamel, studio photograph on slate'],
+ ['Vesica Piscis','vesica','1:1','Garnet',90,'A lens of ruby stained glass, gilded edges, warm backlight'],
+ ['Flower of Life','rosette','1:1','Cyanotype',0,'An intricate botanical specimen in blue porcelain, delicate petals, silver filigree'],
+ ['Radial Inlay','crown','5:4','Lichen',18,'Marquetry of moss and pale oak, radial pattern'],
+ ['Harmonic Drift','harmonic','5:3','Orchid',32,'Woven silk, violet petals, gossamer ribbon'],
+ ['Nested Divisions','polygon','8:5','Sumi',5,'A spiral staircase in a hewn stone tower']
+].map(([name,family,ratio,palette,phase,prompt],i)=>({name,prompt,evolve:i<3,seams:i<3,variation:i?'save':'field',
+ settings:{plate:{family,ratio,phase,depth:i===2?1:3,weight:6},palette,finish:'relief',region:'plate',blend:'screen',opacity:.56,tone:0}}))
+let images=[],jobs=[],notice
+function tell(msg){
+ el('message').hidden=false;el('message').textContent=msg
+ clearTimeout(notice);notice=setTimeout(()=>el('message').hidden=true,6500)
+}
+window.addEventListener('unhandledrejection',e=>tell(e.reason.message))
+async function post(path,data){
+ const res=await studioFetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(data)})
+ if(!res.ok)throw Error((await res.json()).error||'Request failed')
+ return res.headers.get('content-type').includes('image')?res.blob():res.json()
+}
+function node(tag,text,cls){
+ const n=document.createElement(tag);n.textContent=text||'';if(cls)n.className=cls;return n
+}
+function ornament(type){
+ const ring=(r,x=0,y=0)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>'
+ const spin=(n,shape)=>Array.from({length:n},(_,i)=>'<g transform="rotate('+360*i/n+')">'+shape+'</g>').join('')
+ const shapes={
+  orbit:ring(25,-12)+ring(16,29)+ring(12,-12)+spin(8,ring(30,0,13)),
+  vesica:ring(30,15)+ring(30,-15)+ring(26,15)+ring(26,-15)+'<path d="M0 -44L36 0 0 44 -36 0Z M-52 0H52 M0 -52V52"/>',
+  rosette:spin(6,ring(22,0,22))+ring(22)+spin(6,'<path d="M0 -44L38 22 -38 22Z"/>'),
+ }
+ return '<svg aria-hidden="true" viewBox="-54 -54 108 108" fill="none" stroke="currentColor" stroke-width=".85">'+ring(46)+ring(44)+spin(4,'<path d="M0 -54L1 -47 4 -46 1 -45 0 -40 -1 -45 -4 -46 -1 -47Z" fill="currentColor"/>')+(shapes[type]||spin(9,'<rect x="-30" y="-30" width="60" height="60"/>'))+'</svg>'
+}
+async function home(){
+ el('storage').ontoggle=async()=>{
+  if(!el('storage').open)return
+  const cfg=await (await studioFetch('/api/storage')).json()
+  el('locations').replaceChildren()
+  for(const [name,path] of [['New fields',cfg.fields],...cfg.archives.map(folder=>['Existing fields',folder]),['Curiosities',cfg.curiosities||'Not configured'],['Default collection',cfg.collection]]){
+   el('locations').append(node('dt',name),node('dd',path))
+  }
+ }
+ const config=await (await studioFetch("/api/print")).json()
+ const full=query.has('library')
+ el('home').hidden=false;el('table').hidden=el('recent').hidden=el('libraryLink').hidden=full
+ el('ledger').classList.toggle('library',full)
+ el('libraryIntro').hidden=!full
+ if(full)document.title='Incantations · Shadow Cauldron'
+ const saved=library()
+ const recipes=[...saved,...presets]
+ for(const [i,r] of recipes.slice(0,full?undefined:3).entries()){
+  const a=node('a','','spell'),g=r.settings.plate
+  a.href=url('studio',{recipe:JSON.stringify(r)})
+  a.innerHTML=ornament(g.family)
+  const dots=node('div','','inks')
+  for(const ink of config.palettes[r.settings.palette]||[]){
+   const dot=node('i');dot.style.backgroundColor=ink;dots.append(dot)
+  }
+  const copy=node('div')
+  copy.append(node('h3',r.name),node('span',g.ratio+'  ·  '+r.settings.palette+'  ·  '+(r.evolve?'SDXL':'Print')))
+  a.append(copy,dots,node('span','↗','arrow'))
+  if(i<saved.length&&full){
+   const remove=node('button','Remove saved version')
+   remove.onclick=()=>{if(confirm('Remove this saved version from this browser?')){saved.splice(i,1);studioStorage.setItem(storage,JSON.stringify(saved));location.reload()}}
+   const wrap=node('div');wrap.append(a,remove);el('spells').append(wrap)
+  }else el('spells').append(a)
+ }
+ if(full)return
+ promptField()
+ lightTable()
+ recentFields()
+}
+function recentFields(){
+ showQueue()
+ el("studies").replaceChildren()
+ const rows=jobs.filter(j=>j.images.length||j.status!=='cancelled')
+ if(!rows.length)rows.push({id:images[0].k,images:images,axis:'Geometry studies'})
+ for(const j of rows.slice(0,6)){
+  const a=node('a','','study'),strip=node('div','','strip')
+  a.href=url('field',{run:j.id})
+  if(!j.images.length)strip.textContent=['queued','running'].includes(j.status)?'Awaiting first image':j.status
+  const n=Math.min(5,j.images.length)
+  for(let i=0;i<n;i++){
+   const x=j.images[n===1?0:Math.round(i*(j.images.length-1)/(n-1))],img=new Image()
+   img.src=x.thumb||x.file;img.alt='';strip.append(img)
+  }
+  const settings=j.images[0]?.printSettings
+  const single=settings&&n===1?[settings.palette,settings.finish,settings.region==='plate'?'plate':'overlay'].join(' '):''
+  const names={sampler_name:'Sampler',cfg:'Guidance',mix:'Noise mix'}
+  const title=j.mode==='snapshot'?'Shared by '+j.author:JSON.parse(studioStorage.getItem('shadow.run.'+j.id)||'null')?.name||j.story?.title||(j.mode==="prompt"?j.prompt.slice(0,42):"")||single||[j.rowAxis,j.axis].filter(Boolean).map(k=>names[k]||k).join(' × ').replaceAll('_',' ')
+  const desc=node('div')
+  const date=j.created?new Date(j.created).toLocaleDateString(undefined,{month:'short',day:'numeric'}):''
+  desc.append(node('h3',title+(space.shared&&j.mode!=='snapshot'?' · '+j.author:'')),node('span',j.images.length+' '+(j.images.length===1?'image':'images')+(j.status&&j.status!=='complete'?' · '+j.status:'')))
+  if(['queued','running','stopping'].includes(j.status)){
+   const total=j.values.length*(j.rowValues?.length||1)
+   desc.lastChild.textContent=j.images.length+' / '+total+' · '+j.status
+   const progress=node('progress')
+   progress.max=total;progress.value=j.images.length
+   desc.append(progress)
+  }
+  a.append(strip,desc,node('time',date),node('span','↗','arrow'))
+  el('studies').append(a)
+ }
+}
+async function init(){
+ jobs=await (await studioFetch('/api/fields')).json()
+ images=[...jobs.flatMap(j=>j.images.map(x=>({...x,k:j.id}))),...Object.entries(studies).flatMap(([k,v])=>Array.isArray(v)?v.map(x=>({...x,k})):[])]
+ if(query.has('recipe')||query.has('edit'))await editor()
+ else await home()
+}
+
+async function editor(){
+ document.title='Compose an incantation · Shadow Cauldron'
+ const config=await (await studioFetch('/api/print')).json()
+ const r=query.has('recipe')?JSON.parse(query.get('recipe')):structuredClone(presets[2])
+ const d=r.settings
+ if(query.has('plate'))d.plate=JSON.parse(query.get('plate'))
+ const g=d.plate
+ const original=query.get('image')||r.image
+ const source=images.find(x=>x.file===original)||images.find(x=>x.k==='field-a49724ac05e7')||images[0]
+ if(query.has('edit')){
+  r.name='Untitled incantation';r.evolve=false;r.seams=false
+  if(original){d.region='shape';r.prompt=source.prompt}
+ }
+ function options(id,values,selected){
+  const entries=Array.isArray(values)?values.map(v=>[v,v]):Object.entries(values)
+  for(const [key,label] of entries)el(id).add(new Option(label,key,false,String(key)===String(selected)))
+ }
+ options('family',families,g.family)
+ options('ratio',[...new Set(['1:1','2:1','3:2','4:3','5:4','5:3','7:4','8:5','9:8','7:5','9:5','11:6','11:8','13:8','13:9','15:8',g.ratio])],g.ratio)
+ options('depth',Array.from({length:10},(_,i)=>i+1),g.depth)
+ options('layer',{'':'All layers',inlay:'Inlay',seams:'Seams',nodes:'Nodes',lens:'Lens',crescents:'Crescents'},g.layer)
+ options('region',{plate:'Geometry only',shape:'Inside shape',edges:'Edges',outside:'Outside',whole:'Whole image'},d.region)
+ for(const key of ['palette','finish','blend'])options(key,config.axes[key],d[key])
+ for(const [key,val] of Object.entries({recipeName:r.name,phase:g.phase,weight:g.weight,opacity:Math.round(d.opacity*100),notes:r.notes,prompt:r.prompt,variation:r.variation}))el(key).value=val??''
+ for(const key of ['evolve','seams'])el(key).checked=!!r[key]
+ const byFile=new Map(images.map(x=>[x.file,x]))
+ images.forEach((x,i)=>el('source').add(new Option((i+1)+' · '+x.k+' / '+x.file.split('/').pop(),x.file,false,x===source)))
+ el('editor').hidden=false
+ const value=id=>el(id).value
+ function read(){
+  const plate={family:value('family'),ratio:value('ratio'),phase:+value('phase'),weight:+value('weight'),depth:+value('depth')}
+  if(panels.includes(plate.family)&&value('layer'))plate.layer=value('layer')
+  return {name:value('recipeName').trim()||'Untitled incantation',image:value('source'),notes:value('notes'),prompt:value('prompt'),variation:value('variation'),evolve:el('evolve').checked,seams:el('seams').checked&&panels.includes(plate.family),
+   settings:{plate,region:value('region'),palette:value('palette'),finish:value('finish'),blend:value('blend'),opacity:+value('opacity')/100,tone:0}}
+ }
+ function print(action,recipe){
+  const x=byFile.get(recipe.image)
+  return post('print',{action,file:x.file,hash:x.hash,settings:recipe.settings,row:'finish'})
+ }
+ let timer,version=0,preview
+ function update(){
+  for(const o of el('layer').options)if(['lens','crescents'].includes(o.value))o.hidden=value('family')!=='vesica'
+  if(el('layer').selectedOptions[0]?.hidden)el('layer').value=''
+  const recipe=read(),s=recipe.settings,x=byFile.get(recipe.image)
+  const single=recipe.variation==='save',alone=s.region==='plate',panel=panels.includes(s.plate.family)
+  el('sourceThumb').src=x.thumb||x.file
+  el('layer').disabled=el('seams').disabled=!panel
+  el('opacity').disabled=el('blend').disabled=alone
+  el('model').hidden=!recipe.evolve
+  el('coverage').textContent=(alone?'Only the drawing and pigment appear. The source supplies generation settings.':'The colored drawing blends with the selected source pixels.')+(single?'':' The preview shows one combination. The field varies both palette and finish.')
+  el('fineTune').href=url('print',{image:x.file,settings:JSON.stringify(s)})
+  el('summary').textContent='This computer · CPU'+(recipe.evolve?'  /  Choose a print next to prepare SDXL.':'  /  Saves to Fields.')
+  el('run').textContent=single?'Make one print':'Make 24 prints'
+  el('results').hidden=true
+  const revision=++version
+  clearTimeout(timer)
+  el('run').disabled=true
+  timer=setTimeout(async()=>{
+   const blob=await print('preview',recipe)
+   if(revision!==version)return
+   if(preview)URL.revokeObjectURL(preview)
+   el('preview').src=preview=URL.createObjectURL(blob)
+   el('run').disabled=false
+  },230)
+ }
+ function chooseSource(){
+  const key=el('search').value.trim().toLowerCase()
+  el('sources').replaceChildren()
+  for(const x of images){
+   const caption=[x.k,x.prompt,x.printSettings?.palette,x.printSettings?.finish].join(' ')
+   if(!caption.toLowerCase().includes(key))continue
+   const b=node('button'),img=new Image()
+   img.loading='lazy';img.src=x.thumb||x.file;img.alt=caption.slice(0,110)
+   b.title=img.alt;b.append(img)
+   b.onclick=()=>{
+    el('source').value=x.file
+    el('picker').close()
+    update()
+   }
+   el('sources').append(b)
+  }
+  if(!el('sources').childElementCount)el('sources').textContent='No matches'
+ }
+ el('choose').onclick=()=>{el('picker').showModal();chooseSource()}
+ el('closePicker').onclick=()=>el('picker').close()
+ el('search').oninput=chooseSource
+ el('editor').oninput=e=>{if(!['recipeName','notes','prompt'].includes(e.target.id))update()}
+ el('saveRecipe').onclick=()=>{
+  const recipe=read(),items=library()
+  if(!items.some(x=>JSON.stringify(x)===JSON.stringify(recipe)))items.unshift(recipe)
+  studioStorage.setItem(storage,JSON.stringify(items))
+  tell('Saved in Incantations on this browser')
+ }
+ el('copy').onclick=async()=>{
+  const link=new URL(url('studio',{recipe:JSON.stringify(read())}),location.href)
+  await navigator.clipboard.writeText(link.href);tell('Local recipe URL copied, including the prompt and notes')
+ }
+ el('run').onclick=async()=>{
+  const recipe=read()
+  if(recipe.evolve&&!recipe.prompt.trim())return tell('Enter a prompt for SDXL.')
+  const button=el('run'),label=button.textContent
+  el('editor').querySelector('.workbench > div').inert=true
+  el('choose').disabled=button.disabled=true;button.textContent='Printing…'
+  try{
+   const result=await print(recipe.variation,recipe)
+   try{studioStorage.setItem('shadow.run.'+result.id,JSON.stringify(recipe))}
+   catch{tell('Print saved. This browser could not store the recipe link.')}
+   el('output').href=result.url;el('results').hidden=false
+   el('picks').replaceChildren()
+   el('pick').textContent=recipe.evolve?'Choose a print to review the five-image SDXL draft.':'Saved to Fields.'
+   if(recipe.evolve){
+    const ref=await post('resolve',{url:result.url})
+    for(const x of ref.image?[ref.image]:ref.images){
+     const b=node('button'),img=new Image()
+     img.src=x.thumb||x.file;img.alt=x.params.palette+' '+x.params.finish
+     b.append(img);b.title=img.alt
+     b.onclick=async()=>{
+      const draft=await post('draft',{file:x.file,hash:x.hash,mode:'evolve',axis:'denoise',values:[.3,.48,.62,.76,.88],prompt:recipe.prompt})
+      const next=new URL(draft.url)
+      if(recipe.seams)next.searchParams.set('seams','1')
+      location.href=next
+     }
+     el('picks').append(b)
+    }
+   }
+   el('results').scrollIntoView({block:'nearest'})
+  }finally{
+   el('editor').querySelector('.workbench > div').inert=false
+   el('choose').disabled=button.disabled=false;button.textContent=label
+  }
+ }
+ update()
+ if(original&&source.file!==original){el('run').disabled=true;tell('Original source unavailable. Check the replacement source before printing.')}
+}
+
+// Compare coarse color and spatial contrast locally. No changes to source files.
+const signatures=new Map()
+function signature(x){
+ if(!signatures.has(x.hash))signatures.set(x.hash,(async()=>{
+  const img=new Image()
+  img.src=x.thumb||x.file
+  try{
+   await img.decode()
+   const canvas=document.createElement('canvas')
+   canvas.width=canvas.height=8
+   const ctx=canvas.getContext('2d')
+   ctx.imageSmoothingQuality='high'
+   ctx.drawImage(img,0,0,8,8)
+   const data=ctx.getImageData(0,0,8,8).data
+   const out=[]
+   for(let i=0;i<data.length;i+=4){
+    const light=j=>(data[j]+2*data[j+1]+data[j+2])/4
+    out.push(data[i],data[i+1],data[i+2],i%32?light(i)-light(i-4):0,i>=32?light(i)-light(i-32):0)
+   }
+   return out
+  }catch{return null}
+ })())
+ return signatures.get(x.hash)
+}
+function separation(a,b){
+ if(!a||!b)return 0
+ let sum=0
+ for(let i=0;i<a.length;i++)sum+=(a[i]-b[i])**2
+ return Math.sqrt(sum/a.length)
+}
+function lightTable(){
+ const storageKey='ghoul.field.1'
+ const wall=el('exposures')
+ let feed=studioStorage.getItem('shadow.feed')||'mix',playing=false,history=[],pos=-1,revision=0
+ const perPage=()=>innerWidth<=610?2:innerWidth<940?3:5
+ const jobIds=new Set(jobs.map(j=>j.id))
+ const catalog=images.filter(x=>!jobIds.has(x.k))
+ let updating=false
+ async function refresh(){
+  if(updating||document.hidden)return
+  updating=true
+  try{
+   const existing=new Map(jobs.map(j=>[j.id,j]))
+   const counts=Object.fromEntries(jobs.map(j=>[j.id,j.images.length]))
+   const response=await studioFetch('/api/fields?since='+encodeURIComponent(JSON.stringify(counts)))
+   if(!response.ok)return
+   const updates=await response.json()
+   if(!updates.some(j=>j.images.length||existing.get(j.id)?.status!==j.status))return
+   jobs=updates.map(j=>({...j,images:[...(existing.get(j.id)?.images||[]),...j.images]}))
+   recentFields()
+   if(feed!=='stars'&&pool().length>wall.children.length)el('nextSet').disabled=el('rotate').disabled=false
+  }catch{ /* Retain the last visible work while the server reconnects. */ }
+  finally{updating=false}
+ }
+ setInterval(refresh,6000)
+ document.addEventListener('visibilitychange',refresh)
+ const starred=()=>JSON.parse(studioStorage.getItem(storageKey)||'{}').saved||{}
+ function pool(){
+  const saved=starred()
+  const recent=jobs.flatMap(j=>[...j.images].reverse())
+  const all=[...recent,...catalog]
+  const byFile=new Map(all.map(x=>[x.file,x]))
+  const favorites=Object.keys(saved).reverse().map(f=>byFile.get(f)).filter(x=>x&&saved[x.file].hash===x.hash)
+  const starButton=el('feeds').lastElementChild
+  starButton.textContent=(favorites.length?'★':'☆')+' Starred'+(favorites.length?' '+favorites.length:'')
+  if(feed==='stars')return favorites
+  if(feed==='recent')return recent.length?recent:catalog
+  return [...new Map([...favorites,...all].map(x=>[x.hash,x])).values()]
+ }
+ function display(set){
+  wall.replaceChildren()
+  // Keep the artwork stable when the viewport changes or an inspector closes.
+  const snapshot={feed,pos,sets:history.map(row=>row.map(x=>x.file))}
+  try{sessionStorage.setItem(storagePrefix+'shadow.table',JSON.stringify(snapshot))}catch{}
+  const saved=starred()
+  for(const x of set){
+   const frame=node('div','','frame')
+   const open=node('a'),img=new Image()
+   open.href=url('field',{run:x.k,image:x.file})
+   img.src=x.file;img.alt=x.printSettings?[x.printSettings.palette,x.printSettings.finish,'print'].join(' '):x.prompt?.slice(0,100)||'Inspect image'
+   open.append(img)
+   const isStar=saved[x.file]?.hash===x.hash
+   const star=node('button',isStar?'★':'☆','pin')
+   star.setAttribute('aria-pressed',String(isStar))
+   star.title=isStar?'Remove star':'Star in this browser'
+   star.setAttribute('aria-label',star.title)
+   star.onclick=()=>{
+    const state=JSON.parse(studioStorage.getItem(storageKey)||'{"plans":[],"saved":{}}')
+    if(isStar)delete state.saved[x.file]
+    else state.saved[x.file]={hash:x.hash,note:''}
+    studioStorage.setItem(storageKey,JSON.stringify(state))
+    pool()
+    if(feed==='stars')reset()
+    else display(set)
+   }
+   const branch=node('a','＋','make')
+   branch.title='Use in incantation';branch.setAttribute('aria-label',branch.title)
+   branch.href=url('studio',{edit:'new',image:x.file})
+   frame.append(open,star,branch);wall.append(frame)
+  }
+  if(!set.length){
+   const link=node('a','Star images in Fields to keep them here ↗','empty')
+   link.href='field.html';wall.append(link)
+  }
+  el('prevSet').disabled=pos<1
+  el('nextSet').disabled=el('rotate').disabled=pool().length<=set.length
+ }
+ async function next(){
+  if(pos+1<history.length)return display(history[++pos])
+  const token=++revision
+  const list=pool(),saved=starred(),n=perPage()
+  const previous=history.slice(-2).flat()
+  const seen=new Set(history.flat().map(x=>x.hash))
+  let available=list.filter(x=>!seen.has(x.hash))
+  if(available.length<n&&pos>=0){
+   const last=new Set(history[pos].map(x=>x.hash))
+   available.push(...list.filter(x=>seen.has(x.hash)&&!last.has(x.hash)),...list.filter(x=>last.has(x.hash)))
+  }
+  // Reserve a different set of runs when the library has enough material.
+  const priorRuns=new Set(previous.map(x=>x.k))
+  const otherRuns=available.filter(x=>!priorRuns.has(x.k))
+  if(new Set(otherRuns.map(x=>x.k)).size>=n)available=otherRuns
+  // Round-robin runs before sampling more siblings. Bound thumbnail reads.
+  const groups=new Map()
+  for(const x of available){
+   if(!groups.has(x.k))groups.set(x.k,[])
+   groups.get(x.k).push(x)
+  }
+  const candidates=[]
+  const buckets=Array.from(groups.values())
+  // Sample the whole archive for Mix instead of exhausting adjacent sweeps.
+  if(feed==='mix'){
+   const start=Math.max(1,buckets.findIndex(rows=>!saved[rows[0].file]))
+   for(let i=buckets.length-1;i>start;i--){
+    const j=start+Math.floor(Math.random()*(i-start+1))
+    ;[buckets[i],buckets[j]]=[buckets[j],buckets[i]]
+   }
+  }
+  for(let i=0;candidates.length<Math.min(32,available.length);i++){
+   for(const rows of buckets)if(rows[i]&&candidates.length<32)candidates.push(rows[i])
+  }
+  const refs=await Promise.all(candidates.map(signature))
+  const past=await Promise.all(previous.map(signature))
+  const novelty=refs.map(ref=>Math.min(52,...past.map(p=>separation(ref,p))))
+  const jitter=candidates.map(()=>feed==='mix'?Math.random()*8:0)
+  const subjects=candidates.map(x=>new Set((x.prompt||x.k).toLowerCase().match(/[\p{L}]{4,}/gu)||[]))
+  function sameSubject(a,b){
+   const shared=[...a].filter(word=>b.has(word)).length
+   return shared>0&&shared>=Math.min(a.size,b.size)*.36
+  }
+  if(token!==revision)return
+  const picks=[]
+  const priority=x=>feed==='mix'&&saved[x.file]?.hash===x.hash
+  while(picks.length<Math.min(n,candidates.length)){
+   let best=-Infinity,idx=0
+   candidates.forEach((x,i)=>{
+    if(picks.includes(i))return
+    const distance=Math.min(58,...picks.map(j=>separation(refs[i],refs[j])))
+    const repeats=picks.some(j=>candidates[j].k===x.k)
+    const similar=picks.some(j=>sameSubject(subjects[i],subjects[j]))
+    // Penalize near duplicates across pages as well as within the strip.
+    const shared=previous.some(p=>p.k===x.k||p.prompt&&p.prompt===x.prompt)
+    const recentCost=shared?42:0
+    const score=distance+novelty[i]-recentCost-(repeats?65:0)-(similar?52:0)
+      -i*(feed==='recent'?3:.8)+(priority(x)?32:0)+(i===0?18:0)+jitter[i]
+    if(score>best){best=score;idx=i}
+   })
+   picks.push(idx)
+  }
+  const set=picks.map(i=>candidates[i])
+  history.push(set)
+  if(history.length>120)history.shift()
+  pos=history.length-1
+  display(set)
+ }
+ function reset(){
+  history=[];pos=-1
+  for(const b of el('feeds').children)b.setAttribute('aria-pressed',String(b.dataset.feed===feed))
+  next()
+ }
+ for(const b of el('feeds').children)b.onclick=()=>{feed=b.dataset.feed;studioStorage.setItem('shadow.feed',feed);reset()}
+ el('nextSet').onclick=next
+ el('prevSet').onclick=()=>{revision++;if(pos>0)display(history[--pos])}
+ el('rotate').onclick=()=>{
+  playing=!playing
+  const btn=el('rotate')
+  btn.textContent=playing?'Ⅱ':'▷'
+  btn.setAttribute('aria-label',playing?'Pause slideshow':'Play slideshow')
+  btn.title=playing?'Pause slideshow':'Change selection every 15 seconds'
+  btn.setAttribute('aria-pressed',String(playing))
+ }
+ setInterval(()=>{if(playing&&!document.hidden&&!wall.matches(':hover,:focus-within')&&!el('nextSet').disabled)next()},15000)
+ window.addEventListener('storage',e=>{
+  if(e.key!==storageKey)return
+  if(feed==='stars'||pos<0)reset()
+  else display(history[pos])
+ })
+ // Opening a field and returning via Back can restore a cached page.
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+ let count=perPage()
+ window.addEventListener('resize',()=>{
+  if(count===perPage())return
+  count=perPage()
+  if(pos<0)return reset()
+  const all=pool()
+  for(let i=0;i<history.length;i++){
+   const row=history[i]
+   history[i]=[...row,...all.filter(x=>!row.includes(x))].slice(0,count)
+  }
+  display(history[pos])
+ })
+ const snapshot=JSON.parse(sessionStorage.getItem(storagePrefix+'shadow.table')||'null')
+ if(snapshot?.feed===feed&&snapshot.pos>0){
+  const byFile=new Map(pool().map(x=>[x.file,x]))
+  const sets=snapshot.sets.map(row=>row.map(f=>byFile.get(f)).filter(Boolean))
+  if(sets.every(row=>row.length===count)){
+   history=sets;pos=snapshot.pos
+   for(const b of el('feeds').children)b.setAttribute('aria-pressed',String(b.dataset.feed===feed))
+   display(history[pos])
+   return
+  }
+ }
+ reset()
+}
+
+const activeFields=()=>jobs.filter(j=>['queued','running','stopping'].includes(j.status)).reverse()
+function showQueue(){
+ const list=activeFields()
+ el('queueRows').replaceChildren()
+ el('queuePanel').hidden=!list.length
+ el('queueStatus').textContent=list.length?'Will wait behind '+list.length+' field'+(list.length===1?'':'s')+'.':'No other fields in the studio queue.'
+ let waiting=0
+ for(const j of list){
+  const queued=j.status==='queued'
+  const line=node('div','','queueRow')
+  const label=j.mode==='prompt'?j.prompt.slice(0,70):[j.mode||'Replay',j.rowAxis,j.axis].filter(Boolean).join(' · ').replaceAll('_',' ')
+  const link=node('a',label+' ↗');link.href=url('field',{run:j.id})
+  const total=j.values.length*(j.rowValues?.length||1)
+  line.append(node('small',queued?'Waiting '+(++waiting):j.status),link,node('span',j.images.length+' / '+total))
+  if(j.mine!==false&&j.status!=='stopping'){
+   const b=node('button',queued?'Cancel queued field':'Stop after current')
+   b.onclick=async()=>{
+    b.disabled=true
+    try{
+     await post('stop',{id:j.id,queuedOnly:queued})
+     j.status=queued?'cancelled':'stopping'
+     recentFields()
+    }finally{b.disabled=false}
+   }
+   line.append(b)
+  }
+  el('queueRows').append(line)
+ }
+}
+function promptField(){
+ const form=el('fromText'),dialog=el('newPrompt')
+ const samplers=['euler','euler_ancestral','heun','dpmpp_2m','dpm_2','dpmpp_sde','lms','ddim']
+ for(const s of samplers)el('sampler_name').add(new Option(s.replaceAll('_',' '),s))
+ for(const s of ['normal','karras','exponential','simple'])el('schedule').add(new Option(s,s))
+ el('firstSeed').value=crypto.getRandomValues(new Uint32Array(1))[0]
+ function choices(){
+  const axis=el('sweepAxis').value
+  const sizes={seed:[1,4,8,16,32,64,256],seedSteps:[4,8,16,32],steps:[4,8,16,32],cfg:[4,8,16],sampler_name:[4,8]}[axis]
+  el('amount').replaceChildren()
+  for(const size of sizes){
+   const label=axis==='seedSteps'?size+' × '+size:size+' image'+(size===1?'':'s')
+   el('amount').add(new Option(label,size,false,size===8))
+  }
+  for(const k of ['steps','cfg','sampler_name'])el(k).disabled=axis===k||(k==='steps'&&axis==='seedSteps')
+  update()
+ }
+ function plan(){
+  const axis=el('sweepAxis').value,n=+el('amount').value
+  const base={seed:+el('firstSeed').value,steps:+el('steps').value,cfg:+el('cfg').value,sampler_name:el('sampler_name').value,scheduler:el('schedule').value}
+  const row=axis==='seedSteps'
+  const steps=Array.from({length:n},(_,i)=>Math.round(8+i*40/(n-1||1)))
+  const values=Array.from({length:n},(_,i)=>axis==='steps'?steps[i]:axis==='cfg'?+(2+i*10/(n-1)).toFixed(2):axis==='sampler_name'?samplers[i]:base.seed+i)
+  return {mode:'prompt',prompt:el('idea').value.trim(),negative:el('avoid').value.trim(),base,axis:row?'seed':axis,values,...(row?{rowAxis:'steps',rowValues:steps}:{})}
+ }
+ function update(){
+  const p=plan(),n=p.values.length*(p.rowValues?.length||1)
+  const span=a=>a.length===1?a[0]:a[0]+' – '+a.at(-1)
+  const label=p.axis==='sampler_name'?p.values.join(', '):p.axis==='seed'&&p.values.length>1?p.values.length+' distinct seeds ('+span(p.values)+')':p.axis+' '+span(p.values)
+  const seconds=n*(.9+.15*(p.rowValues||p.axis==='steps'?28:p.base.steps)*(p.axis==='sampler_name'?1.5:['heun','dpm_2','dpmpp_sde'].includes(p.base.sampler_name)?2:1))
+  el('estimate').textContent=label+(p.rowValues?' × steps '+span(p.rowValues):'')+' · roughly '+(seconds<60?Math.ceil(seconds)+' seconds':Math.ceil(seconds/60)+' minutes')+' on the worker'
+  el('submitPrompt').textContent='Queue '+n+' image'+(n===1?'':'s')
+ }
+ el('newField').onclick=()=>{showQueue();dialog.showModal()}
+ el('cancelPrompt').onclick=el('dismissPrompt').onclick=()=>dialog.close()
+ el('sweepAxis').onchange=choices
+ form.oninput=update
+ choices()
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(el('submitPrompt').disabled)return
+  el('submitPrompt').disabled=true
+  el('textError').textContent=''
+  try{
+   const result=await post('start',plan())
+   location.href=url('field',{run:result.id})
+  }catch(error){
+   el('textError').textContent=error.message
+   el('submitPrompt').disabled=false
+  }
+ }
+}
+init()

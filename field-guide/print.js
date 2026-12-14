@@ -8,14 +8,16 @@ let sourceRows=[],x,ref,config,d,initial,custom,sample,timer,seq=0,version=0,url
 function fail(e){$('error').textContent=e.message||String(e)}
 window.addEventListener('unhandledrejection',e=>fail(e.reason))
 async function api(name,body,png=false){
- const res=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(body)})
+ const res=await studioFetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(body)})
  if(!res.ok)throw Error((await res.json()).error||'Request failed')
  return png?res.blob():res.json()
 }
 const resolve=url=>api('resolve',{url})
 const printRequest=(action,settings=d,item=x)=>api('print',{action,settings,file:item.file,hash:item.hash,row:$('row').value},['preview','thumb','download'].includes(action))
 function wipe(){
- const v=$('wipe').value
+ const alone=d.region==='plate',v=alone?0:$('wipe').value
+ $('compare').hidden=$('wipe').hidden=$('base').hidden=alone
+ $('stage').querySelector('small').hidden=alone||+v===0
  $('after').style.clipPath='inset(0 0 0 '+v+'%)'
  $('line').style.left=v+'%';$('line').hidden=+v===0
  $('compare').textContent=+v?'Full print':'Compare'
@@ -34,6 +36,7 @@ function setPalette(name){
  if(name==='Custom'){d.colors=custom.slice();if(sample)d.sample=sample}
 }
 function swatches(){
+ for(const b of $('pigments').children)b.setAttribute('aria-pressed',String(b.title===d.palette))
  const colors=d.colors||config.palettes[d.palette]
  for(const [i,c] of colors.entries())$('swatches').children[i].value=c
 }
@@ -45,11 +48,13 @@ function update(){
   $(k).previousElementSibling.value=['opacity','tone','scale'].includes(k)?Math.round(100*d[k])+'%':d[k]+(k==='angle'?'°':' px')
  }
  const alone=d.region==='plate',g=d.plate
+ wipe()
  $('blend').parentNode.hidden=$('tint').hidden=$('fade').hidden=alone
  if(alone)$('row').value='finish'
  $('row').disabled=alone
  $('help').textContent=(alone?'Only the colored pattern is printed. The source supplies suggested settings. ':'')+'Evolve saves a print and opens SDXL settings. Generation waits for you to launch it.'
- $('partLabel').hidden=!['orbit','crown'].includes(g.family)
+ $('partLabel').hidden=!['orbit','crown','vesica','rosette'].includes(g.family)
+ for(const o of $('part').options)if(['lens','crescents'].includes(o.value))o.hidden=g.family!=='vesica'
  $('part').value=g.layer||''
  $('desc').textContent=g.family+' · '+g.ratio+' · depth '+g.depth+' · '+g.phase+'° · '+g.weight+' px'
  $('geo').href='geometry.html?'+new URLSearchParams({run:x.k,image:x.file,family:g.family,plate:JSON.stringify(g),print:JSON.stringify(d)})
@@ -65,7 +70,7 @@ function update(){
   if(n!==seq)return
   if(previewURL)URL.revokeObjectURL(previewURL)
   $('after').src=previewURL=URL.createObjectURL(b)
-  $('status').textContent='768 × 768 · Drag to compare'
+  $('status').textContent=alone?'768 × 768 · Geometry only':'768 × 768 · Drag to compare'
  },110)
 }
 function clearGrid(){
@@ -174,13 +179,13 @@ function figure(label,src,id){
  f.append(im,caption);$('process').append(f)
 }
 async function init(){
- config=await (await fetch('/api/print')).json()
- const input=q.get('image')||studies.starter?.[0]?.file||fallback
+ config=await (await studioFetch('/api/print')).json()
+ const input=q.get('image')||studies.seedplates?.[0]?.file||studies.starter?.[0]?.file||fallback
  ref=await resolve(field(input))
  x=ref.image
  const j=ref.lineage.at(-1)
  let inherited=x.plate
- if(!inherited&&j)inherited=(await resolve(field(j.parent))).image.plate
+ if(!inherited&&j?.parent)inherited=(await resolve(field(j.parent))).image.plate
  const g=q.has('plate')?JSON.parse(q.get('plate')):inherited||{family:'crown',depth:3,phase:15,ratio:'5:4',weight:5}
  d={...config.defaults,plate:g,...JSON.parse(q.get('settings')||'{}')}
  if(q.has('plate'))d.plate=g
@@ -188,7 +193,7 @@ async function init(){
  initial=structuredClone(d)
  custom=(d.colors||config.palettes[d.palette]).slice();sample=d.sample
  $('base').src=x.file;$('back').href=field(x.file,x.k)+'&run='+encodeURIComponent(x.k)
- if(j)figure(x.params.noise_kind==='geometry'?'Recipe parent':'Parent',j.parent)
+ if(j?.parent)figure(x.params.noise_kind==='geometry'?'Recipe parent':'Parent',j.parent)
  figure('Geometry',null,'platePic')
  if(x.aux)figure(x.params.noise_kind==='geometry'?'Noise preview':'Auxiliary',x.aux)
  figure(x.params.mix!=null?'Mix '+Math.round(x.params.mix*100)+'%':'Source',x.file)
@@ -196,6 +201,16 @@ async function init(){
   for(const v of config.axes[k])$(k).add(new Option(v,v))
  }
  $('palette').add(new Option('Custom','Custom'))
+ for(const [name,colors] of Object.entries(config.palettes)){
+  const b=document.createElement('button')
+  b.title=name;b.setAttribute('aria-label',name)
+  for(const color of colors){
+   const swatch=document.createElement('i')
+   swatch.style.backgroundColor=color;b.append(swatch)
+  }
+  b.onclick=()=>{setPalette(name);update()}
+  $('pigments').append(b)
+ }
  for(let n=0;n<5;n++){
   const input=document.createElement('input');input.type='color';input.title='Pigment '+(n+1)
   input.setAttribute('aria-label',input.title)
@@ -223,7 +238,7 @@ async function init(){
  range('angle','Rotation','move',-180,180,1)
  range('dx','Horizontal','move',-384,384,1)
  range('dy','Vertical','move',-384,384,1)
- wipe();update()
+ update()
  if($('row').value==='source'){
   $('show').click()
   if(q.has('matrix'))$('palettes').scrollIntoView()
