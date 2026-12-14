@@ -4,7 +4,7 @@
 
 One workstation runs the web process, one field worker and a separate loopback ComfyUI service. The worker needs the studio's files and local Comfy input directory. Web and worker use a local operating system lock and atomic manifest replacement. This protocol only coordinates processes on one host in one checkout. Do not use the file queue to connect computers.
 
-The [Linux pilot](host-auth.md) runs separately with its own library. Members can sign in, share work and branch from shared images. Connecting that library to a remote GPU worker is the next deployment milestone.
+The [Linux pilot](host-auth.md) runs separately with its own library. Members can sign in, share work and branch from shared images. The [outbound worker pool](../deploy/workers/README.md) connects this library to independent GPU hosts. The contract below includes future work on load prediction and automatic reconciliation.
 
 ## Release workflow
 

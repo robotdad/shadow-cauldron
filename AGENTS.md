@@ -65,7 +65,7 @@ A file on disk or a healthy listener alone does not establish working inference.
 
 ## Future boundaries
 
-Keep the UI, agent API and execution destination separable. Express the requested operation and input roles independently of a worker. Keep execution receipts specific to the backend. The current adapter assumes a local Comfy input directory and local HTTP endpoint. A Spark adapter will need explicit asset transfer, identity, model matching, job status and receipt retrieval. Coordinate with its owner. A local task grants no remote administration authority.
+Keep the UI, agent API and execution destination separable. Express the requested operation and input roles independently of a worker. Keep execution receipts specific to the backend. The current adapter assumes a local Comfy input directory and local HTTP endpoint. For hosted generation read deploy/workers/README.md and run scripts/check_remote.py. Keep worker enrollment files private. Verify the image, parent hash and receipt through the hosted studio after a deployment. Coordinate with its owner. A local task grants no remote administration authority.
 
 Future hosted model adapters, including OpenAI or Nano Banana, are deferred. They should expose capabilities, disclose inputs and estimated cost before submission, and keep provider keys out of browser state, URLs and receipts. Never silently substitute a remote model for a local one.
 

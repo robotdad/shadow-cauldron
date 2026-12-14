@@ -11,9 +11,11 @@ The Linux studio coordinates generation through POST /render/v1 on its HTTPS ori
 - Run python scripts/remote_worker.py /path/to/worker.json in the Comfy environment. A worker without a service setting uses an existing loopback instance only. Keep local queues idle during qualification. A busy Comfy queue prevents new claims.
 - The systemd user examples assume a dedicated root under ~/.local/share/shadow-cauldron with app, runtime, venv, comfy and the host-managed comfy-worker-guard.py. Register the diffusion_lab node under comfy/custom_nodes. Set service to shadow-comfy.service for on-demand operation. Enable only shadow-render.service. The example requires a cooperating host GPU lock, no foreign CUDA processes and 96 GiB of available system memory. Install only on a host with those controls and the matching supervisor. Do not replace existing inference services.
 
+For a Windows worker using an existing ComfyUI window, run scripts/windows/Start-RemoteWorker.ps1 with -Config pointing to the private file. It defaults to ShadowCauldron/render/worker.json under LOCALAPPDATA. Keep it running while you want this workstation available. This is separate from Start-Worker.ps1, which handles the local library.
+
 ## Operation
 
-Choose Auto or a machine when starting or branching a field. A pin waits for that machine. Auto selects an admitted worker with compatible model and sampler, preferring faster recent render times and warm runtimes. Each field stays together. Administration → Workers shows recent heartbeats, queue depth, model, field ID and time per image. Availability is refreshed while the page is open.
+Choose Auto or a machine when starting or branching a field. A pin waits for that machine. Auto selects an admitted worker with compatible model and sampler, preferring faster recent render times and warm runtimes. Each field stays together. Administration â†’ Workers shows recent heartbeats, queue depth, model, field ID and time per image. Availability is refreshed while the page is open.
 
 Agents heartbeat during rendering. The coordinator checks the attempt ID and image hash and acknowledges retries by index. Expired leases interrupt the field without reassigning possibly submitted prompts. Inspect the worker's lease, per-cell intent, submission and history receipts before retrying. Stop after current retains completed images. A restart does not automatically reconcile ambiguous submissions.
 

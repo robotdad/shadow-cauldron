@@ -4,7 +4,7 @@ A local studio for branching image experiments. Choose an image, explore variati
 
 **Start with the CPU studio below.** You can create a field, choose an image and branch from it without a GPU, model download or account. The [MIT license](LICENSE) covers the studio source. Models and generated collections are separate.
 
-This is a research build. The [Linux pilot](notes/host-auth.md) supports personal and shared studios on a private network, with [optional passkeys](deploy/personal-login/README.md). The pilot supports [signed studio updates](deploy/updates/README.md). Remote generation workers are still planned. Keep the workstation services on loopback.
+This is a research build. The [Linux pilot](notes/host-auth.md) supports personal and shared studios on a private network, with [optional passkeys](deploy/personal-login/README.md). The pilot supports [signed studio updates](deploy/updates/README.md). For hosted SDXL, [configure outbound workers](deploy/workers/README.md) and choose Auto or a machine when starting or branching a field. Keep the workstation services on loopback.
 
 See [agent and model setup](AGENTS.md), [design notes](notes/shadow-cauldron-ux.md) and the [local API](notes/field-api.md). Local URLs retain the original research directory name, diffusion-experiments.
 

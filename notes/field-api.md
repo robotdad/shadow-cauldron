@@ -208,3 +208,7 @@ The trusted local operator uses /api/… for Personal and /shared/api/… for Sh
 POST /api/share with {"file":"…","hash":"…","prompt":"optional new text"} or {"run":"…","count":8}. Count must match the finished field. Each request creates a new shared snapshot and returns id and count. Check for an existing result before retrying. The client cannot set author or destination. Fields in the active space include a mine flag for job control. A new snapshot starts a shared lineage with null parent and no replay graph.
 
 Member access requires a session from the local sign-in form on localhost port 8192. The UI sends a page-specific X-Studio session check on API calls in addition to X-Field and origin checks on writes. Never forward the workstation operator port. See README for assumptions.
+
+## Hosted render targets
+
+On an enrolled Linux studio, GET /api/worker returns workers with names and states. Use the current studio session and X-Studio header. POST /api/start accepts an optional target of auto or a name from that list. An explicit selection waits for that machine. Field rows expose target and the assigned worker. Only designated worker administrators can read /api/worker?detail=1. For enrollment and the separate machine protocol see [outbound workers](../deploy/workers/README.md).

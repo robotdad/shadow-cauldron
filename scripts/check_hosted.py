@@ -1,4 +1,5 @@
 """Run with unprivileged Linux Python. All sockets, users and art are disposable."""
+import hashlib
 import http.client
 import json
 import os
@@ -133,12 +134,36 @@ def run():
             p.terminate()
             assert p.wait(5)==0
             assert not list(sock.iterdir())
+            key=os.urandom(32).hex()
+            (data/".workers.json").write_text(json.dumps(dict(keys={
+                "remote":hashlib.sha256(key.encode()).hexdigest()},admins=["artist"])))
             p=launch()
             call("/api/fields",None,session,nonce,401)
             session,nonce=login("studio")
             assert len(json.loads(call("/api/fields",None,session,nonce)[0]))==1
             assert len(json.loads(call("/shared/api/fields",None,session,nonce)[0]))==1
             call("/shared"+media,None,session,nonce,404)
+            from render_pool import DIGEST
+            packet=dict(op="poll",state="ready",lab=True,depth=0,digest=DIGEST,protocol=1)
+            call("/render/v1",packet,status=403,extra={"X-Worker":"remote","X-Render-Key":key})
+            def poll(token,expected):
+                c=LocalHTTP(str(sock/"studio.sock"))
+                c.request("POST","/render/v1",json.dumps(packet),{"Host":host,"Content-Type":"application/json",
+                          "X-Worker":"remote","X-Render-Key":token})
+                response=c.getresponse()
+                assert response.status==expected
+                return json.loads(response.read())
+            poll("unregistered",403)
+            spec=dict(mode="prompt",prompt="A brass sundial",target="remote",axis="seed",values=[1])
+            field=json.loads(call("/api/start",spec,session,nonce)[0])["id"]
+            claim=poll(key,200)
+            assert claim["recipe"]["id"]==field and "author" not in claim["recipe"]
+            detail=json.loads(call("/api/worker?detail=1",None,session,nonce)[0])
+            assert detail["workers"][0]["job"]==field
+            assert claim["attempt"].encode() not in call("/api/fields",None,session,nonce)[0]
+            preview,view=login("preview")
+            call("/api/worker?detail=1",None,preview,view,403)
+            print("Verified pull authentication, pinned claim and administrator worker view")
         finally:
             p.terminate()
             p.wait(5)
