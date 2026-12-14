@@ -39,7 +39,7 @@ if (Test-Path -LiteralPath $node) { throw 'Existing node found. Inspect before c
 Copy-Item -LiteralPath .\comfy_node\diffusion_lab -Destination $node -Recurse
 ```
 
-5. Check existing listeners first. Run .\Start-Comfy.ps1 for inference on loopback 8190, .\Start-Worker.ps1 for the independent queue consumer, and .\Start-Field.ps1 for the studio on 8191 in separate terminals. The worker and ComfyUI must agree about model paths and input files. The worker and web server must use the same checkout, storage configuration and local queue directory. Keep one worker per checkout. Never stop an active render. Check readiness using read-only requests.
+5. Check existing listeners first. Run .\scripts\windows\Start-Comfy.ps1 for inference on loopback 8190, .\scripts\windows\Start-Worker.ps1 for the independent queue consumer, and .\scripts\windows\Start-Field.ps1 for the studio on 8191 in separate terminals. The worker and ComfyUI must agree about model paths and input files. The worker and web server must use the same checkout, storage configuration and local queue directory. Keep one worker per checkout. Never stop an active render. Check readiness using read-only requests.
 
 ```powershell
 Invoke-RestMethod 'http://127.0.0.1:8190/queue'

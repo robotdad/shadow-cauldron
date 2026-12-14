@@ -6,20 +6,38 @@ The original research directory and local URLs retain the name diffusion-experim
 
 ## New CPU studio
 
-From a fresh checkout on Windows with Python 3.12, use PowerShell in the project directory.
+The CPU studio uses Python 3.12, Pillow and NumPy. Start in a fresh checkout. Create and activate a virtual environment with the commands for your system.
 
-```powershell
+**Linux or macOS**
+
+~~~sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+~~~
+
+**Windows PowerShell**
+
+~~~powershell
 py -3.12 -m venv .venv
-$env:SHADOW_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
-& $env:SHADOW_PYTHON -m pip install -r requirements-studio.txt
-& $env:SHADOW_PYTHON scripts/check_studio.py
-& $env:SHADOW_PYTHON scripts/init_studio.py
-.\Start-Field.ps1
-```
+.\.venv\Scripts\Activate.ps1
+~~~
+
+**All platforms**
+
+~~~sh
+python -m pip install -r requirements-studio.txt
+python scripts/check_studio.py
+python scripts/init_studio.py
+python scripts/field_server.py
+~~~
 
 Open [Shadow Cauldron](http://127.0.0.1:8191/). Open **Fields**, select one of the six geometric studies, choose **Print room**, change a color, then **Save to field**. Use **Edit print** to revisit the recipe. Choose **Geometry** to construct a new plate. SDXL actions require the [optional worker setup](AGENTS.md#optional-local-sdxl-on-windows).
 
-Initialize only once. On subsequent launches set SHADOW_PYTHON again or run `.\.venv\Scripts\python.exe scripts/field_server.py`. The starter field is separate from the private research library. Never initialize over an existing archive. Study and video links below refer to the original installation.
+Initialize only once. On subsequent launches activate the environment and run `python scripts/field_server.py`. The starter field is separate from the private research library. Never initialize over an existing archive. Study and video links below refer to the original installation.
+
+### Platform support
+
+The CPU studio and local queue have Windows and Linux tests. macOS has not been verified. The optional Windows launchers in [scripts/windows](scripts/windows) use the ComfyUI environment by default. Windows NAS sign-in and the [Linux hosted pilot](notes/host-auth.md) use separate account providers. SDXL inference has been verified on the Windows reference workstation.
 
 ## Research history
 
@@ -69,12 +87,11 @@ The [offline page](field-guide/field.html) retains the original gallery. Its sav
 references and plans are separate from the live site's browser storage. Use Export
 and Import in Experiments to move them. New plan and LTX remain planning only.
 
-After a restart, run these from the project directory in separate PowerShell
-terminals if the corresponding listener is down.
+With the Windows SDXL setup, use these optional shortcuts in separate PowerShell terminals from the project directory. Start only the processes that are down.
 
-- `.\Start-Comfy.ps1` runs the local ComfyUI inference service on 127.0.0.1:8190.
-- `.\Start-Worker.ps1` runs the independent SDXL queue consumer. It uses the Comfy Python environment and has no listening port.
-- `.\Start-Field.ps1` serves the UI and local API on 127.0.0.1:8191.
+- `.\scripts\windows\Start-Comfy.ps1` runs the local ComfyUI inference service on 127.0.0.1:8190.
+- `.\scripts\windows\Start-Worker.ps1` runs the independent SDXL queue consumer. It uses the Comfy Python environment and has no listening port.
+- `.\scripts\windows\Start-Field.ps1` serves the UI and local API on 127.0.0.1:8191.
 
 Choose **New field** on the Studio light table to start from text alone. A new 768 × 768 SDXL field uses an empty latent. The default gives eight distinct seeds from a random starting seed, holding the prompt and sampler settings fixed. Set the prompt, optional negative prompt, seed and sampler, then vary seeds, steps, guidance or samplers. **Seeds × steps** makes a matrix. The local GPU worker and checkpoint are required for rendering.
 
@@ -145,7 +162,7 @@ Saved incantations, names and links back to the recipe live in this browser on t
 
 ## Field storage and Curiosities
 
-Studio → **Storage on this computer** shows the configured destinations. The default is local `runs/fields`. Keep personal paths in the ignored `shadow.local.json` beside this README. See [the example](shadow.example.json). Every key is optional. Edit the existing file rather than overwriting it. Restart the studio when the queue is idle. The worker and model directories stay where they are.
+Studio → **Storage on this computer** shows the configured destinations. The default is local `runs/fields`. Keep personal paths in the ignored `shadow.local.json` beside this README. See [the example](config/shadow.example.json). Every key is optional. Edit the existing file rather than overwriting it. Restart the studio when the queue is idle. The worker and model directories stay where they are.
 
 - `fields` chooses an existing dedicated folder for new field directories including images, thumbnails, graphs, inputs and receipts. Use an absolute path accessible to the studio process, such as `//server/share/Shadow Cauldron/fields`. `SHADOW_FIELDS` overrides it. Leave it unset for local storage. ComfyUI's own output, working inputs, the original catalog and draft links stay local.
 - The original local fields remain available. When switching away from another location keep it in `archives`, a list of previous field folders. A field ID must occur only once. Old field and image links are independent of the drive. These directories are trusted, single-studio storage. Do not point multiple running servers at them. Complete the queue before changing paths. If a configured folder is missing, reconnect it before starting. No files are migrated. An outage during a render can interrupt it. Inspect receipts before retrying.

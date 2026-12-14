@@ -268,7 +268,7 @@ def start(d):
         d = normalize(d)
         x, axes = spec(d)
         if not (queue.spool(STORE)/"configured").is_file():
-            raise ValueError("Start the SDXL worker with Start-Worker.ps1 after setting up ComfyUI. See AGENTS.md. Geometry and Print room work on CPU.")
+            raise ValueError("Start the SDXL worker with python scripts/field_worker.py in the ComfyUI environment after setting up ComfyUI. See AGENTS.md. Geometry and Print room work on CPU.")
         key = "field-" + uuid.uuid4().hex[:12]
         path = STORE.create(key)
         for sub in ("images", "noise", "graphs", "metadata", "inputs"):

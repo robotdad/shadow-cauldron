@@ -13,7 +13,7 @@ Existing weights are read in place from
 FLUX.1 dev/schnell, CLIP-L, T5 and VAEs are present. Compatibility is not established
 by presence. The Forge-specific NF4 FLUX checkpoint is not assumed compatible.
 
-Run `Start-Comfy.ps1` in a terminal, then run the experiment scripts using the new
+Run `scripts/windows/Start-Comfy.ps1` in a terminal, then run the experiment scripts using the new
 runtime's Python. Leave Comfy running between experiments, per the user's November
 15 instruction. Stop with Ctrl+C when the user is done or coordinate resource needs.
 An empty queue normally uses little compute but can retain loaded model memory.
@@ -52,7 +52,7 @@ permission to connect to the loopback socket in a restricted agent session.
 From this project directory, start the server in a separate terminal.
 
 ```powershell
-.\Start-Comfy.ps1
+.\scripts\windows\Start-Comfy.ps1
 ```
 
 Then submit a fresh run. Names must be unique; existing run directories are never
