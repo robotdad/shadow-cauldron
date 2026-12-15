@@ -94,7 +94,7 @@ function recentFields(){
   }
   const settings=j.images[0]?.printSettings
   const single=settings&&n===1?[settings.palette,settings.finish,settings.region==='plate'?'plate':'overlay'].join(' '):''
-  const names={hue:'Color · Hue',temperature:'Color · Temperature',saturation:'Color · Saturation',balance:'Color · Pigment balance',ink:'Construction · Ink',sides:'Construction · Order',radius:'Construction · Radius',turn:'Construction · Rotation',sampler_name:'Sampler',cfg:'Guidance',mix:'Noise mix'}
+  const names={printLayer:j.variation?'Print · '+j.variation:'Layered print',hue:'Color · Hue',temperature:'Color · Temperature',saturation:'Color · Saturation',balance:'Color · Pigment balance',ink:'Construction · Ink',sides:'Construction · Order',radius:'Construction · Radius',turn:'Construction · Rotation',sampler_name:'Sampler',cfg:'Guidance',mix:'Noise mix'}
   const title=j.mode==='snapshot'?'Shared by '+j.author:JSON.parse(studioStorage.getItem('shadow.run.'+j.id)||'null')?.name||j.story?.title||(j.mode==="prompt"?j.prompt.slice(0,42):"")||single||[j.rowAxis,j.axis].filter(Boolean).map(k=>names[k]||k).join(' × ').replaceAll('_',' ')
   const desc=node('div')
   const date=j.created?new Date(j.created).toLocaleDateString(undefined,{month:'short',day:'numeric'}):''

@@ -168,7 +168,7 @@ function openPlate(n,g){
  $('colored').hidden=!painted()
  $('colored').href=plateURL(current,false,true)
  $('colored').download='palette-'+$('download').download
- $('where').textContent='Masks and noise use grayscale. Palette view carries your colors into the Print room. '+(origin?'Compose edits the selected image. Starting noise uses its prompt and settings, without its pixels.':'Pick an image next. Compose uses its pixels. Starting noise borrows its prompt and settings for a fresh generation.')
+ if(!q.has('printPicker'))$('where').textContent='Masks and noise use grayscale. Palette view carries your colors into the Print room. '+(origin?'Compose edits the selected image. Starting noise uses its prompt and settings, without its pixels.':'Pick an image next. Compose uses its pixels. Starting noise borrows its prompt and settings for a fresh generation.')
  $('toRecipe').hidden=parent!==window
  $('toRecipe').href='studio.html?'+new URLSearchParams({edit:'new',plate:JSON.stringify(current),...(origin?{image:origin}:{})})
  if(painted()){
@@ -216,9 +216,19 @@ $('mask').onclick=()=>use('compose');$('noise').onclick=()=>use('seed')
 for(const id of ['copy','share'])$(id).onclick=async()=>{
  try{await navigator.clipboard.writeText(location.href);$(id).textContent='Copied'}catch{prompt('Copy URL',location.href)}
 }
-$('printRoom').hidden=parent!==window
-$('printRoom').textContent=q.has('print')?'Return to print':'Print room'
+const printPicker=parent!==window&&q.has('printPicker')
+if(printPicker){
+ $('back').textContent='Cancel'
+ $('mask').hidden=$('noise').hidden=true
+ $('where').textContent='Choose this pattern to return to the print. Cancel leaves the layers unchanged.'
+}
+$('printRoom').hidden=parent!==window&&!printPicker
+$('printRoom').textContent=printPicker?'Use in print':q.has('print')?'Return to print':'Print room'
 $('printRoom').onclick=()=>{
+ if(printPicker){
+  parent.postMessage({type:'geometry',plate:current,colors:painted()?colors:null,sample},location.origin)
+  return
+ }
  const args=new URLSearchParams({plate:JSON.stringify(current)})
  if(origin)args.set('image',origin)
  if(painted()){

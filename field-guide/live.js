@@ -1,11 +1,11 @@
 const live=!!space.member||space.provider==="development"||location.origin==='http://127.0.0.1:8191'
 const liveURL=live?new URL('field.html',location.href).href:'http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html'
 const jobs=new Map()
-const axes={hue:'Hue',temperature:'Temperature',saturation:'Saturation',balance:'Pigment balance',ink:'Ink',sides:"Order",turn:"Rotation",radius:"Radius",position:'Image',palette:'Palette',finish:'Finish',opacity:'Opacity',blend:'Blend',...geometryLabels,plateDepth:"Pattern depth",plateRatio:"Pattern ratio",platePhase:"Pattern phase",plateWeight:"Line width",steps:'Steps',sampler_name:'Sampler',seed:'Seed',cfg:'Guidance',scheduler:'Schedule',mix:'Noise mix',threshold:'Threshold',denoise:'Denoise'}
+const axes={printLayer:'Print layer',hue:'Hue',temperature:'Temperature',saturation:'Saturation',balance:'Pigment balance',ink:'Ink',sides:"Order",turn:"Rotation",radius:"Radius",position:'Image',palette:'Palette',finish:'Finish',opacity:'Opacity',blend:'Blend',...geometryLabels,plateDepth:"Pattern depth",plateRatio:"Pattern ratio",platePhase:"Pattern phase",plateWeight:"Line width",steps:'Steps',sampler_name:'Sampler',seed:'Seed',cfg:'Guidance',scheduler:'Schedule',mix:'Noise mix',threshold:'Threshold',denoise:'Denoise'}
 const choices={plateRatio:["1:1","2:1","3:2","4:3","5:4","5:3","7:4","8:5","9:8","7:5","9:5","11:6","11:8","13:8","13:9","15:8"],sampler_name:samplerNames,scheduler:['normal','karras','exponential','simple']}
 const active=j=>j&&['queued','running','stopping'].includes(j.status)
 const total=j=>j.values.length*(j.rowValues?.length||1)
-const axisTitle=j=>j.mode==='snapshot'?'Shared by '+j.author:j.mode==='import'?j.story.title+' · Imagegen':(j.mode&&j.mode!=='replay'?j.mode+' · ':'')+(j.rowAxis?axes[j.rowAxis]+' × '+axes[j.axis]:axes[j.axis])
+const axisTitle=j=>j.mode==='layers'?(j.variation?'Print · layer '+(j.index+1)+' · '+j.variation:'Layered print'):j.mode==='snapshot'?'Shared by '+j.author:j.mode==='import'?j.story.title+' · Imagegen':(j.mode&&j.mode!=='replay'?j.mode+' · ':'')+(j.rowAxis?axes[j.rowAxis]+' × '+axes[j.axis]:axes[j.axis])
 const cellLabel=(j,n)=>[j.rowAxis?j.rowValues[Math.floor(n/j.values.length)]:null,j.values[n%j.values.length]].filter(v=>v!=null).join(' / ')
 const pathLabel=(j,x)=>j.mode==='snapshot'?'Shared by '+j.author+' · '+x.params.position:j.mode==='print'?[x.params.palette,x.params.finish,...(x.printSettings?.region==='plate'?['Geometry alone']:[x.params.blend,Math.round(100*x.params.opacity)+'% opacity'])].join(' · '):j.mode==='import'?j.story.title:[j.rowAxis,j.axis].filter(Boolean).map(k=>axes[k]+' '+x.params[k]).join(' × ')
 const liveTitle=k=>jobs.get(k)?.mode==='import'?'Imagegen reference edit':jobs.has(k)?axisTitle(jobs.get(k))+' · '+k.slice(-5):''
@@ -37,7 +37,7 @@ function storyText(j){
 }
 function showAncestry(x){
  const box=$('ancestry'),chain=ancestors(x.k),edits=chain.filter(j=>j.story)
- box.replaceChildren();box.hidden=!edits.length&&!chain.some(j=>['print','construction','color'].includes(j.mode))
+ box.replaceChildren();box.hidden=!edits.length&&!chain.some(j=>['print','construction','color','layers'].includes(j.mode))
  if(box.hidden)return
  function add(tag,text,container=box){
  const el=document.createElement(tag);el.textContent=text;container.append(el);return el
@@ -186,6 +186,11 @@ function detailLinks(x){
  $('constructLink').href='construction.html?'+new URLSearchParams({image:x.file})
  const print=$('printLink');print.title=x.printSettings?'Add another layer':'Print room'
  print.href='print.html?'+new URLSearchParams({image:x.file})
+ if(x.printLayers){
+  print.textContent='Edit layers'
+  const flat=document.createElement('a')
+  flat.href=print.href+'&flat=1';flat.textContent='Use flattened print';box.append(flat)
+ }else print.textContent='Print room'
  const color=document.createElement('a')
  color.textContent='Color field'
  const input=x.printSettings?{image:jobs.get(x.k).parent,settings:JSON.stringify(x.printSettings)}:{image:x.file}

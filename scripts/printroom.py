@@ -154,3 +154,124 @@ def encode(im,receipt):
     buf=BytesIO()
     im.save(buf,format="PNG",pnginfo=info)
     return buf.getvalue()
+
+# A print recipe is ordered from the source upward. The source is never a layer.
+def validate_layers(raw):
+    import constructions
+    if not isinstance(raw, list) or len(raw) > 10:
+        raise ValueError("Use up to ten print layers.")
+    layers = []
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid print layer.")
+        layer = dict(kind=item["kind"], visible=item.get("visible", True),
+                     opacity=constructions.number(item.get("opacity", 1), 0, 1))
+        if type(layer["visible"]) is not bool:
+            raise ValueError("Invalid layer visibility.")
+        kind = layer["kind"]
+        if kind == "construction":
+            layer["figures"] = constructions.validate(item["figures"])
+        elif kind == "finish":
+            if item["finish"] not in FINISHES:
+                raise ValueError("Unknown finish.")
+            layer["finish"] = item["finish"]
+        elif kind in ("pigment", "geometry"):
+            layer["settings"] = validate(item["settings"])
+        else:
+            raise ValueError("Unknown print layer.")
+        layers.append(layer)
+    return layers
+
+
+def texture(image, finish):
+    if finish == "flat":
+        return image
+    gray = image.convert("L")
+    w, h = gray.size
+    rng = np.random.default_rng(9182)
+    grain = rng.normal(0, 6, (h, w)).astype(np.float32)
+    if finish == "paper":
+        grain += rng.normal(0, 5, (h, 1))
+    else:
+        smooth = gray.filter(ImageFilter.GaussianBlur(max(.7, min(w, h)/510)))
+        if finish == "relief":
+            grain += (np.asarray(smooth.filter(ImageFilter.EMBOSS), dtype=float)-128)*1.4
+        else:
+            lines = ImageChops.subtract(smooth.filter(ImageFilter.MaxFilter(5)), smooth.filter(ImageFilter.MinFilter(5)))
+            grain -= np.asarray(lines)*.85
+    return Image.fromarray(np.clip(np.asarray(image)+grain[:,:,None], 0, 255).astype("uint8"))
+
+
+def render_layers(source, layers, size=1200):
+    import constructions
+    image = source.convert("RGB")
+    image.thumbnail((size, size), Image.Resampling.LANCZOS)
+    for layer in layers:
+        if not layer["visible"] or not layer["opacity"]:
+            continue
+        kind = layer["kind"]
+        if kind == "construction":
+            result = constructions.render(image, layer["figures"])
+        elif kind == "finish":
+            result = texture(image, layer["finish"])
+        elif kind == "pigment":
+            result = colorize(image.convert("L"), layer["settings"]["colors"])
+        else:
+            # Apply geometry in a centered square without stretching a portrait.
+            side = max(image.size)
+            left, top = (side-image.width)//2, (side-image.height)//2
+            sheet = Image.new("RGB", (side, side))
+            sheet.paste(image, (left, top))
+            result = render(sheet, layer["settings"], side)
+            result = result.crop((left, top, left+image.width, top+image.height))
+        image = Image.blend(image, result, layer["opacity"])
+    return image
+
+
+def layer_series(layers, index, axis, figure=0):
+    import constructions
+    if type(index) != int or not 0 <= index < len(layers):
+        raise ValueError("Choose a layer.")
+    base = layers[index]
+    if not base["visible"]:
+        raise ValueError("Show this layer before varying it.")
+    kind = base["kind"]
+    d = base.get("settings")
+    if axis == "opacity":
+        start = base["opacity"]
+        choices = [start] + sorted([v/10 for v in range(11) if abs(v/10-start) > .04],
+                                   key=lambda v: -abs(v-start))[:7]
+        variants = [(str(round(v*100, 2))+"%", dict(base, opacity=v)) for v in choices]
+    elif axis == "finish" and kind == "finish":
+        variants = [(v, dict(base, finish=v)) for v in dict.fromkeys([base["finish"], *FINISHES])]
+    elif kind == "construction":
+        figures = base["figures"]
+        inks = None
+        if axis == "ink":
+            if type(figure) != int or not 0 <= figure < len(figures):
+                raise ValueError("Choose a figure.")
+            current = figures[figure]
+            ink = current["ink"]
+            options = current.get("palette", []) + [v for palette in PALETTES.values() for v in palette]
+            inks = [ink]+[v for v in dict.fromkeys(v.lower() for v in options) if v.lower()!=constructions.INKS.get(ink, ink).lower()][:7]
+        variants = [(str(v), dict(base, figures=items))
+                    for v,items in constructions.series(figures, figure, axis, inks)]
+    elif d and axis in COLOR_STEPS:
+        variants = [(str(v["value"]), dict(base, settings=v["settings"])) for v in color_series(d, axis)]
+    elif d and axis == "palette":
+        variants = [(v, dict(base, settings=validate(dict(d, palette=v))))
+                    for v in dict.fromkeys([d["palette"], *PALETTES])]
+    elif kind == "geometry" and axis in ("phase","depth","weight"):
+        g = d["plate"]
+        values = {"phase":[(g["phase"]+22.5*i)%360 for i in range(1,8)],
+                  "depth":list(range(1,11)), "weight":[1,3,5,8,12,16,22,30]}[axis]
+        variants = [(str(v), dict(base, settings=dict(d, plate=dict(g, **{axis:v}))))
+                    for v in list(dict.fromkeys([g[axis], *values]))[:8]]
+    elif kind == "geometry" and axis == "blend":
+        variants = [(v, dict(base, settings=dict(d, blend=v)))
+                    for v in dict.fromkeys([d["blend"], *BLENDS])]
+    else:
+        raise ValueError("Choose a variation supported by this layer.")
+    # Preserve even the palette name and sampling receipt of the base cell.
+    variants[0] = (variants[0][0], base)
+    return [(label, layers[:index]+[item]+layers[index+1:]) for label,item in variants]

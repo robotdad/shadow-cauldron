@@ -58,7 +58,7 @@
   '<path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/>'
  ]
  nav.querySelectorAll('.sc-links a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35">'+marks[i]+'</svg>'))
- document.body.prepend(nav)
+ if(!(parent!==window&&new URLSearchParams(location.search).has('printPicker')))document.body.prepend(nav)
  if(page!=='field')return
  const zoom=document.getElementById('zoom')
  zoom.onclick=()=>{

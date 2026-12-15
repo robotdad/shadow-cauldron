@@ -120,6 +120,7 @@ function technique(x){
  if(x.snapshot)return 'Shared copy · private metadata removed'
  if(x.starter)return 'Procedural geometry · '+JSON.stringify(x.plate)
  if(x.construction)return 'Construction · '+JSON.stringify(x.construction)
+ if(x.printLayers)return 'Print layers · '+JSON.stringify(x.printLayers)
  if(x.printSettings)return 'Print room · '+JSON.stringify(x.printSettings)
  if(x.imported)return 'Reference edit · original file retained. Suggested SDXL prompt follows.'
  const p=x.params
@@ -134,7 +135,7 @@ function recipe(x){return [title(x.k),imageURL(x),lineage(x),technique(x),x.mode
 function describePlate(x){
  const p=x.params,g=x.plate,d=x.printSettings
  const color=jobs.get(x.k)?.mode==='color'?jobs.get(x.k):null
- $('medium').textContent=color?'Color field':d?'Pigment print':x.snapshot?'Shared by '+jobs.get(x.k).author:x.starter?'Geometry':x.imported?'Reference edit':'SDXL study'
+ $('medium').textContent=x.printLayers?'Layered print':color?'Color field':d?'Pigment print':x.snapshot?'Shared by '+jobs.get(x.k).author:x.starter?'Geometry':x.imported?'Reference edit':'SDXL study'
  const details=color?[[axes[color.axis],p[color.axis]+(color.axis==='hue'?'°':'%')],['Surface',d.region==='image'?'Image':d.region==='plate'?g.family:'Print'],['Palette',p[color.axis]===0?'Base':'Variation']]:
  d?[['Palette',d.palette],['Finish',d.finish],['Layer',d.region==='plate'?'Plate':d.blend]]:
  (x.starter&&g)?[['Shape',g.family],['Ratio',g.ratio],['Depth',g.depth]]:

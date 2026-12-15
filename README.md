@@ -34,7 +34,7 @@ shadow-cauldron init
 shadow-cauldron serve
 ~~~
 
-Open [Shadow Cauldron](http://127.0.0.1:8191/). Open **Fields**, select one of the six geometric studies, choose **Print room**, change a color, then **Save to field**. Use **Edit print** to revisit the recipe. Choose **Geometry** to construct a new plate. SDXL actions require the [optional worker setup](AGENTS.md#optional-local-sdxl-on-windows).
+Open [Shadow Cauldron](http://127.0.0.1:8191/). Open **Fields**, select one of the six geometric studies, choose **Print room**, add **Pigment**, pick a palette, then **Save print**. Use **Edit layers** to revisit the recipe. Choose **Geometry** to construct a new plate. SDXL actions require the [optional worker setup](AGENTS.md#optional-local-sdxl-on-windows).
 
 Initialize only once. On subsequent launches activate the environment and run `shadow-cauldron serve` from any directory. The installed app stores the catalog, settings and fields under `~/.shadow-cauldron`, separate from installed code. Use `shadow-cauldron --home "/path/to/library" serve` to select another library. Supply the same option before `init` for a new library or before `worker` when running a configured SDXL worker.
 
@@ -149,6 +149,12 @@ forest image. All four outputs preserved every zero-mask pixel. Field-77eda7bc84
 replayed the fourth image exactly. Field-82f03e7da21b evolved it from its pixels.
 The draft round trip preserved the settings and strokes. These are mechanical
 checks. Artistic selection remains open.
+
+## Layered prints
+
+An ordinary image opens with the original alone. Add Pigment for a color map, Geometry for a pattern, Construction for a drawing, or Finish for a surface treatment. Layers apply from bottom to top. Move a finish below a drawing to keep the ink sharp. Cancel in either editor returns to the same print. Compare reveals the source.
+
+Select a layer and choose **Vary this layer**. For a Construction, pick a figure first. **Preview variations** keeps the other layers and figures fixed. The first tile is your current print. Tap a tile to adopt it or save the entire field. Each result can reopen as editable layers or become a flattened source. **Evolve in SDXL** saves a print and opens generation settings.
 
 ## Palettes and color fields
 

@@ -138,6 +138,8 @@ def resolve(url):
         from urllib.parse import urlencode
         q=parse_qs(u.query)
         ref=resolve(page_url()+"?"+urlencode({"image":q["image"][0]}))
+        if "layers" in q:
+            ref["printLayers"]=printroom.validate_layers(json.loads(q["layers"][0]))
         ref["printSettings"]=printroom.validate(json.loads(q["settings"][0])) if "settings" in q else None
         return ref
     if u.scheme=="http" and u.netloc==HOST and u.path==URL.replace("field.html","geometry.html"):
@@ -373,6 +375,66 @@ def construction_request(data):
     return dict(id=key,url=page_url()+"?"+urlencode(dict(run=key)))
 
 
+def layered_print(data, x, path):
+    from urllib.parse import urlencode
+    action=data.get("action","preview")
+    layers=printroom.validate_layers(data["layers"])
+    receipt=dict(parent=x["file"],parentHash=x["hash"],version=2)
+    with Image.open(path) as im:
+        source=im.convert("RGB")
+    if action in ("preview","thumb","download"):
+        size={"preview":768,"thumb":240,"download":1200}[action]
+        image=printroom.render_layers(source,layers,size)
+        return printroom.encode(image,dict(receipt,layers=layers,size=size))
+    if not any(l["visible"] and l["opacity"] for l in layers):
+        raise ValueError("Add a visible layer first.")
+    if action in ("variations","field"):
+        receipt.update(index=data["index"],variation=data["axis"],figure=data.get("figure",0))
+        series=printroom.layer_series(layers,data["index"],data["axis"],receipt["figure"])
+        if action=="variations":
+            proofs=[]
+            for value,stack in series:
+                proof=printroom.render_layers(source,stack,240)
+                png=printroom.encode(proof,dict(receipt,layers=stack,size=240))
+                proofs.append(dict(value=value,layer=stack[data["index"]],proof=base64.b64encode(png).decode("ascii")))
+            return dict(variants=proofs)
+    elif action=="save":
+        series=[("Print",layers)]
+    else:
+        raise ValueError("Unknown layer action.")
+    key="field-"+uuid.uuid4().hex[:12]
+    folder=STORE.create(key)
+    for sub in ("images","metadata"):
+        (folder/sub).mkdir(parents=True)
+    j=dict(**current.get().stamp(),id=key,parentRun=x["k"],mode="layers",axis="printLayer",
+           values=[v for v,_ in series],rowAxis=None,rowValues=[],created=datetime.now(timezone.utc).isoformat(),
+           status="complete",images=[],**receipt)
+    defaults=x.get("branchDefaults",x["params"])
+    defaults={k:defaults[k] for k in ("seed","steps","sampler_name","scheduler","cfg")}
+    base=f"../runs/fields/{key}"
+    for i,(value,stack) in enumerate(series):
+        name=f"{i:03d}"
+        image=printroom.render_layers(source,stack)
+        record=dict(receipt,layers=stack,size=1200,value=value)
+        target=folder/f"images/{name}.png"
+        target.write_bytes(printroom.encode(image,record))
+        entry=dict(k=key,file=f"{base}/images/{name}.png",thumb=f"{base}/images/{name}.jpg",
+                   meta=f"{base}/metadata/{name}.json",hash=sha256(target),model="Layered print · CPU",
+                   imported=True,branchDefaults=defaults,prompt=x["prompt"],printLayers=stack,
+                   params=dict(width=image.width,height=image.height,printLayer=value))
+        image.thumbnail((320,320),Image.Resampling.LANCZOS)
+        image.save(target.with_suffix(".jpg"),quality=94)
+        save_json(folder/f"metadata/{name}.json",dict(record,asset=entry))
+        j["images"].append(entry)
+    with LOCK:
+        persist(j)
+        remember(j)
+    query=dict(run=key)
+    if action=="save":
+        query.update(image=j["images"][0]["file"])
+    return dict(id=key,url=page_url()+"?"+urlencode(query))
+
+
 def print_request(data):
     from urllib.parse import urlencode
     action=data.get("action","preview")
@@ -383,6 +445,8 @@ def print_request(data):
     path=STORE.media(x["file"])
     if sha256(path)!=x["hash"]:
         raise ValueError("Source has changed")
+    if "layers" in data:
+        return layered_print(data,x,path)
     settings=printroom.validate(data["settings"])
     receipt=dict(parent=x["file"],parentHash=x["hash"],version=1)
     with Image.open(path) as im:
@@ -562,7 +626,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control","no-store")
         self.send_header("Referrer-Policy","no-referrer")
         self.send_header("Cross-Origin-Resource-Policy","same-origin")
-        self.send_header("X-Frame-Options","SAMEORIGIN" if urlsplit(self.path).path == URL.replace("field.html","geometry.html") else "DENY")
+        self.send_header("X-Frame-Options","SAMEORIGIN" if urlsplit(self.path).path in {URL.replace("field.html",page) for page in ("geometry.html","construction.html")} else "DENY")
         self.send_header("X-Content-Type-Options","nosniff")
         super().end_headers()
 

@@ -113,6 +113,24 @@ with Image.open(BytesIO(app.geometry.plate(lotus,256,colors=pigments))) as previ
     assert app.printroom.render(Image.new('RGB',(256,256)),flat,256).tobytes()==preview.tobytes()
 with Image.open(BytesIO(app.geometry.plate(lotus,256))) as mask:
     assert mask.mode=='L' and 'palette' not in mask.info
+layers=app.printroom.validate_layers([
+    dict(kind='pigment',settings=flat,opacity=.25),
+    dict(kind='geometry',settings=flat,opacity=.4),
+    dict(kind='construction',figures=[tinted,path]),
+    dict(kind='finish',finish='paper',opacity=.5)])
+base=dict(file=x['file'],hash=x['hash'],layers=layers,action='field',index=2,axis='sides')
+proofs=app.print_request(dict(base,action='variations'))['variants']
+cells=app.resolve(app.print_request(base)['url'])['images']
+assert len(proofs)==len(cells)==len({c['hash'] for c in cells})==8
+assert cells[0]['printLayers']==layers
+for proof,cell in zip(proofs,cells):
+    assert cell['printLayers']==layers[:2]+[proof['layer']]+layers[3:]
+    assert proof['layer']['figures'][1]==path
+assert app.spec(dict(file=cells[1]['file'],hash=cells[1]['hash'],mode='evolve',axis='denoise',values=[.5]))[0]==cells[1]
+source=Image.new('RGB',(240,300),'navy')
+render=app.printroom.render_layers
+assert render(source,[dict(l,visible=False) for l in layers]).tobytes()==source.tobytes()
+assert render(source,layers).tobytes()!=render(source,layers[::-1]).tobytes()
 matrix=app.print_request(dict(request,action='field',row='finish',settings=settings))
 rows=app.resolve(matrix['url'])['images']
 assert len(rows)==24

@@ -50,6 +50,8 @@ def make_note(image, jobs, files, page):
         job = jobs.get(key, {})
         mode = job.get("mode") or ("replay" if job else "study")
         line = f"{key} / {Path(current['file']).name} · {mode} · {current['model']}"
+        if current.get("printLayers"):
+            line += "\nPrint layers, bottom to top " + json.dumps(current["printLayers"],sort_keys=True)
         if current.get("construction"):
             line += "\nConstruction " + json.dumps(current["construction"], sort_keys=True)
         if current.get("printSettings"):

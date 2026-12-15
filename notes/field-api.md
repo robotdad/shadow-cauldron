@@ -196,12 +196,18 @@ For image tinting, set `region` to `image` and `tone` to the desired fraction. T
 
 ## Print room
 
-Open print.html with image set to a catalog file. The UI writes the current settings and row into its URL. Use /api/resolve on this local URL to recover the image, ancestors and printSettings. GET /api/print lists the defaults, palettes and sweep axes.
+Open print.html with image set to a catalog file. The study URL carries the source image and a JSON layers array. POST /api/resolve on that URL returns the original, lineage and printLayers. Saved field images store printLayers on the image. Open a saved result with flat=1 to start from its rendered pixels. GET /api/print lists defaults and palettes.
+
+POST /api/print with file, hash, layers and action. Order up to ten layers from bottom to top. Each has kind, visible (default true) and opacity (0 to 1). Pigment and geometry use settings as below, construction takes figures in Constructions format, and finish takes finish. Use lowercase kinds. Actions preview, thumb and download return PNGs with maximum edges of 768, 240 and 1200 pixels respectively. Save writes one editable result.
+
+Use action variations to preview or field to save. Include zero-based index, axis and optional zero-based figure. All layers support opacity. Pigment and geometry support palette, hue, saturation, balance and temperature. Geometry adds phase, depth, weight and blend. Construction uses sides, radius, turn or ink where applicable. Finish supports finish. The first result is the unchanged composition. Previews include value, layer and a base64 PNG proof for each variant.
+
+### Earlier single-treatment requests
 
 POST /api/print with the same headers as /api/start and a JSON body containing file, hash, settings and action. Settings require a plate. Use palette Custom plus five colors in #rrggbb format for a sampled or hand-edited palette. The optional sample hash identifies the palette source. Preview and download return a 768 px PNG. Action thumb renders an approximate 220 px preview. Send lowercase action names.
 
 - save creates one new child and returns its id and url.
-- field makes a child field with palettes across and row set to finish, blend or opacity. Geometry alone (region plate) supports finish. The interactive source comparison previews different parents and saves the chosen cell individually.
+- field makes a child field with palettes across and row set to finish, blend or opacity. Geometry alone (region plate) supports finish. The layered editor switches parents using the source field strip.
 - Each saved PNG includes a printroom receipt. The JSON sidecar includes the receipt and catalog entry. Edit print reopens that recipe against the previous source. Add another layer uses the saved pixels as a new source. Branch with Evolve or Compose to use those pixels in SDXL. The parent supplies only lineage and generation defaults in Geometry alone mode.
 
 The finish applies to the whole sheet after compositing. Use flat and set tone to zero to isolate just the overlay. Paper, relief and etched add deterministic grain. The latter two also shade the geometry as height. For a pure color remap use flat with zero opacity and adjust tone.

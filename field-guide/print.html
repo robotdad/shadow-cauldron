@@ -35,8 +35,43 @@ summary{cursor:pointer;margin:12px 0}details,section{margin-top:16px;border-top:
 .sc-print header #closePrint{border:1px solid var(--brass);padding:8px 14px;color:var(--brass)}
 #studyTools{flex-wrap:wrap}
 @media(max-width:620px){#startTools>*{flex:1 1 100%}#studyTools{order:3;width:100%}}
+#printEditor article{grid-template-columns:minmax(0,1fr) minmax(340px,390px);align-items:start}
+#stage{aspect-ratio:var(--ratio,1);width:min(100%, 74vh * var(--ratio,1));background:#0e100e}
+#stage img{height:100%;aspect-ratio:auto}
+#stage #wipe{margin:0}
+#layersPanel h3{font:21px Georgia;margin:12px 0}
+#addTools,#vary{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:14px 0;align-items:end}
+.sc-print #layersPanel #addTools button,.sc-print #layersPanel #show{border:1px solid #716349;background:#26261e;color:#f0d499;min-height:43px;text-align:center}
+#stack>div,#original{display:flex;align-items:center;gap:4px;padding:4px;border-bottom:1px solid var(--line)}
+#stack>div.chosen{background:#302b20;box-shadow:inset 2px 0 var(--brass)}
+#stack .selectLayer{flex:1;display:flex;align-items:center;text-align:left;gap:9px;min-width:0}
+#stack img,#original img,#stack .markLayer{width:36px;height:36px;flex:none;border-radius:4px;display:grid;place-items:center}
+#stack .markLayer{font:24px Georgia;background:#191b18}
+#stack button{padding:6px;min-height:38px}
+#stack button:disabled{cursor:default;opacity:.25}
+#stack .off .selectLayer{opacity:.5}
+#original{padding:8px 12px;gap:10px;color:#b7b8a9}
+#original small{margin-left:auto}
+#controls{padding-bottom:14px}
+#vary{border-top:1px solid var(--line);padding-top:10px;margin-bottom:0}
+#vary label{margin:0}
+#commit{border-top:1px solid var(--line);padding:15px 0 8px}
+#adjustments details{margin:8px 0}
+#adjustments select{margin:4px 0 7px}
+#adjustments input[type=color]{height:35px}
+#recipes,#proofGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+#recipes button,#proofGrid button{display:grid;gap:7px;padding:0 0 10px;overflow:hidden}
+#recipes img,#proofGrid img{background:#10120f}
+#fieldPanel{margin-top:20px}
+#picker{box-sizing:border-box;width:98vw;max-width:none;height:96dvh;max-height:none;padding:0;background:#141612;color:inherit;border:1px solid #766845}
+#picker::backdrop{background:#090a09ec}
+#picker>.bar{padding:8px 16px}
+#pickerFrame{border:none;width:100%;height:calc(100% - 60px);display:block}
+#help,#intro{font-size:13px}
+@media(min-width:901px){#printEditor article>div{position:sticky;top:12px;max-height:96dvh;overflow:auto;scrollbar-width:thin}}
+@media(max-width:900px){#printEditor article{display:block}#layersPanel{margin-top:15px}#recipes,#proofGrid{grid-template-columns:repeat(2,1fr)}#picker>.bar h2{font-size:18px}}
 </style><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="palettes.css"><script src="palettes.js"></script><script src="spaces.js"></script><script defer src="shell.js"></script>
-<header><div class="pair"><h1>Print room</h1><small> / Shadow Cauldron</small></div><div class="bar" id="studyTools" hidden><a id="back" href="field.html">Image field</a><a id="geo">Change geometry</a><button id="copy">Copy study URL</button></div><a id="closePrint" hidden href="print.html">× Close print</a></header>
+<header><div class="pair"><h1>Print room</h1><small> / Shadow Cauldron</small></div><div class="bar" id="studyTools" hidden><a id="back" href="field.html">Image field</a><button id="undo" disabled>Undo</button><button id="reset">Reset print</button><button id="copy">Copy study URL</button></div><a id="closePrint" hidden href="print.html">× Close print</a></header>
 <main><div id="error" role="alert"></div>
 <div id="printStart" hidden>
  <div class="bar"><h2>Choose a source image</h2><div class="pair"><a href="geometry.html">Start with geometry ↗</a><a href="studio.html?palettes">Explore palettes ↗</a></div></div>
@@ -49,25 +84,42 @@ summary{cursor:pointer;margin:12px 0}details,section{margin-top:16px;border-top:
  <button id="moreSources" hidden>Show more images</button>
 </div>
 <div id="printEditor" hidden><article><div>
-<div id="stage"><img id="base" alt="Source"><img id="after" alt="Processed print"><div id="line"></div><small style="left:8px">Source</small><small style="right:8px">Print</small><input id="wipe" aria-label="Reveal source" type="range" min="0" max="100" value="24"></div>
-<div class="bar"><small id="status" role="status">Loading plates…</small><div class="pair"><button id="compare">Full print</button><button id="download">PNG ↓</button></div></div>
-<div class="cards" id="process"></div>
+<div id="stage"><img id="base" alt="Source"><img id="after" alt="Processed print"><div id="line"></div><small id="sourceTag" style="left:8px">Source</small><small id="printTag" style="right:8px">Print</small><input id="wipe" aria-label="Reveal source" type="range" min="0" max="100" value="0"></div>
+<div class="bar"><small id="status" role="status">Original</small><div class="pair"><button id="compare">Compare</button><button id="download">PNG ↓</button></div></div>
+<div id="fieldPanel" hidden>
+ <div class="bar"><h2>Layer variations</h2><button id="hideField">Close ×</button></div>
+ <p id="legend"></p>
+ <div id="proofGrid"></div>
+ <button id="saveGrid" class="primary">Save field</button>
 </div>
-<aside>
-<div class="bar"><small>01 / Pigment</small><button id="reset">Reset settings</button></div>
-<label>Palette<select id="palette"></select></label><div id="pigments" role="group" aria-label="Palette presets"></div><div id="swatches"></div>
-<div class="pair"><button id="extract">Sample source</button><button id="sample">Sample image URL</button></div>
-<details id="paletteLab"></details><a id="colorField">Vary this palette in a color field ↗</a><div id="tint"></div>
-<small>02 / Geometry</small><p id="desc"></p>
-<label id="partLabel">Pattern layer<select id="part"><option value="">Full relief</option><option value="inlay">Inlay</option><option value="seams">Seams</option><option value="nodes">Nodes</option><option value="lens">Lens</option><option value="crescents">Crescents</option></select></label>
-<label>Coverage<select id="region"><option value="shape">Through geometry</option><option value="edges">Edges only</option><option value="outside">Outside / inverse</option><option value="whole">Entire sheet</option><option value="plate">Geometry alone</option></select></label>
-<div class="pair"><label>Blend<select id="blend"></select></label><label>Finish<select id="finish"></select></label></div>
-<div id="fade"></div>
-<details><summary>Move and align layer</summary><div id="move"></div></details>
-<div class="bar"><button class="primary" id="save">Save to field</button><button id="evolve">Evolve in SDXL ↗</button></div>
-<p id="help">Evolve saves a print and opens generation settings. Nothing runs until you launch it.</p>
+</div>
+<aside id="layersPanel">
+ <div class="bar"><h2>Layers</h2><small id="sheetCount"></small></div>
+ <div id="addTools">
+  <button id="pigment">◐ Pigment</button><button id="geometry">◇ Geometry</button>
+  <button id="construction">✧ Construction</button><button id="finish">▧ Finish</button>
+ </div>
+ <p id="intro">Start with the original. Add a layer above it to try an effect.</p>
+ <div id="stack"></div>
+ <div id="original"><img id="originalThumb" alt=""><span>Original image</span><small>Fixed</small></div>
+ <div id="controls" hidden>
+  <div class="bar"><h3 id="layerTitle"></h3><button id="remove">Remove</button></div>
+  <div id="adjustments"></div>
+  <div id="inkTools">
+   <label>Palette<select id="palette"></select></label>
+   <div id="swatches"></div><details id="paletteLab"></details>
+   <div class="pair"><button id="extract">Sample source</button><button id="sample">Sample image URL</button></div>
+  </div>
+  <div id="vary">
+   <label>Vary this layer<select id="axis"></select></label>
+   <button id="show">Preview variations</button>
+  </div>
+ </div>
+ <div id="commit" class="bar"><button class="primary" id="save">Save print</button><button id="evolve">Evolve in SDXL ↗</button></div>
+ <p id="help">Save a new image with editable layers. Evolve saves first, then opens generation settings.</p>
 </aside></article>
-<section id="siblings"><h2>Follow the source field</h2><p>Keep this treatment and switch the underlying image.</p><div id="variants" class="strip"></div></section>
-<section id="palettes"><div class="bar"><h2>Palette field</h2><select id="row" aria-label="Rows"><option value="finish">Finish down</option><option value="opacity">Opacity down</option><option value="blend">Blend down</option></select><button id="show">Preview field</button><button class="primary" id="saveGrid">Save field</button></div>
-<p id="legend"></p><div id="grid"></div></section>
-</div></main><script src="catalog.js"></script><script src="print.js"></script></html>
+<section id="suggestions"><h2>Try a treatment</h2><p>Shown on the original. Choose one to add its layers above your print.</p><div id="recipes"></div></section>
+<section id="siblings" hidden><h2>Follow the source field</h2><p>Keep the layers and switch the underlying image.</p><div id="variants" class="strip"></div></section>
+</div></main>
+<dialog id="picker"><div class="bar"><h2 id="pickerTitle"></h2><button id="cancelPicker">Cancel ×</button></div><iframe title="Layer editor" id="pickerFrame"></iframe></dialog>
+<script src="catalog.js"></script><script src="print.js"></script></html>

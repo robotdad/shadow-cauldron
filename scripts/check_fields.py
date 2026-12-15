@@ -35,6 +35,15 @@ def verify():
                 assert app.constructions.render(source,record["layers"]).tobytes()==img.tobytes()
             graphs[x["file"]]=None
             continue
+        if x.get("printLayers"):
+            record=json.loads(app.STORE.media(x["meta"]).read_text(encoding="utf8"))
+            assert record.pop("asset")==x and record["layers"]==x["printLayers"]
+            assert by_file[record["parent"]]["hash"]==record["parentHash"]
+            with Image.open(path) as img, Image.open(app.STORE.media(record["parent"])) as source:
+                assert json.loads(img.info["printroom"])==record
+                assert app.printroom.render_layers(source,record["layers"],record["size"]).tobytes()==img.tobytes()
+            graphs[x["file"]]=None
+            continue
         if x.get("printSettings"):
             record=json.loads((app.STORE.media(x["meta"])).read_text(encoding="utf8"))
             assert record.pop("asset")==x
@@ -78,6 +87,12 @@ def verify():
         if j.get("mode")=="construction":
             expected=app.constructions.series(j["images"][0]["construction"],j["index"],j["axis"],j["values"])
             assert [(x["params"][j["axis"]],x["construction"]) for x in j["images"]]==expected
+            continue
+        if j.get("mode")=="layers":
+            assert j["values"]==[x["params"]["printLayer"] for x in j["images"]]
+            if "variation" in j:
+                expected=app.printroom.layer_series(j["images"][0]["printLayers"],j["index"],j["variation"],j["figure"])
+                assert expected==[(x["params"]["printLayer"],x["printLayers"]) for x in j["images"]]
             continue
         if j.get("mode")=="color":
             variants=app.printroom.color_series(j["images"][0]["printSettings"],j["axis"])

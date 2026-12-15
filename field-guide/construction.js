@@ -324,18 +324,31 @@ $('create').onclick=async()=>{
   busy=false;$('create').disabled=false
  }
 }
+const printPicker=parent!==window&&new URLSearchParams(location.search).has('printPicker')
 async function openDrawing(){
  const resolve=file=>post('resolve',{url:new URL('field.html?'+new URLSearchParams({image:file}),location.href).href})
  const ref=await post('resolve',{url:location.href})
  $('back').href='field.html?'+new URLSearchParams({run:ref.run,image:ref.image.file})
  source=ref.image
  layers=ref.construction||source.construction||[fresh()]
- if(source.construction){
+ if(source.construction&&!printPicker){
   const job=ref.lineage.at(-1)
   source=(await resolve(job.parent)).image
   if(!ref.construction){index=job.index;$('axis').value=job.axis}
  }
- photo.src=source.file
+ if(printPicker){
+  const input=await new Promise(resolve=>{
+   function receive(e){
+    if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='drawingInput')return
+    window.removeEventListener('message',receive)
+    resolve(e.data)
+   }
+   window.addEventListener('message',receive)
+   parent.postMessage({type:'drawingReady'},location.origin)
+  })
+  layers=input.figures||[fresh()]
+  photo.src=input.background
+ }else photo.src=source.file
  await photo.decode()
  w=photo.naturalWidth;h=photo.naturalHeight;unit=Math.min(w,h)
  svg.setAttribute('viewBox',[0,0,w,h].join(' '))
@@ -354,6 +367,13 @@ async function openDrawing(){
   $('paletteLab').open=true
   $('paletteLab').scrollIntoView({block:'center'})
  }
- if(ref.image.construction&&!matchMedia('(prefers-reduced-motion: reduce)').matches)trace(0,true)
+ if(printPicker){
+  $('varyPalette').hidden=true
+  $('back').textContent='Cancel'
+  $('back').onclick=e=>{e.preventDefault();parent.postMessage({close:true},location.origin)}
+  for(const child of document.querySelector('footer').children)child.hidden=child.id!=='create'
+  $('create').textContent='Use in print'
+  $('create').onclick=()=>parent.postMessage({type:'construction',figures:layers},location.origin)
+ }else if(ref.image.construction&&!matchMedia('(prefers-reduced-motion: reduce)').matches)trace(0,true)
 }
 openDrawing().catch(e=>{$('message').textContent=e.message})

@@ -2,8 +2,8 @@
 const $=id=>document.getElementById(id)
 const q=new URLSearchParams(location.search)
 const field=(file,run)=>new URL('field.html?'+new URLSearchParams(file?{image:file}:{run}),location.href).href
-const geo=g=>'/api/geometry?'+new URLSearchParams({plate:JSON.stringify(g)})
-let lab,sourceRows=[],x,ref,config,d,initial,custom,sample,timer,seq=0,version=0,urls=[],previewURL
+let x,config,stack=[],selected=-1,initial,busy=false,lab,proofRevision=0,revision=0,timer,previewUrl
+const undo=[]
 function fail(e){$('error').textContent=e.message||String(e)}
 window.addEventListener('unhandledrejection',e=>fail(e.reason))
 async function api(name,body,png=false){
@@ -12,156 +12,6 @@ async function api(name,body,png=false){
  return png?res.blob():res.json()
 }
 const resolve=url=>api('resolve',{url})
-const printRequest=(action,settings=d,item=x)=>api('print',{action,settings,file:item.file,hash:item.hash,row:$('row').value},['preview','thumb','download'].includes(action))
-function wipe(){
- const alone=d.region==='plate',v=alone?0:$('wipe').value
- $('compare').hidden=$('wipe').hidden=$('base').hidden=alone
- $('stage').querySelector('small').hidden=alone||+v===0
- $('after').style.clipPath='inset(0 0 0 '+v+'%)'
- $('line').style.left=v+'%';$('line').hidden=+v===0
- $('compare').textContent=+v?'Full print':'Compare'
-}
-$('wipe').oninput=wipe
-$('compare').onclick=()=>{$('wipe').value=+$('wipe').value?0:50;wipe()}
-function range(id,label,place,min,max,step){
- const l=document.createElement('label'),v=document.createElement('output'),i=document.createElement('input')
- Object.assign(i,{id,type:'range',min,max,step})
- i.oninput=()=>{d[id]=Number(i.value);update()}
- l.append(v,label,i);$(place).append(l)
-}
-function setPalette(name){
- d.palette=name
- delete d.colors;delete d.sample
- if(name==='Custom'){d.colors=custom.slice();if(sample)d.sample=sample}
-}
-function swatches(){
- for(const b of $('pigments').children)b.setAttribute('aria-pressed',String(b.title===d.palette))
- const colors=d.colors||config.palettes[d.palette]
- lab.preview(colors)
- for(const [i,c] of colors.entries())$('swatches').children[i].value=c
-}
-function update(){
- $('error').textContent=''
- for(const k of ['palette','region','blend','finish'])$(k).value=d[k]
- for(const k of ['opacity','tone','dx','dy','scale','angle']){
-  $(k).value=d[k]
-  $(k).previousElementSibling.value=['opacity','tone','scale'].includes(k)?Math.round(100*d[k])+'%':d[k]+(k==='angle'?'°':' px')
- }
- const alone=d.region==='plate',g=d.plate
- wipe()
- $('blend').parentNode.hidden=$('tint').hidden=$('fade').hidden=alone
- if(alone)$('row').value='finish'
- $('row').disabled=alone
- $('help').textContent=(alone?'Only the colored pattern is printed. The source supplies suggested settings. ':'')+'Evolve saves a print and opens SDXL settings. Generation waits for you to launch it.'
- $('partLabel').hidden=!['orbit','crown','vesica','rosette','mandala'].includes(g.family)
- for(const o of $('part').options)if(['lens','crescents'].includes(o.value))o.hidden=g.family!=='vesica'
- $('part').value=g.layer||''
- $('desc').textContent=g.family+' · '+g.ratio+' · depth '+g.depth+' · '+g.phase+'° · '+g.weight+' px'
- $('geo').href='geometry.html?'+new URLSearchParams({run:x.k,image:x.file,family:g.family,plate:JSON.stringify(g),print:JSON.stringify(d)})
- if($('platePic').getAttribute('src')!==geo(g))$('platePic').src=geo(g)
- swatches()
- $('colorField').href='studio.html?'+new URLSearchParams({palettes:'1',image:x.file,settings:JSON.stringify(d)})
- history.replaceState(null,'','?'+new URLSearchParams({image:x.file,settings:JSON.stringify(d),row:$('row').value}))
- clearGrid()
- const n=++seq
- $('status').textContent='Printing…'
- clearTimeout(timer)
- timer=setTimeout(async()=>{
-  const b=await printRequest('preview')
-  if(n!==seq)return
-  if(previewURL)URL.revokeObjectURL(previewURL)
-  $('after').src=previewURL=URL.createObjectURL(b)
-  $('status').textContent=alone?'768 × 768 · Geometry only':'768 × 768 · Drag to compare'
- },110)
-}
-function clearGrid(){
- version++
- urls.forEach(u=>URL.revokeObjectURL(u));urls=[]
- $('grid').replaceChildren()
- const n=config.axes.palette.length+(d.palette==='Custom'?1:0)
- const rows=config.axes[$('row').value]
- $('legend').textContent=n+' palettes across · '+rows.join(' / ')+' down'
- $('saveGrid').hidden=$('row').value==='source'
- if($('saveGrid').hidden)$('legend').textContent+=' · Select a cell to edit or save it with its own parent.'
- $('saveGrid').textContent='Save '+(n*rows.length)+' prints'
- $('show').textContent='Preview field'
-}
-$('show').onclick=async()=>{
- clearGrid()
- const id=version
- const names=config.axes.palette.concat(d.palette==='Custom'?['Custom']:[])
- const key=$('row').value,queue=[]
- $('grid').style.setProperty('--n',names.length)
- for(const val of config.axes[key])for(const name of names){
-  const source=key==='source'?sourceRows[config.axes.source.indexOf(val)]:x
-  const opt={...d,palette:name}
-  if(key!=='source')opt[key]=val
-  const b=document.createElement('button'),im=new Image(),s=document.createElement('span')
-  s.textContent=im.alt=b.title=name+' · '+val
-  b.onclick=()=>{
-   setPalette(name)
-   if(key==='source'&&source!==x){
-    location.href='print.html?'+new URLSearchParams({image:source.file,settings:JSON.stringify(d)})
-    return
-   }
-   if(key!=='source')d[key]=val
-   update();window.scrollTo(0,0)
-  }
-  b.append(im,s);$('grid').append(b)
-  queue.push({opt,im,source})
- }
- async function next(){
-  while(queue.length&&id===version){
-   const {opt,im,source}=queue.shift(),blob=await printRequest('thumb',opt,source)
-   if(id!==version)return
-   im.src=URL.createObjectURL(blob);urls.push(im.src)
-  }
- }
- $('show').textContent='Printing…'
- await Promise.all([next(),next(),next()])
- if(id===version)$('show').textContent='Refresh previews'
-}
-function extract(source,hash){
- custom=Palettes.sample(source).colors
- sample=hash;setPalette('Custom');update()
-}
-async function sampleImage(item){
- const im=new Image();im.src=item.file;await im.decode();extract(im,item.hash)
-}
-$('extract').onclick=()=>sampleImage(x)
-$('sample').onclick=async()=>{
- const u=prompt('Paste a local field image URL')
- if(!u)return
- const result=await resolve(u)
- if(!result.image)throw Error('Open one image and copy its URL first.')
- await sampleImage(result.image)
-}
-$('copy').onclick=async()=>{await navigator.clipboard.writeText(location.href);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy study URL',1800)}
-$('download').onclick=async()=>{
- const a=document.createElement('a');a.href=URL.createObjectURL(await printRequest('download'))
- a.download='print-'+d.palette+'-'+d.finish+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
-}
-let saving=false
-async function save(action,evolve=false){
- if(saving)return
- saving=true
- $('status').textContent='Saving to the image field…'
- try{
-  const record=await printRequest(action)
-  location.href=record.url+(evolve?'&branch=1':'')
- }finally{saving=false}
-}
-$('save').onclick=()=>save('save')
-$('saveGrid').onclick=()=>save('field')
-$('evolve').onclick=()=>save('save',true)
-$('reset').onclick=()=>{d=structuredClone(initial);if(d.colors){custom=d.colors.slice();sample=d.sample}update()}
-function figure(label,src,id){
- const f=document.createElement('figure'),im=new Image(),caption=document.createElement('figcaption')
- if(id)im.id=id
- if(src)im.src=src
- im.alt=caption.textContent=label
- f.append(im,caption);$('process').append(f)
-}
 function catalogGroups(){
  return Object.entries(studies).filter(([,items])=>Array.isArray(items)&&items.length)
 }
@@ -206,87 +56,409 @@ async function startPrint(){
  $('moreSources').onclick=more
  filter()
 }
+const layer=()=>stack[selected]
+const title=k=>k[0].toUpperCase()+k.slice(1)
+const names={rosette:'Compass rose',mandala:'Lotus mandala',vesica:'Vesica piscis',crown:'Radial inlay',orbit:'Tangent circles',harmonic:'Harmonic curves',partition:'Recursive partitions',polygon:'Nested polygons'}
+function make(tag,text){
+ const el=document.createElement(tag)
+ if(text!=null)el.textContent=text
+ return el
+}
+function button(text,click,tip){
+ const b=make('button',text)
+ b.onclick=click
+ if(tip){b.title=tip;b.setAttribute('aria-label',tip)}
+ return b
+}
+function settings(options={}){
+ return {...config.defaults,plate:{family:'rosette',depth:3,phase:15,weight:5,ratio:'1:1'},tone:0,opacity:1,finish:'flat',...options}
+}
+const pigment=(palette='Verdigris')=>({kind:'pigment',opacity:.6,visible:true,settings:settings({palette,region:'image'})})
+const geometry=(plate,palette='Verdigris')=>({kind:'geometry',opacity:.72,visible:true,settings:settings({plate,palette})})
+const finish=(name='paper')=>({kind:'finish',visible:true,finish:name,opacity:.8})
+const inks=d=>d.palette==='Custom'?d.colors:config.palettes[d.palette]
+function print(action,layers=stack,extra={}){
+ return api('print',{action,layers,file:x.file,hash:x.hash,...extra},['preview','thumb','download'].includes(action))
+}
+function snapshot(){
+ undo.push(structuredClone({stack,selected}))
+ if(undo.length>48)undo.shift()
+ $('undo').disabled=false
+}
+function mutate(fn){
+ snapshot();fn();refresh()
+}
+function append(...items){
+ if(stack.length+items.length>10)return fail('A print holds up to ten layers.')
+ mutate(()=>{stack.push(...structuredClone(items));selected=stack.length-1})
+}
+function studyLink(file=x.file){
+ const args=new URLSearchParams({image:file})
+ if(!stack.length&&(x.printLayers||x.construction))args.set('flat','1')
+ if(stack.length){args.set('layers',JSON.stringify(stack));args.set('select',selected)}
+ return 'print.html?'+args
+}
+function wipe(){
+ const amount=+$('wipe').value
+ $('sourceTag').hidden=$('line').hidden=!amount
+ $('printTag').hidden=amount===100
+ $('line').style.left=amount+'%'
+ $('after').style.clipPath='inset(0 0 0 '+amount+'%)'
+ $('compare').textContent=amount?'Full print':'Compare'
+}
+$('wipe').oninput=wipe
+$('compare').onclick=()=>{$('wipe').value=+$('wipe').value?0:50;wipe()}
+function update(){
+ $('error').textContent=''
+ history.replaceState(null,'',studyLink())
+ const ticket=++revision
+ clearTimeout(timer)
+ closeProofs()
+ const original=!stack.some(l=>l.visible&&l.opacity>0)
+ for(const id of ['save','evolve'])$(id).disabled=original||space.readonly
+ $('download').disabled=original
+ $('wipe').hidden=$('compare').hidden=$('after').hidden=original
+ $('printTag').hidden=original
+ if(original){
+  $('wipe').value=0;wipe();$('printTag').hidden=true
+  $('status').textContent='Original image · no effects'
+  return
+ }
+ wipe()
+ $('status').textContent='Updating preview…'
+ timer=setTimeout(async()=>{
+  try{
+   const blob=await print('preview')
+   if(ticket!==revision)return
+   if(previewUrl)URL.revokeObjectURL(previewUrl)
+   $('after').src=previewUrl=URL.createObjectURL(blob)
+   $('status').textContent='Preview · '+stack.filter(l=>l.visible).length+' visible'
+  }catch(e){if(ticket===revision){fail(e);$('status').textContent='Preview failed'}}
+ },120)
+}
+function layerName(l){
+ if(l.kind==='geometry')return names[l.settings.plate.family]||'Geometry'
+ if(l.kind==='construction')return 'Construction · '+l.figures.length+(l.figures.length===1?' figure':' figures')
+ if(l.kind==='finish')return title(l.finish)+' finish'
+ return l.settings.palette+' pigment'
+}
+function stackList(){
+ $('stack').replaceChildren()
+ $('intro').hidden=!!stack.length
+ $('sheetCount').textContent=stack.length+' / 10'
+ for(const b of $('addTools').children)b.disabled=stack.length>=10
+ for(let i=stack.length-1;i>=0;i--){
+  const l=stack[i],name=layerName(l),row=make('div')
+  row.classList.toggle('chosen',i===selected)
+  row.classList.toggle('off',!l.visible)
+  const pick=button('',()=>{selected=i;refresh()})
+  pick.className='selectLayer'
+  pick.setAttribute('aria-pressed',i===selected)
+  const icon=make('span',l.kind==='construction'?'✧':l.kind==='finish'?'▧':'')
+  icon.className='markLayer'
+  if(l.settings)icon.style.background='linear-gradient(135deg,'+inks(l.settings).join(',')+')'
+  pick.append(icon,make('span',name))
+  const toggle=button(l.visible?'◉':'○',()=>mutate(()=>{l.visible=!l.visible;selected=i}),(l.visible?'Hide ':'Show ')+name)
+  function move(delta){
+   const b=button(delta>0?'↑':'↓',()=>mutate(()=>{
+    stack.splice(i,1);stack.splice(i+delta,0,l);selected=i+delta
+   }),'Move '+name+(delta>0?' up':' down'))
+   b.disabled=!stack[i+delta]
+   return b
+  }
+  row.append(toggle,pick,move(1),move(-1))
+  $('stack').append(row)
+ }
+}
+function range(parent,label,obj,key,min,max,step,scale=1){
+ const line=make('label',label),out=make('output'),input=make('input')
+ Object.assign(input,{type:'range',min,max,step,value:obj[key]*scale})
+ const read=()=>out.value=input.value+(scale===100?'%':'')
+ input.oninput=()=>{
+  if(!input.dirty){snapshot();input.dirty=true}
+  obj[key]=input.valueAsNumber/scale;read();update()
+ }
+ input.onchange=()=>input.dirty=false
+ read();line.append(out,input);parent.append(line)
+}
+function choose(parent,label,obj,key,values){
+ const line=make('label',label),select=make('select')
+ for(const v of values)select.add(new Option(title(v),v))
+ select.value=obj[key]
+ select.onchange=()=>mutate(()=>{obj[key]=select.value})
+ line.append(select);parent.append(line)
+}
+function setColors(colors,hash){
+ mutate(()=>{
+  const d=layer().settings
+  d.palette='Custom';d.colors=colors.slice()
+  if(hash)d.sample=hash
+  else delete d.sample
+ })
+}
+function swatches(){
+ const d=layer().settings
+ $('palette').value=d.palette
+ const colors=inks(d)
+ lab.preview(colors)
+ $('swatches').replaceChildren()
+ colors.forEach((color,i)=>{
+  const c=make('input');c.type='color';c.value=color;c.ariaLabel='Pigment '+(i+1)
+  c.onchange=()=>{const next=colors.slice();next[i]=c.value;setColors(next)}
+  $('swatches').append(c)
+ })
+}
+let figure=0
+function controls(){
+ const l=layer(),panel=$('adjustments')
+ $('controls').hidden=!l
+ if(!l)return
+ panel.replaceChildren()
+ $('layerTitle').textContent=title(l.kind)+' · '+(selected+1)
+ $('inkTools').hidden=!l.settings
+ if(l.settings)swatches()
+ range(panel,'Layer opacity',l,'opacity',0,100,1,100)
+ const axes=[]
+ if(l.kind==='finish')choose(panel,'Surface',l,'finish',config.axes.finish)
+ if(l.kind==='construction'){
+  panel.append(button('Edit drawing ↗',()=>picker('construction',true)))
+  if(figure>=l.figures.length)figure=0
+  const list=make('select')
+  list.ariaLabel='Figure to vary'
+  l.figures.forEach((f,i)=>list.add(new Option('Figure '+(i+1)+' · '+f.kind,i,false,i===figure)))
+  list.onchange=()=>{figure=+list.value;closeProofs();controls()}
+  panel.append(list)
+  const f=l.figures[figure]
+  if(['polygon','star'].includes(f.kind))axes.push('sides')
+  axes.push('radius','ink')
+  if(f.kind!=='circle')axes.push('turn')
+ }
+ if(l.kind==='geometry'){
+  const d=l.settings,g=d.plate
+  panel.append(button('Change geometry ↗',()=>picker('geometry',true)),make('p',layerName(l)+' · '+g.ratio+' · depth '+g.depth+(g.layer?' · '+g.layer:'')))
+  choose(panel,'Coverage',d,'region',['shape','edges','outside','whole','plate'])
+  if(d.region!=='plate')choose(panel,'Blend',d,'blend',config.axes.blend)
+  const more=make('details');more.append(make('summary','Alignment and print settings'))
+  range(more,'Scale',d,'scale',25,200,1,100)
+  range(more,'Angle',d,'angle',-180,180,1)
+  for(const [k,name] of [['dx','Horizontal'],['dy','Vertical']])range(more,name,d,k,-384,384,1)
+  if(d.region!=='plate'){
+   range(more,'Tint underneath',d,'tone',0,100,1,100)
+   range(more,'Pattern strength',d,'opacity',0,100,1,100)
+  }
+  choose(more,'Plate finish',d,'finish',config.axes.finish)
+  panel.append(more)
+  axes.push('depth','phase','weight')
+  if(d.region!=='plate')axes.push('blend')
+ }
+ if(l.settings)axes.push('hue','temperature','saturation','balance','palette')
+ axes.push('opacity')
+ if(l.kind==='finish')axes.push('finish')
+ $('axis').replaceChildren()
+ for(const key of axes)$('axis').add(new Option(title(key),key))
+ $('show').disabled=!l.visible
+ $('show').textContent=l.visible?'Preview variations':'Hidden layer'
+}
+function refresh(){
+ figure=0
+ stackList();controls();update()
+}
+$('remove').onclick=()=>mutate(()=>{stack.splice(selected,1);selected=Math.min(selected,stack.length-1)})
+$('undo').onclick=()=>{
+ const prior=undo.pop()
+ stack=prior.stack;selected=prior.selected
+ $('undo').disabled=!undo.length;refresh()
+}
+$('reset').onclick=()=>mutate(()=>{stack=structuredClone(initial);selected=stack.length-1})
+$('pigment').onclick=()=>append(pigment())
+$('finish').onclick=()=>append(finish())
+$('palette').onchange=()=>mutate(()=>{
+ const d=layer().settings
+ d.colors=inks(d).slice();d.palette=$('palette').value;delete d.sample
+})
+async function sampleImage(item){
+ const active=layer(),im=new Image()
+ im.src=item.file;await im.decode()
+ if(layer()===active)setColors(Palettes.sample(im).colors,item.hash)
+}
+$('extract').onclick=()=>sampleImage(x)
+$('sample').onclick=async()=>{
+ const url=prompt('Paste a local field image URL')
+ if(!url)return
+ const result=await resolve(url)
+ if(!result.image)throw Error('Choose an individual image.')
+ await sampleImage(result.image)
+}
+
+let editing,background
+function picker(kind,replace=false){
+ const old=replace?layer():null
+ editing={kind,old}
+ const args=new URLSearchParams({printPicker:1,image:x.file,run:x.k})
+ if(kind==='geometry'){
+  args.set('family',old?.settings.plate.family||'mandala')
+  args.set('view','palette')
+  args.set('size','2')
+  const paint=old?.settings||stack.slice().reverse().find(l=>l.visible&&l.settings)?.settings
+  if(paint)args.set('colors',JSON.stringify(inks(paint)))
+ }
+ $('pickerTitle').textContent=kind==='geometry'?'Choose geometry':'Draw on this print'
+ $('pickerFrame').contentWindow.location.replace(kind+'.html?'+args)
+ $('picker').showModal()
+}
+$('geometry').onclick=()=>picker('geometry')
+$('construction').onclick=()=>picker('construction')
+$('cancelPicker').onclick=()=>$('picker').close()
+$('picker').onclose=()=>{
+ editing=null
+ $('pickerFrame').contentWindow.location.replace('about:blank')
+ if(background)URL.revokeObjectURL(background)
+ background=null
+}
+window.addEventListener('message',async e=>{
+ const child=$('pickerFrame').contentWindow
+ if(e.origin!==location.origin||e.source!==child||!editing||!$('picker').open)return
+ const msg=e.data,session=editing
+ if(msg?.close){$('picker').close();return}
+ const {kind,old}=session
+ if(kind==='construction'&&msg?.type==='drawingReady'){
+  const below=old?stack.slice(0,selected):stack
+  const blob=below.length?await print('preview',below):null
+  if(editing!==session)return
+  background=blob?URL.createObjectURL(blob):null
+  child.postMessage({type:'drawingInput',background:background||x.file,figures:old?.figures},location.origin)
+  return
+ }
+ if(msg?.type!==kind)return
+ const item=old?structuredClone(old):kind==='geometry'?geometry(msg.plate):{kind,visible:true,opacity:1}
+ if(kind==='geometry'){
+  item.settings.plate=msg.plate
+  if(msg.colors){
+   Object.assign(item.settings,{palette:'Custom',colors:msg.colors})
+   if(msg.sample)item.settings.sample=msg.sample
+   else delete item.settings.sample
+  }
+ }else item.figures=msg.figures
+ $('picker').close()
+ if(old)mutate(()=>{stack[selected]=item})
+ else append(item)
+})
+function variation(){
+ return {index:selected,axis:$('axis').value,figure}
+}
+function closeProofs(){
+ proofRevision++
+ $('fieldPanel').hidden=true
+ $('proofGrid').replaceChildren()
+}
+$('hideField').onclick=closeProofs
+$('axis').onchange=closeProofs
+$('show').onclick=async()=>{
+ const ticket=++proofRevision,params=variation()
+ $('fieldPanel').hidden=false
+ $('proofGrid').replaceChildren()
+ $('saveGrid').disabled=true
+ $('legend').textContent='Rendering previews…'
+ $('fieldPanel').scrollIntoView({block:'nearest'})
+ let variants
+ try{({variants}=await print('variations',stack,params))}
+ catch(e){if(ticket===proofRevision)$('legend').textContent=e.message;return}
+ if(ticket!==proofRevision)return
+ $('legend').textContent='Varying '+params.axis+' on '+layerName(layer())+'. Other layers stay fixed. Tap a tile to use it.'
+ for(const [i,item] of variants.entries()){
+  const b=button('',()=>mutate(()=>{stack[selected]=item.layer}))
+  const im=new Image();im.src='data:image/png;base64,'+item.proof;im.alt=item.value
+  b.append(im,make('span',i?item.value:'Base'))
+  $('proofGrid').append(b)
+ }
+ $('saveGrid').disabled=!!space.readonly
+ $('saveGrid').textContent='Save field of '+variants.length
+ $('fieldPanel').scrollIntoView({block:'nearest'})
+}
+async function save(action,evolve=false){
+ if(busy)return
+ busy=true
+ $('printEditor').inert=true
+ $('status').textContent='Saving print…'
+ try{
+  const record=await print(action,stack,action==='field'?variation():{})
+  location.assign(record.url+(evolve?'&branch=1':''))
+ }catch(e){
+  busy=false;$('printEditor').inert=false;$('status').textContent='Save failed';fail(e)
+ }
+}
+$('save').onclick=()=>save('save')
+$('saveGrid').onclick=()=>save('field')
+$('evolve').onclick=()=>save('save',true)
+$('copy').onclick=async()=>{
+ await navigator.clipboard.writeText(location.href)
+ $('copy').textContent='Copied'
+ setTimeout(()=>$('copy').textContent='Copy study URL',1800)
+}
+$('download').onclick=async()=>{
+ const blob=await print('download'),link=make('a')
+ link.href=URL.createObjectURL(blob);link.download='layered-print.png';link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+}
+function suggestions(){
+ const recipes=[
+  ['Cyanotype · paper',[pigment('Cyanotype'),finish()]],
+  ['Verdigris · mandala',[geometry({family:'mandala',ratio:'3:2',depth:4,phase:15,weight:6})]],
+  ['Garnet · etched rose',[geometry({family:'rosette',ratio:'1:1',depth:3,phase:0,weight:6},'Garnet'),finish('etched')]],
+  ['Gold · compass',[{kind:'construction',visible:true,opacity:1,figures:[{kind:'circle',x:.5,y:.5,radius:.41,turn:0,sides:6,ink:'gold',weight:2,opacity:.9},{kind:'polygon',x:.5,y:.5,radius:.41,turn:0,sides:7,ink:'gold',weight:2,opacity:.9}]}]]
+ ]
+ for(const [name,items] of recipes){
+  const b=button('',()=>{append(...items);$('stage').scrollIntoView({block:'start'})})
+  const im=new Image();im.alt=name
+  b.append(im,make('span',name));$('recipes').append(b)
+  print('thumb',items).then(blob=>{im.src=URL.createObjectURL(blob)}).catch(()=>b.remove())
+ }
+}
 async function init(){
  if(!q.get('image')&&!q.has('plate')&&!q.has('settings'))return startPrint()
  $('closePrint').hidden=false
  config=await (await studioFetch('/api/print')).json()
- // A geometry-only print needs a studio record for its branch defaults.
  const input=q.get('image')||catalogGroups()[0]?.[1][0].file
- if(!input)throw Error('Choose a source image from the Print room to begin.')
- ref=await resolve(field(input))
+ if(!input)throw Error('Choose a source image first.')
+ const ref=await resolve(field(input))
+ let study
  x=ref.image
- const j=ref.lineage.at(-1)
- let inherited=x.plate
- if(!inherited&&j?.parent)inherited=(await resolve(field(j.parent))).image.plate
- const g=q.has('plate')?JSON.parse(q.get('plate')):inherited||{family:'crown',depth:3,phase:15,ratio:'5:4',weight:5}
- d={...config.defaults,plate:g,...JSON.parse(q.get('settings')||'{}')}
- if(q.has('plate'))d.plate=g
- if(!q.has('settings')&&q.has('plate'))d.region='plate'
- lab=Palettes.mount({root:$('paletteLab'),image:()=>x,presets:config.palettes,startFree:d.region==='plate',
-  apply:(colors,hash)=>{custom=colors.slice();sample=hash;setPalette('Custom');update()}})
- initial=structuredClone(d)
- custom=(d.colors||config.palettes[d.palette]).slice();sample=d.sample
- $('base').src=x.file;$('back').href=field(x.file,x.k)+'&run='+encodeURIComponent(x.k)
- if(j?.parent)figure(x.params.noise_kind==='geometry'?'Recipe parent':'Parent',j.parent)
- figure('Geometry',null,'platePic')
- if(x.aux)figure(x.params.noise_kind==='geometry'?'Noise preview':'Auxiliary',x.aux)
- figure(x.params.mix!=null?'Mix '+Math.round(x.params.mix*100)+'%':'Source',x.file)
- for(const k of ['palette','blend','finish']){
-  for(const v of config.axes[k])$(k).add(new Option(v,v))
+ if(q.has('layers')){
+  stack=(await resolve(location.href)).printLayers
+ }else if(q.has('settings')||q.has('plate')){
+  const d=settings({...config.defaults,...JSON.parse(q.get('settings')||'{}')})
+  if(q.has('plate'))d.plate=JSON.parse(q.get('plate'))
+  if(!q.has('settings'))d.region='plate'
+  stack=[{kind:d.region==='image'?'pigment':'geometry',settings:d,opacity:d.region==='image'?d.tone:1,visible:true}]
+ }else if(!q.has('flat')&&(x.printLayers||x.construction)){
+  if(x.printLayers)study=ref.lineage.at(-1)
+  stack=x.printLayers||[{kind:'construction',visible:true,opacity:1,figures:x.construction}]
+  x=(await resolve(field(ref.lineage.at(-1).parent))).image
  }
- $('palette').add(new Option('Custom','Custom'))
- for(const [name,colors] of Object.entries(config.palettes)){
-  const b=document.createElement('button')
-  b.title=name;b.setAttribute('aria-label',name)
-  for(const color of colors){
-   const swatch=document.createElement('i')
-   swatch.style.backgroundColor=color;b.append(swatch)
-  }
-  b.onclick=()=>{setPalette(name);update()}
-  $('pigments').append(b)
- }
- for(let n=0;n<5;n++){
-  const input=document.createElement('input');input.type='color';input.title='Pigment '+(n+1)
-  input.setAttribute('aria-label',input.title)
-  input.oninput=()=>{custom=(d.colors||config.palettes[d.palette]).slice();custom[n]=input.value;sample=null;setPalette('Custom');update()}
-  $('swatches').append(input)
- }
- for(const k of ['blend','finish','region'])$(k).onchange=()=>{d[k]=$(k).value;update()}
- $('palette').onchange=()=>{setPalette($('palette').value);update()}
- $('part').onchange=()=>{if($('part').value)d.plate.layer=$('part').value;else delete d.plate.layer;update()}
- const siblings=(await resolve(field(null,x.k))).images
- if(j&&['mix','denoise'].includes(j.axis)&&siblings.length>1){
-  const idx=siblings.findIndex(v=>v.file===x.file)
-  const first=Math.floor(idx/j.values.length)*j.values.length
-  sourceRows=siblings.slice(first,first+j.values.length)
-  if(sourceRows.length>12)sourceRows=Array.from({length:12},(_,i)=>sourceRows[Math.round(i*(sourceRows.length-1)/11)])
-  const axis=j.axis==='mix'?'Noise mix':'Denoise'
-  config.axes.source=sourceRows.map((v,i)=>(i+1)+' · '+Math.round(v.params[j.axis]*1000)/10+'%')
-  $('row').add(new Option(axis+' down','source'))
- }
- if(['blend','finish','opacity','source'].includes(q.get('row'))&&config.axes[q.get('row')])$('row').value=q.get('row')
- $('row').onchange=update
- range('tone','Recolor source','tint',0,1,.01)
- range('opacity','Layer opacity','fade',0,1,.01)
- range('scale','Scale','move',.25,2,.01)
- range('angle','Rotation','move',-180,180,1)
- range('dx','Horizontal','move',-384,384,1)
- range('dy','Vertical','move',-384,384,1)
+ initial=structuredClone(stack)
+ selected=q.has('select')&&stack[+q.get('select')]?+q.get('select'):(study?.index??stack.length-1)
+ $('base').src=$('originalThumb').src=x.file
+ await $('base').decode()
+ $('stage').style.setProperty('--ratio',$('base').naturalWidth/$('base').naturalHeight)
+ $('back').href=field(input)+'&run='+encodeURIComponent(ref.run)
+ lab=Palettes.mount({root:$('paletteLab'),image:()=>x,presets:config.palettes,apply:setColors})
+ for(const name of [...config.axes.palette,'Custom'])$('palette').add(new Option(name,name))
  $('studyTools').hidden=$('printEditor').hidden=false
- update()
- if($('row').value==='source'){
-  $('show').click()
-  if(q.has('matrix'))$('palettes').scrollIntoView()
+ refresh()
+ if(study?.variation){
+  figure=study.figure||0
+  controls()
+  if([...$('axis').options].some(o=>o.value===study.variation))$('axis').value=study.variation
  }
- $('siblings').hidden=siblings.length<2
- for(const item of siblings){
-  const b=document.createElement('button'),im=new Image()
-  im.loading='lazy';im.src=item.thumb||item.file
+ suggestions()
+ const peers=(await resolve(field(null,x.k))).images
+ $('siblings').hidden=peers.length<2
+ for(const item of peers){
+  const b=button('',()=>location.assign(studyLink(item.file)))
+  const im=new Image()
+  im.loading='lazy';im.src=item.thumb||item.file;im.alt=item.file.split('/').pop()
   b.setAttribute('aria-current',item.file===x.file)
-  const label=j?[j.rowAxis,j.axis].filter(Boolean).map(k=>k+' '+item.params[k]).join(' · '):item.file.split('/').pop()
-  b.append(im,document.createTextNode(label))
-  b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('image',item.file);location.href=u}
-  $('variants').append(b)
+  b.append(im);$('variants').append(b)
  }
 }
 init()
