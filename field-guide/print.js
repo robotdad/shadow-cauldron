@@ -17,14 +17,15 @@ function catalogGroups(){
 }
 async function startPrint(){
  $('printStart').hidden=false
+ if(q.has('choose'))document.querySelector('#printStart h2').textContent='Choose an image for this pattern'
  const response=await studioFetch('/api/fields')
  if(!response.ok)throw Error('Could not load fields. Reload to try again.')
  const jobs=await response.json()
- const groups=jobs.filter(j=>j.images.length).map(j=>[j.id,j.images,j.story?.title||[j.mode,j.axis].filter(Boolean).join(' · ')])
+ const groups=jobs.filter(j=>j.images.length).map(j=>[j.id,j.images,j.story?.title||j.prompt?.slice(0,45)||(j.mode==='layers'?'Print · '+(j.variation||'layers'):'')||[j.mode,j.axis].filter(Boolean).join(' · ')])
  for(const [id,items] of catalogGroups())groups.push([id,items,id])
  const entries=[]
  for(const [key,items,title] of groups){
-  const name=title===key?title:title+' · '+key.slice(-5)
+  const name=title.replaceAll('printLayer','layer variations').replaceAll('_',' ')
   $('sourceField').add(new Option(name+' ('+items.length+')',key))
   items.forEach((item,i)=>{
    const label=name+' / '+(i+1)
@@ -38,7 +39,9 @@ async function startPrint(){
  function more(){
   for(const {item,label} of matches.slice(shown,shown+48)){
    const a=document.createElement('a'),img=new Image()
-   a.href='print.html?'+new URLSearchParams({image:item.file})
+   const args=new URLSearchParams({image:item.file})
+   if(q.has('choose'))args.set('settings',q.get('settings'))
+   a.href='print.html?'+args
    img.loading='lazy';img.src=item.thumb||item.file
    img.alt=a.title=label
    a.append(img);$('printSources').append(a)
@@ -415,7 +418,7 @@ function suggestions(){
  }
 }
 async function init(){
- if(!q.get('image')&&!q.has('plate')&&!q.has('settings'))return startPrint()
+ if(!q.get('image')&&(q.has('choose')||!q.has('plate')&&!q.has('settings')))return startPrint()
  $('closePrint').hidden=false
  config=await (await studioFetch('/api/print')).json()
  const input=q.get('image')||catalogGroups()[0]?.[1][0].file
@@ -440,6 +443,7 @@ async function init(){
  $('base').src=$('originalThumb').src=x.file
  await $('base').decode()
  $('stage').style.setProperty('--ratio',$('base').naturalWidth/$('base').naturalHeight)
+ $('back').textContent='← Source image'
  $('back').href=field(input)+'&run='+encodeURIComponent(ref.run)
  lab=Palettes.mount({root:$('paletteLab'),image:()=>x,presets:config.palettes,apply:setColors})
  for(const name of [...config.axes.palette,'Custom'])$('palette').add(new Option(name,name))

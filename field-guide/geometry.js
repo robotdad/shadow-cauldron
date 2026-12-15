@@ -16,6 +16,7 @@ let family=Object.hasOwn(terms,q.get('family'))?q.get('family'):'rosette',locked
 const origin=q.get('image')
 if(origin&&origin.startsWith('../runs/')&&origin.endsWith('.png')){
  $('pin').hidden=false;$('pin').src=origin;$('origin').textContent='Selected image'
+ $('back').textContent='← Source image'
  $('back').href='field.html?'+new URLSearchParams({run:q.get('run'),image:origin})
 }
 for(const [key,[title,min,max,value]] of Object.entries(ranges)){
@@ -224,6 +225,9 @@ if(printPicker){
 }
 $('printRoom').hidden=parent!==window&&!printPicker
 $('printRoom').textContent=printPicker?'Use in print':q.has('print')?'Return to print':'Print room'
+if(!printPicker&&!prior){
+ $('printRoom').textContent=origin?'Layer on image':'Layer on an image…'
+}
 $('printRoom').onclick=()=>{
  if(printPicker){
   parent.postMessage({type:'geometry',plate:current,colors:painted()?colors:null,sample},location.origin)
@@ -237,6 +241,11 @@ $('printRoom').onclick=()=>{
   else delete settings.sample
   args.set('settings',JSON.stringify(settings))
  }else if(prior)args.set('settings',q.get('print'))
+ if(!prior){
+  const settings=painted()?paletteSettings(current):{plate:current}
+  args.set('settings',JSON.stringify({...settings,region:'shape',tone:0,opacity:.75,finish:'flat'}))
+  if(!origin)args.set('choose','1')
+ }
  location.href='print.html?'+args
 }
 render()

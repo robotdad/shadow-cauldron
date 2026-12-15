@@ -79,13 +79,14 @@ function render(){
  if($('viewport').dataset.run!==exact){
   $('viewport').dataset.run=exact
   if(samplerMatrix){
-   $('axisKey').checked=true
+   $('axisKey').checked=innerWidth>=700
    $('axisKey').onchange?.()
   }
   $('viewport').classList.remove('zoom')
   $('zoom').textContent='Zoom'
   $('viewport').scrollLeft=0
  }
+ if(!job&&!manualSize){$('size').value=innerWidth<700?3:5;$('size').oninput()}
  if(job?.rowAxis){
  $('size').value=job.values.length
  $('size').oninput()
@@ -136,7 +137,7 @@ function describePlate(x){
  const p=x.params,g=x.plate,d=x.printSettings
  const color=jobs.get(x.k)?.mode==='color'?jobs.get(x.k):null
  $('medium').textContent=x.printLayers?'Layered print':color?'Color field':d?'Pigment print':x.snapshot?'Shared by '+jobs.get(x.k).author:x.starter?'Geometry':x.imported?'Reference edit':'SDXL study'
- const details=color?[[axes[color.axis],p[color.axis]+(color.axis==='hue'?'°':'%')],['Surface',d.region==='image'?'Image':d.region==='plate'?g.family:'Print'],['Palette',p[color.axis]===0?'Base':'Variation']]:
+ const details=x.printLayers?[['Layers',x.printLayers.length],['Varying',jobs.get(x.k)?.variation?x.printLayers[jobs.get(x.k).index].kind:'None']]:color?[[axes[color.axis],p[color.axis]+(color.axis==='hue'?'°':'%')],['Surface',d.region==='image'?'Image':d.region==='plate'?g.family:'Print'],['Palette',p[color.axis]===0?'Base':'Variation']]:
  d?[['Palette',d.palette],['Finish',d.finish],['Layer',d.region==='plate'?'Plate':d.blend]]:
  (x.starter&&g)?[['Shape',g.family],['Ratio',g.ratio],['Depth',g.depth]]:
  x.imported?[['Width',p.width],['Height',p.height]]:[['Steps',p.steps],['Guidance',p.cfg],['Seed',p.seed]]
@@ -146,7 +147,7 @@ function describePlate(x){
   const unit=document.createElement('div'),key=document.createElement('small'),v=document.createElement('span')
   key.textContent=label;v.textContent=value;unit.append(key,v);$('measures').append(unit)
  }
- $('parameters').querySelector('summary').textContent=d?'Print details':'Generation details'
+ $('parameters').querySelector('summary').textContent=x.printLayers||d?'Print details':'Generation details'
  const strip=$('neighbors')
  const restoreFocus=strip.contains(document.activeElement)
  strip.replaceChildren()
@@ -166,8 +167,12 @@ function inspect(n){
  cur=(n+view.length)%view.length
  const x=view[cur]
  describePlate(x);rememberImage(x);detailLinks(x);$('photo').src=x.file;$('place').textContent=(cur+1)+' / '+view.length
- $('title').textContent=jobs.has(x.k)?pathLabel(jobs.get(x.k),x):title(x.k);$('prompt').textContent=(x.imported?'Suggested SDXL prompt · ':'')+x.prompt
+ const job=jobs.get(x.k)
+ const caption=job?pathLabel(job,x):title(x.k)
+ $('title').textContent=job?.mode==='prompt'?'Explore this image':caption
+ $('prompt').textContent=(x.imported?'Suggested SDXL prompt · ':'')+x.prompt
  $('facts').replaceChildren()
+ if(job?.mode==='prompt')$('medium').textContent=caption
  for(const [k,v] of [['model',x.model],...(x.negative?[['negative prompt',x.negative]]:[]),...settings(x)]){
  const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('facts').append(dt,dd)}
  $('record').href=x.meta;$('input').hidden=!x.aux;$('input').href=x.aux||'';$('grid').href='../runs/round-02-main/'+x.k+'/index.html'

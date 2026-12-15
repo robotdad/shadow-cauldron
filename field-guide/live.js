@@ -7,7 +7,7 @@ const active=j=>j&&['queued','running','stopping'].includes(j.status)
 const total=j=>j.values.length*(j.rowValues?.length||1)
 const axisTitle=j=>j.mode==='layers'?(j.variation?'Print · layer '+(j.index+1)+' · '+j.variation:'Layered print'):j.mode==='snapshot'?'Shared by '+j.author:j.mode==='import'?j.story.title+' · Imagegen':(j.mode&&j.mode!=='replay'?j.mode+' · ':'')+(j.rowAxis?axes[j.rowAxis]+' × '+axes[j.axis]:axes[j.axis])
 const cellLabel=(j,n)=>[j.rowAxis?j.rowValues[Math.floor(n/j.values.length)]:null,j.values[n%j.values.length]].filter(v=>v!=null).join(' / ')
-const pathLabel=(j,x)=>j.mode==='snapshot'?'Shared by '+j.author+' · '+x.params.position:j.mode==='print'?[x.params.palette,x.params.finish,...(x.printSettings?.region==='plate'?['Geometry alone']:[x.params.blend,Math.round(100*x.params.opacity)+'% opacity'])].join(' · '):j.mode==='import'?j.story.title:[j.rowAxis,j.axis].filter(Boolean).map(k=>axes[k]+' '+x.params[k]).join(' × ')
+const pathLabel=(j,x)=>j.mode==='layers'?(j.variation?j.variation[0].toUpperCase()+j.variation.slice(1)+' · '+x.params.printLayer:'Layered print'):j.mode==='snapshot'?'Shared by '+j.author+' · '+x.params.position:j.mode==='print'?[x.params.palette,x.params.finish,...(x.printSettings?.region==='plate'?['Geometry alone']:[x.params.blend,Math.round(100*x.params.opacity)+'% opacity'])].join(' · '):j.mode==='import'?j.story.title:[j.rowAxis,j.axis].filter(Boolean).map(k=>axes[k]+' '+String(x.params[k]).replaceAll('_',' ')).join(' × ')
 const liveTitle=k=>jobs.get(k)?.mode==='import'?'Imagegen reference edit':jobs.has(k)?axisTitle(jobs.get(k))+' · '+k.slice(-5):''
 let manualSize=false
 $('size').addEventListener('input',()=>manualSize=true)
@@ -81,9 +81,31 @@ function enter(k,push=true){
  if(push)history.pushState(null,'',location.pathname+(k?'?run='+encodeURIComponent(k):''))
  exact=k;filters(k);show('browse');window.scrollTo(0,0)
 }
-window.onpopstate=()=>enter(new URLSearchParams(location.search).get('run')||'',false)
+window.onpopstate=()=>{
+ const q=new URLSearchParams(location.search)
+ for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
+ const savedView=history.state
+ if(savedView?.gallery){
+  exact=savedView.exact
+  $('family').value=savedView.family;$('subject').value=savedView.subject
+  show(savedView.page)
+ }else enter(q.get('run')||'',false)
+ const i=view.findIndex(x=>x.file===q.get('image'))
+ if(i>=0)inspect(i)
+}
 function trail(){
  const el=$('trail');el.replaceChildren()
+ const place=$('fieldPlace'),current=jobs.get(exact)
+ place.replaceChildren()
+ if(exact){
+  const name=document.createElement('strong')
+  name.textContent=current?(current.mode==='prompt'?current.prompt.slice(0,65):axisTitle(current)):title(exact)
+  place.append(name)
+  if(current?.parent)action(place,'← Source image',()=>{enter(current.parentRun);inspect(view.findIndex(x=>x.file===current.parent))})
+ }else place.append(page==='saved'?'Starred in this browser':'Open an image to draw, recolor or make variations.')
+ const promptLink=document.createElement('a')
+ promptLink.href='studio.html?new';promptLink.textContent='＋ From a prompt'
+ if(!space.readonly&&live)place.append(promptLink)
  if(!live){
  const a=document.createElement('a');a.href=liveURL+location.search;a.textContent='Open live field to generate ↗';el.append(a);return
  }
@@ -174,9 +196,9 @@ function detailLinks(x){
  b.onclick=async()=>{await copyURL(imageURL(x));b.textContent='Link copied'}
  }
  $('grid').hidden=jobs.has(x.k)||!!x.starter
- $('branch').textContent=live?(pendingPlate?'Use selected geometry':'Generate field'):'Follow-up'
+ $('branch').textContent=live?(pendingPlate?'Use selected geometry':'Make variations'):'Follow-up'
  $('replayField').hidden=!live||!!x.imported||!!pendingPlate
- for(const id of ['recipeLink','geometryLink','printLink','constructLink','copyImage'])$(id).hidden=!live
+ for(const id of ['recipeLink','colorLink','geometryLink','printLink','constructLink','copyImage'])$(id).hidden=!live
  if(!live){
  action(box,'Draft offline',()=>editPlan(cur))
  const a=document.createElement('a');a.href=liveURL+'?run='+x.k+'&image='+encodeURIComponent(x.file);a.textContent='Generate from this image ↗';box.append(a)
@@ -191,12 +213,10 @@ function detailLinks(x){
   const flat=document.createElement('a')
   flat.href=print.href+'&flat=1';flat.textContent='Use flattened print';box.append(flat)
  }else print.textContent='Print room'
- const color=document.createElement('a')
- color.textContent='Color field'
+ const color=$('colorLink')
  const input=x.printSettings?{image:jobs.get(x.k).parent,settings:JSON.stringify(x.printSettings)}:{image:x.file}
  if(jobs.get(x.k)?.mode==='color')input.axis=jobs.get(x.k).axis
  color.href='studio.html?'+new URLSearchParams({palettes:'1',...input})
- box.append(color)
  if(x.printSettings&&x.printSettings.region!=='image'){
  const edit=document.createElement('a');edit.textContent='Edit print'
  edit.href='print.html?'+new URLSearchParams({image:jobs.get(x.k).parent,settings:JSON.stringify(x.printSettings)});box.append(edit)
@@ -210,10 +230,11 @@ function branchFrom(n,initialMode='evolve'){
  if(!live){location.href=liveURL+'?run='+view[n].k+'&image='+encodeURIComponent(view[n].file)+'&branch=1';return}
  selected=view[n].imported?{...view[n],params:view[n].branchDefaults}:view[n]
  $('sample').src=selected.file
- $('base').textContent=title(selected.k)+' / '+selected.file.split('/').pop()
+ $('base').textContent='Your source image stays intact.'
  beginStudio(initialMode)
  $('draft').onclick=()=>{$('sweep').close();editPlan(n)}
  $('sweep').showModal();$('sweep').scrollTop=0
+ $('modes').querySelector('.active')?.focus({preventScroll:true})
 }
 const sequence=(n,f)=>Array.from({length:n},(_,i)=>f(i))
 const linear=(n,from,to)=>sequence(n,i=>+(from+(to-from)*i/(n-1)).toFixed(3))
@@ -223,9 +244,9 @@ function series(k,n){
  if(k==='platePhase')return linear(n,0,90)
  if(k==='plateWeight')return linear(n,2,30)
  if(geometryLabels[k])return geometrySeries(k,n)
- if(k==='denoise'&&mode!=='replay'&&n===6)return [.2,.35,.5,.65,.8,.95]
+ if(k==='denoise'&&mode!=='replay'&&n===8)return [.2,.3,.4,.5,.6,.7,.8,.95]
  if(choices[k])return choices[k].slice(0,n)
- if(k==='mix'&&mode==='seed'&&n===6)return [0,.05,.1,.15,.25,.4]
+ if(k==='mix'&&mode==='seed'&&n===8)return [0,.05,.1,.15,.2,.25,.32,.4]
  if(k==='steps')return comparisonSteps[n]||sequence(n,i=>2*(i+1))
  if(k==='seed')return sequence(n,i=>Math.min(p.seed,Number.MAX_SAFE_INTEGER-n)+i+1)
  if(k==='cfg')return n===16?linear(n,1,16):linear(n,1,18)
@@ -294,7 +315,7 @@ function changeAxis(){
  preset('32 seeds × 32 steps','steps',series('steps',32),'seed',series('seed',32))
  if(selected.params.noise_kind==='perlin')preset('Ghoul · 9 thresholds × 11 mixes','mix',linear(11,0,1),'threshold',[0,1,2,3,4,5,10,20,100])
  }
- const n=!row&&a==='seed'?64:mode!=='replay'&&!row?6:16
+ const n=row?4:8
  fill(series(a,n),row?series(row,n):[])
 }
 function fill(v,w){
@@ -320,9 +341,23 @@ function values(row=false){
  return $(row?'rowValues':'values').value.trim().split(/[,\s]+/).filter(Boolean).map(Number)
 }
 const limits={...geometryLimits,plateDepth:[1,10],platePhase:[0,360],plateWeight:[1,36],steps:[1,300],seed:[0,Number.MAX_SAFE_INTEGER],cfg:[0,20],mix:[0,1],threshold:[0,100],denoise:[.01,1]}
+function tune(open){
+ $('sweep').classList.toggle('simple',!open)
+ $('tuning').setAttribute('aria-expanded',open)
+ $('tuning').textContent=open?'Hide variation settings':'More variation settings'
+}
+$('tuning').onclick=()=>{
+ tune($('sweep').classList.contains('simple'))
+}
+const strengths={near:linear(8,.12,.4),range:[.2,.3,.4,.5,.6,.7,.8,.95],far:linear(8,.58,.98)}
+for(const b of $('quickChanges').querySelectorAll('button'))b.onclick=()=>{
+ $('axis').value='denoise';$('down').value=''
+ changeAxis();fill(strengths[b.dataset.change],[])
+}
 function count(){
  $('share').textContent='Copy draft URL'
  const a=$('axis').value,r=$('down').value,v=values(),w=values(true),n=v.length*(r?w.length:1)
+ for(const b of $('quickChanges').querySelectorAll('button'))b.setAttribute('aria-pressed',a==='denoise'&&!r&&v.join()===strengths[b.dataset.change].join())
  let error=''
  for(const [k,list] of [[a,v],[r,w]])if(k){
  const max=r?32:256
@@ -346,6 +381,7 @@ function count(){
    custom.disabled=true;$('compareSize').add(custom)
   }
  }else $('compareSize').selectedIndex=0
+ $('sweep').classList.toggle('customRange',!$('quickChanges').querySelector('[aria-pressed=true]'))
  const preview=$('preview');preview.replaceChildren()
  const text=document.createElement('b')
  text.textContent=error?'Check values':(r?w.length+' rows × '+v.length+' columns · ':'')+n+' images · roughly '+(seconds<60?Math.ceil(seconds)+' sec':Math.ceil(seconds/60)+' min')
@@ -411,7 +447,8 @@ async function boot(){
  }
  readLocal();pickPlate()
  const k=params.get('run')
- if(jobs.has(k)){exact=k;filters(k)}
+ const fromImage=lookup.get(params.get('image'))?.k
+ if(jobs.has(k)||(!k&&fromImage)){exact=k||fromImage;filters(exact)}
  show('browse')
  const n=view.findIndex(x=>x.file===params.get('image'));if(n>=0){inspect(n);if(params.has('draft')){
  try{

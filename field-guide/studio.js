@@ -52,7 +52,7 @@ async function home(){
  const full=query.has('library')
  el('home').hidden=false;el('table').hidden=el('recent').hidden=el('libraryLink').hidden=full
  el('ledger').classList.toggle('library',full)
- el('libraryIntro').hidden=!full
+ el('libraryIntro').hidden=false
  if(full)document.title='Incantations · Shadow Cauldron'
  const saved=library()
  const recipes=[...saved,...presets]
@@ -266,19 +266,22 @@ async function init(){
  jobs=await (await studioFetch('/api/fields')).json()
  images=[...jobs.flatMap(j=>j.images.map(x=>({...x,k:j.id}))),...Object.entries(studies).flatMap(([k,v])=>Array.isArray(v)?v.map(x=>({...x,k})):[])]
  if(query.has('palettes'))return paletteDesk()
- if(query.has('recipe')||query.has('edit'))await editor()
+ if(query.has('resume')&&!resumeDraft('recipe')){await home();tell('This draft is no longer in this tab. Open Incantations for saved recipes.');return}
+ if(query.has('recipe')||query.has('edit')||query.has('resume'))await editor()
  else await home()
 }
 
 async function editor(){
  document.title='Compose an incantation · Shadow Cauldron'
  const config=await (await studioFetch('/api/print')).json()
- const r=query.has('recipe')?JSON.parse(query.get('recipe')):structuredClone(presets[2])
+ const r=resumeDraft('recipe')||(query.has('recipe')?JSON.parse(query.get('recipe')):structuredClone(presets[2]))
+ el('editJump').onclick=()=>el('recipeName').scrollIntoView({block:'start'})
+ el('previewJump').onclick=()=>el('recipeProof').scrollIntoView({block:'start'})
  const d=r.settings
  if(query.has('plate'))d.plate=JSON.parse(query.get('plate'))
  const g=d.plate
  const original=query.get('image')||r.image
- const source=images.find(x=>x.file===original)||images.find(x=>x.k==='field-a49724ac05e7')||images[0]
+ const source=images.find(x=>x.file===original)||images.find(x=>x.starter)||images[0]
  if(query.has('edit')){
   r.name='Untitled incantation';r.evolve=false;r.seams=false
   if(original){d.region='shape';r.prompt=source.prompt}
@@ -331,20 +334,28 @@ async function editor(){
   el('model').hidden=!recipe.evolve
   el('coverage').textContent=(alone?'Only the drawing and pigment appear. The source supplies generation settings.':'The colored drawing blends with the selected source pixels.')+(single?'':' The preview shows one combination. The field varies both palette and finish.')
   el('fineTune').href=url('print',{image:x.file,settings:JSON.stringify(s)})
-  el('summary').textContent='This computer · CPU'+(recipe.evolve?'  /  Choose a print next to prepare SDXL.':'  /  Saves to Fields.')
+  el('summary').textContent=recipe.evolve?'Choose a print next to prepare AI variations.':'Saves a new result in Fields.'
   el('run').textContent=single?'Make one print':'Make '+count*4+' prints'
   el('results').hidden=true
   const revision=++version
   clearTimeout(timer)
   el('run').disabled=true
+  const status=el('renderStatus')
+  status.hidden=false;status.textContent='Preparing preview…'
   timer=setTimeout(async()=>{
-   const blob=await print('preview',recipe)
+   let blob
+   try{blob=await print('preview',recipe)}
+   catch(e){if(revision===version)status.textContent='Could not update the preview. '+e.message;return}
    if(revision!==version)return
    if(preview)URL.revokeObjectURL(preview)
    el('preview').src=preview=URL.createObjectURL(blob)
+   el('preview').hidden=false;status.hidden=true
    el('run').disabled=false
   },230)
  }
+ window.addEventListener('pagehide',()=>{
+  if(!el('editor').hidden)keepStudy('recipe',url('studio',{image:value('source')}),read())
+ })
  setupPicker(el('choose'),x=>{el('source').value=x.file;update()})
  el('editor').oninput=e=>{if(!['recipeName','notes','prompt'].includes(e.target.id))update()}
  el('saveRecipe').onclick=()=>{
@@ -491,12 +502,12 @@ function lightTable(){
     else display(set)
    }
    const branch=node('a','＋','make')
-   branch.title='Use in incantation';branch.setAttribute('aria-label',branch.title)
+   branch.title='Start a recipe with this image';branch.setAttribute('aria-label',branch.title)
    branch.href=url('studio',{edit:'new',image:x.file})
    frame.append(open,star,branch);wall.append(frame)
   }
   if(!set.length){
-   const link=node('a','Star images in Fields to keep them here ↗','empty')
+   const link=node('a','Open Fields and tap ☆ on an image ↗','empty')
    link.href='field.html';wall.append(link)
   }
   el('prevSet').disabled=pos<1
@@ -729,8 +740,8 @@ function promptField(){
     error='Enter 2–32 distinct step counts, each a whole number from 1 to 300.'
   }
   const label=compare()?methods.length+' samplers × '+steps.length+' step counts':
-   p.axis==='sampler_name'?p.values.join(', '):p.axis==='seed'?p.values.length+' seed'+(p.values.length===1?'':'s')+(seed?' ('+span(p.values)+')':''):p.axis+' '+span(p.values)
-  el('estimate').textContent=error||label+(p.rowAxis==='steps'?' × steps '+span(p.rowValues):'')+' · roughly '+(seconds<60?Math.ceil(seconds)+' seconds':Math.ceil(seconds/60)+' minutes')+' on the worker'
+   p.axis==='sampler_name'?p.values.join(', '):p.axis==='seed'?p.values.length+' image'+(p.values.length===1?'':'s')+(seed?' ('+span(p.values)+')':''):p.axis+' '+span(p.values)
+  el('estimate').textContent=error||label+(p.rowAxis==='steps'?' × steps '+span(p.rowValues):'')+' · roughly '+(seconds<60?Math.ceil(seconds)+' seconds':Math.ceil(seconds/60)+' minutes')+' of rendering'
   el('submitPrompt').textContent='Queue '+n+' image'+(n===1?'':'s')
   el('submitPrompt').disabled=!!error||submitting||!!space.readonly
  }
@@ -741,6 +752,13 @@ function promptField(){
  el('sweepAxis').onchange=choices
  form.oninput=e=>{if(!['amount','sweepAxis'].includes(e.target.id))update()}
  choices()
+ form.addEventListener('invalid',e=>{
+  if(e.target.closest('#fineSettings'))el('fineSettings').open=true
+ },true)
+ if(query.has('new')){
+  history.replaceState(null,'',location.pathname)
+  el('newField').click()
+ }
  form.onsubmit=async e=>{
   e.preventDefault()
   if(el('submitPrompt').disabled)return

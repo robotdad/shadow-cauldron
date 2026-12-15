@@ -1,5 +1,26 @@
 # Shadow Cauldron · UX review
 
+## Artist walkthrough · 15 December 2026
+
+The first visit should answer three questions. What can I try with this image? What will change? How do I get back? Leave the artwork uninterrupted and answer those questions at the edges of the field and in the selected image.
+
+| Journey | Friction observed | Change |
+| --- | --- | --- |
+| Start with an idea | “New field” assumed the artist knew what a field was. The first form asked about seeds and schedulers. | From a prompt explains the result, starts with eight variations and groups the model controls under Fine-tune. |
+| Change an image | The tools were named for processes. The branch editor opened with a grid of numbers. | Draw & trace, Vary colors and Make variations describe the result. Three strengths lead into precise controls. |
+| Explore a branch | At phone width, Filters hid the identity of the field and the route to its parent. | Keep a short title and Source image above the images. Back closes an inspection entered from a grid. Forward restores it. |
+| Explore a pattern | The first phone screen was almost entirely settings. Opening a print could select an unrelated image. | Show patterns first. Layer on an image opens a source chooser when necessary. |
+| Try combinations | Automatic effects and full-page pickers made experiments feel irreversible. | Start with the source alone. Apply or cancel a layer, undo, compare, then preview variations with the other layers fixed. |
+| Step away | The artist could lose their place after visiting Studio. | A scoped Resume link returns to the last visual study in this tab. Saving a recipe or a result is still the durable path. |
+
+### Checks and open questions
+
+The local Chromium walkthrough used 390 × 844, 820 × 1100 and 1366 × 844 viewports. At each size it exercised prompt defaults, field history, parent navigation, strength controls, sampler comparisons, Compose, cancellation, color previews, drawing and recipe recovery, print recovery and the pattern-to-print chooser. A separate saved print test checked a four-layer composition and eight changes to one star. No SDXL jobs were submitted during the walkthrough.
+
+The highest remaining risk is leaving an unfinished prompt or painted mask. Resume holds only one study. An artist may also expect a star to save a permanent copy. Watch an artist try to keep one piece and find it again the next day. Check the drawing handles, scrolling near the canvas and the on-screen keyboard on physical iOS devices. Test a shared-studio handoff separately with two accounts. These observations are an expert review, without a participant session or screen-reader test.
+
+## Earlier review
+
 13 December 2026 · Local checkpoint `d5efe6c` · Findings and design proposal
 
 **Keep the images together. Make the sequence of decisions available on demand.** The best moment in the current studio is opening the image of an instrument and seeing the sequence of drawings, prints and transformations that led to it. That sequence could become an editable incantation someone can use again.

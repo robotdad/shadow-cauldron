@@ -41,12 +41,18 @@
  register('#printLink,#printRoom','print','#aebee6')
  for(const [i,type] of ['replay','evolve','compose','seed'].entries())
   register('[data-mode="'+type+'"]'+(i===2?',#mask':i===3?',#noise':''),type,['#f2c77f','#e7a797','#8cccb4','#cfbaf2'][i])
+ register('#colorLink','evolve','#e7a797')
+ if(page==='geometry'){
+  const button=document.getElementById('patternSettings')
+  button.onclick=()=>button.setAttribute('aria-expanded',button.getAttribute('aria-expanded')!=='true')
+  if(parent!==window)document.getElementById('patternHint').textContent='Choose a pattern, then apply it or cancel to go back.'
+ }
  if(parent!==window)return
  const logo='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 19h40M6 20a18 18 0 0036 0M10 19l14 24 14-24M10 37L24 9l14 28zM24 3v42M18 9h12"/><circle cx="24" cy="22" r="14"/><circle cx="24" cy="22" r="4"/></svg>'
  const nav=document.createElement('div')
  nav.className='sc-nav'
  const links=[['studio','Studio'],['field','Fields'],['studio.html?library','Incantations'],['geometry','Geometry'],['print','Print room']]
- const library=page==='studio'&&location.search
+ const library=page==='studio'&&['library','edit','recipe','resume'].some(k=>new URLSearchParams(location.search).has(k))
  nav.innerHTML='<a href="studio.html" class="sc-brand" aria-label="Shadow Cauldron home">'+logo+'Shadow Cauldron</a><div class="sc-links">'+links.map(([url,name])=>'<a href="'+(url.includes('?')?url:url+'.html')+'" '+((library?url.includes('?'):page===url)?'aria-current="page"':'')+'>'+name+'</a>').join('')+'</div><div class="sc-end"><span>Local studio</span><a href="index.html" title="Field guide" aria-label="Field guide"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg></a></div>'
  if(typeof studies!=='undefined'&&(studies.starter||studies.seedplates))nav.querySelector('.sc-end a').remove()
  studioMenu(nav)
@@ -58,7 +64,36 @@
   '<path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/>'
  ]
  nav.querySelectorAll('.sc-links a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35">'+marks[i]+'</svg>'))
- if(!(parent!==window&&new URLSearchParams(location.search).has('printPicker')))document.body.prepend(nav)
+ document.body.prepend(nav)
+ const image=new URLSearchParams(location.search).get('image')
+ if(page==='studio'&&image){
+  const back=document.createElement('a')
+  back.className='backToArt'
+  back.href='field.html?'+new URLSearchParams({image})
+  back.textContent='← Source image'
+  nav.after(back)
+ }
+ // A tab-local way back to the most recent visual study, separate from saved work.
+ window.addEventListener('pagehide',()=>{
+  const args=new URLSearchParams(location.search)
+  const tool=page==='geometry'?'patterns':page==='print'&&args.has('layers')?'print':page==='studio'&&args.has('palettes')&&args.has('settings')?'colors':null
+  if(tool)keepStudy(tool,location.href)
+ })
+ function returnLink(){
+  const host=document.getElementById('startHere')
+  if(!host)return
+  host.querySelector('.returnStudy')?.remove()
+  try{
+   const item=recentStudy()
+   if(!item)return
+   const url=new URL(item.href)
+   if(url.origin!==location.origin||!['geometry','print','studio','construction'].some(name=>url.pathname===new URL(name+'.html',location.href).pathname))return
+   const a=document.createElement('a')
+   a.className='returnStudy';a.href=url.href;a.textContent='↶ Resume '+item.tool
+   host.append(a)
+  }catch{}
+ }
+ window.addEventListener('pageshow',returnLink)
  if(page!=='field')return
  const zoom=document.getElementById('zoom')
  zoom.onclick=()=>{

@@ -19,6 +19,22 @@ const studioStorage={
  getItem:key=>(space.provider==='host'?sessionStorage:localStorage).getItem(storagePrefix+key),
  setItem:(key,value)=>(space.provider==='host'?sessionStorage:localStorage).setItem(storagePrefix+key,value)
 }
+// Keep one return point for this tab and studio. Recipe notes stay out of the URL.
+const returnKey=storagePrefix+'returnStudy'
+function recentStudy(){
+ try{return JSON.parse(sessionStorage.getItem(returnKey))}catch{return null}
+}
+function keepStudy(tool,href,draft){
+ try{
+  const url=new URL(href,location.href)
+  if(draft)url.searchParams.set('resume',crypto.randomUUID())
+  sessionStorage.setItem(returnKey,JSON.stringify({tool,href:url.href,draft}))
+ }catch{}
+}
+function resumeDraft(tool){
+ const item=recentStudy()
+ return item?.tool===tool&&item.href===location.href?item.draft:null
+}
 async function studioFetch(route,options={}){
  const response=await fetch(studioPath+route,{...options,headers:{...options.headers,'X-Studio':space.session||''}})
  if(response.status===401&&space.member){

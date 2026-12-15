@@ -44,3 +44,11 @@ select#axis{width:72%}
  aside{margin:16px auto;max-width:520px}header{height:57px}h1{font-size:21px}
  #layers{gap:4px}button{padding:7px}#stage{max-width:100%}
 }
+#studioHome{font-size:14px}
+@media(max-width:520px){
+ header{display:grid;grid-template-columns:auto 1fr auto;gap:6px}
+ header h1{display:none}
+ header a{padding:10px 4px}
+ header #back{justify-self:start}
+ header #undo{grid-column:3}
+}

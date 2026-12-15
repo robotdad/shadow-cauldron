@@ -46,7 +46,8 @@ body.metal #wall img,body.metal #big{filter:none;mix-blend-mode:normal}
 @media(max-width:800px){#sizes span{display:none}#sizes{gap:4px}#sizes input{max-width:none}#panels{display:contents}#panels[hidden]{display:none}#geometryColors{margin:4px 0}aside .paletteLab label{width:auto}}
 </style><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="palettes.css"><script src="palettes.js"></script><script src="spaces.js"></script><script defer src="shell.js"></script>
 <header><h1>Geometry field</h1><nav><button data-family="rosette">Compass rose</button><button data-family="mandala">Lotus mandala</button><button data-family="vesica">Vesica piscis</button><button data-family="crown">Radial inlay</button><button data-family="orbit">Tangent circles</button><button data-family="harmonic">Harmonic curves</button><button data-family="polygon">Nested polygons</button><button data-family="partition">Recursive partitions</button></nav><a id="back" href="field.html">Image field ↗</a></header>
-<main><aside><small>Field settings</small><p id="definition"></p>
+<main><aside><button id="patternSettings" aria-expanded="false" aria-controls="patternOptions">Colors &amp; pattern settings</button>
+<div id="patternOptions"><small>Field settings</small><p id="definition"></p>
 <div id="panels"><label>Use as input<select id="layer"><option value="">Full relief</option><option value="inlay">Inlay</option><option value="seams">Seams</option><option value="nodes">Nodes</option><option value="lens">Lens</option><option value="crescents">Crescents</option></select></label>
 </div><label>View<select id="view"><option value="palette">Palette</option><option value="metal">Copper &amp; turquoise</option><option value="gray">Grayscale input</option></select></label>
 <details id="geometryColors"></details>
@@ -54,10 +55,10 @@ body.metal #wall img,body.metal #big{filter:none;mix-blend-mode:normal}
 <label>Down<select id="axis"><option value="depth">Depth</option><option value="phase">Phase / rotation</option><option value="weight">Line width</option></select></label>
 <div id="sliders"></div>
 <label>Rows<select id="rows"><option>4</option><option selected>8</option><option>10</option></select></label>
-<button id="reset">Reset</button> <button id="share">Copy field URL</button>
+<button id="reset">Reset pattern</button> <button id="share">Copy field URL</button>
 <p>Open a pattern to enlarge it, explore color variations or use it as a mask.</p>
 <div class="line"><img id="pin" hidden alt="Selected image"><small id="origin">Geometry only · CPU</small></div>
-</aside><section id="fieldPane"><div id="sizes"><span>Tile size</span><button id="smaller" aria-label="Smaller patterns">−</button><input type="range" id="size" aria-label="Pattern size" min="0" max="4" step="1"><button id="larger" aria-label="Larger patterns">＋</button><output id="columns"></output><button id="fit">Fit row</button></div><div id="caption"><small id="stats"></small></div><div id="wall"></div></section></main>
+</div></aside><section id="fieldPane"><p id="patternHint">Pick a pattern to see it up close and try it on an image.</p><div id="sizes"><span>Tile size</span><button id="smaller" aria-label="Smaller patterns">−</button><input type="range" id="size" aria-label="Pattern size" min="0" max="4" step="1"><button id="larger" aria-label="Larger patterns">＋</button><output id="columns"></output><button id="fit">Fit row</button></div><div id="caption"><small id="stats"></small></div><div id="wall"></div></section></main>
 <dialog id="detail" aria-labelledby="name"><div class="split">
 <section class="mount"><div class="predella"><button id="prev" aria-label="Previous">←</button><small id="label"></small><button id="next" aria-label="Next">→</button><button id="enlarge" aria-pressed="false">Enlarge</button><button id="close" aria-label="Close">×</button></div>
 <div class="plate-frame"><img id="big" alt="Selected geometric pattern"></div>

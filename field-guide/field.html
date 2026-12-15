@@ -67,33 +67,33 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 #ancestry details a{display:inline-block}#detail:has(#ancestry:not([hidden])) .split>div{overflow-y:auto;max-height:82vh}
 @media(max-width:800px){#detail:has(#ancestry:not([hidden])) .split>div{max-height:none}}
 </style><link rel="stylesheet" href="studio.css"><script src="spaces.js"></script><script defer src="shell.js"></script>
-<header><div class="row"><button id="browse">Images</button><button id="saved">Starred</button><button id="plans">Experiments</button></div><div class="row"><button id="zoom" hidden>Zoom</button><button id="fieldTools" aria-expanded="false">Filters</button><button id="create">＋ New note</button></div></header>
-<div id="chosen" class="row" hidden></div><div id="offline" hidden></div><div id="field"><div class="row" id="trail"></div><div class="bar"><div class="row"><select id="family" aria-label="Study"></select><select id="subject" aria-label="Subject"></select><span class="muted" id="count"></span></div><div class="row"><label><input type="checkbox" id="axisKey"> Axis key</label><button id="help">Shortcuts</button><span>⊞</span><input type="range" min="1" max="32" aria-label="Columns" id="size"></div></div><output id="readout" hidden></output><div id="viewport"><div id="tiles"></div></div></div>
-<section id="desk" hidden><small>Local workspace</small><h2>Experiments</h2><p>Start from a prompt or branch from an image. Plans stay in this browser until you export them. Marking one ready does not start a render.</p>
+<header><div class="row"><button id="browse">All images</button><button id="saved">Starred</button><button id="plans">Experiments</button></div><div class="row"><button id="zoom" hidden>Zoom</button><button id="fieldTools" aria-expanded="false">Filters</button><button id="create">＋ New note</button></div></header>
+<div id="chosen" class="row" hidden></div><div id="offline" hidden></div><div id="field"><div id="fieldPlace"></div><div class="row" id="trail"></div><div class="bar"><div class="row"><select id="family" aria-label="Study"></select><select id="subject" aria-label="Subject"></select><span class="muted" id="count"></span></div><div class="row"><label><input type="checkbox" id="axisKey"> Axis key</label><button id="help">Shortcuts</button><span>⊞</span><input type="range" min="1" max="32" aria-label="Columns" id="size"></div></div><output id="readout" hidden></output><div id="viewport"><div id="tiles"></div></div></div>
+<section id="desk" hidden><small>Local workspace</small><h2>Experiments</h2><a class="fromPrompt" href="studio.html?new">＋ Create from a prompt</a><p>Start from a prompt or branch from an image. Plans stay in this browser until you export them. Marking one ready does not start a render.</p>
 <div class="row"><button id="backup">Export plans & saved references</button><button id="restore">Import backup</button><input type="file" accept=".json" id="upload" hidden></div>
 <div id="liveList"></div><h2>Plans</h2><div id="list"></div><h2>Recorded studies</h2><div id="runs"></div></section>
 <dialog id="detail" aria-labelledby="title"><div class="split">
 <section class="mount">
  <div class="predella"><button id="prev" aria-label="Previous" title="Previous (←)">←</button><small id="place"></small><button id="next" aria-label="Next" title="Next (→)">→</button>
- <button id="collectLink" aria-controls="ref" title="Save to Curiosities">Collect</button><button id="star" title="Star in this browser (S)"></button><button id="close" aria-label="Close" title="Close (Esc)" onclick="this.closest('dialog').close()">×</button></div>
+ <button id="collectLink" aria-controls="ref" title="Save to Curiosities">Collect</button><button id="star" title="Star in this browser (S)"></button><button id="close" aria-label="Back to images" title="Close (Esc)" onclick="this.closest('dialog').close()">×</button></div>
  <div class="plate-frame"><img id="photo" alt="Selected result"></div>
  <div id="neighbors" aria-label="Nearby images"></div>
 </section>
 <div class="folio">
  <small id="medium"></small><h2 id="title"></h2>
- <div id="measures"></div>
+
  <div class="generation-actions">
   <button id="branch" class="primary" title="Open generation settings (N)">Generate field</button>
   <button id="replayField" title="Use the original prompt and workflow">Replay original</button>
  </div>
  <div class="instruments" id="instruments">
-  <a id="recipeLink">Incantation</a><a id="geometryLink">Geometry</a><a id="constructLink">Constructions</a><a id="printLink">Print room</a>
+  <a id="printLink">Print room</a><a id="constructLink">Draw &amp; trace</a><a id="colorLink">Vary colors</a><a id="geometryLink">Patterns</a><a id="recipeLink">Make a recipe</a>
  </div>
  <button id="offer" hidden>Share image or field…</button>
  <div id="children" class="row"></div>
  <section id="ancestry" hidden></section>
  <details id="wordsPanel" open><summary>Prompt</summary><p id="prompt"></p></details>
- <details id="parameters"><summary>Generation details</summary><dl id="facts"></dl>
+ <details id="parameters"><summary>Generation details</summary><div id="measures"></div><dl id="facts"></dl>
  <div class="row"><a target="_blank" id="record">Record ↗</a><a target="_blank" id="input">Input ↗</a><a target="_blank" id="grid">Grid ↗</a></div></details>
 <details id="ref"><summary>Curiosities</summary>
 <div id="collectPanel">
@@ -122,8 +122,8 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 </dialog>
 <dialog id="keys"><h2>Explore the field</h2><p>Tap an image to inspect it. On desktop, hover for quick actions. The diagonal arrow opens existing child fields. ★ keeps a local reference and ＋ opens a field sweep or a follow-up plan.</p><p>In the inspector, use ← and → to move, S to save, N to branch and Esc to return. Download PNG keeps a copy of the original.</p><p>Saved references and plans live in this browser. Export a backup from Experiments to keep them elsewhere. Only an explicit request adds anything to Curiosities.</p><button onclick="this.closest('dialog').close()">Close</button></dialog>
 <div id="notice" hidden role="status"></div><script src="catalog.js"></script><dialog id="sweep"><form id="sweepForm">
-<div class="parentline"><img alt="Parent" id="sample"><div><small>Local SDXL / 768 × 768</small><h2>Generation settings</h2><span id="base"></span></div></div>
-<div id="modes" class="row"><button type="button" data-mode="replay">Replay</button><button type="button" data-mode="evolve">Evolve</button><button type="button" data-mode="compose">Compose</button><button type="button" data-mode="seed">Seed with geometry</button></div>
+<div class="parentline"><img alt="Parent" id="sample"><div><small>Local SDXL / 768 × 768</small><h2>Make variations</h2><span id="base"></span></div></div>
+<div id="modes" class="row"><button type="button" data-mode="replay">Replay</button><button type="button" data-mode="evolve">Evolve</button><button type="button" data-mode="compose">Compose</button><button type="button" data-mode="seed">Start from pattern</button></div>
 <p id="explain"></p><div class="row" id="patternBox" hidden><img id="patternPic" alt="Geometry" hidden><span id="patternName"></span><a id="choosePattern">Choose geometry</a><button id="removePattern" type="button">Remove</button></div>
 <div id="stage"><section id="paint" hidden>
 <div class="row" id="tools"><button type="button" data-tool="brush">Brush</button><button type="button" data-tool="erase">Erase</button><button type="button" data-tool="pivot">Set center</button><button type="button" id="undo">Undo</button><button type="button" id="clear">Clear</button></div>
@@ -133,9 +133,11 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 <p id="paintStatus" role="status"></p>
 </section><section id="settings">
 <div id="replaySource" hidden><label>Original prompt · locked in Replay<textarea id="originalPrompt" readonly></textarea></label><button type="button" id="editPrompt">Edit prompt in Evolve →</button></div>
-<div id="rewrite" hidden><label>Target prompt<textarea id="target" maxlength="4000"></textarea></label><label id="mixControl" hidden>Base geometry mix <input id="mixAmount" type="number" value=".15" min="0" max="1" step=".01"></label><label id="denoiseControl">Base denoise <output id="strengthValue"></output><input id="strength" type="range" min=".01" max="1" step=".01" value=".55"></label></div>
+<div id="rewrite" hidden><label>Describe the result<textarea id="target" maxlength="4000"></textarea></label><label id="mixControl" hidden>Base geometry mix <input id="mixAmount" type="number" value=".15" min="0" max="1" step=".01"></label><label id="denoiseControl">Base denoise <output id="strengthValue"></output><input id="strength" type="range" min=".01" max="1" step=".01" value=".55"></label></div>
 
-<div class="variation"><div id="compareBranch"><button type="button" id="compareSamplers">Samplers × steps</button><select id="compareSize" aria-label="Sampler rows by step columns"></select></div><div class="axisPair"><label>Across<select id="axis"></select></label><label>Down<select id="down"></select></label></div>
+<div class="variation"><div id="quickChanges"><span>How much should change?</span><div class="row">
+<button type="button" data-change="near">Subtle</button><button type="button" data-change="range">Full range</button><button type="button" data-change="far">Bold</button></div></div>
+<button id="tuning" type="button" aria-expanded="false">More variation settings</button><div id="compareBranch"><button type="button" id="compareSamplers">Samplers × steps</button><select id="compareSize" aria-label="Sampler rows by step columns"></select></div><div class="axisPair"><label>Across<select id="axis"></select></label><label>Down<select id="down"></select></label></div>
 <div id="tune">
 <div id="choices" class="row"></div><label id="numbers">Across values<input id="values" autocomplete="off"></label>
 <div id="rowChoices" class="row"></div><label id="rowNumbers">Down values<input id="rowValues" autocomplete="off"></label></div>

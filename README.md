@@ -100,15 +100,15 @@ With the Windows SDXL setup, use these optional shortcuts in separate PowerShell
 - `.\scripts\windows\Start-Worker.ps1` runs the independent SDXL queue consumer. It uses the Comfy Python environment and has no listening port.
 - `.\scripts\windows\Start-Field.ps1` serves the UI and local API on 127.0.0.1:8191.
 
-Choose **New field** on the Studio light table to start from text alone. A new 768 × 768 SDXL field uses an empty latent. The default gives eight distinct seeds from a random starting seed, holding the prompt and sampler settings fixed. Set the prompt, optional negative prompt, seed and sampler, then vary seeds, steps, guidance or samplers. **Seeds × steps** makes a matrix. The local GPU worker and checkpoint are required for rendering.
+Choose **From a prompt** on the Studio light table to start from text alone. A new 768 × 768 SDXL field uses an empty latent. The default gives eight distinct seeds from a random starting seed, holding the prompt and sampler settings fixed. Set the prompt, optional negative prompt, seed and sampler, then vary seeds, steps, guidance or samplers. **Seeds × steps** makes a matrix. The local GPU worker and checkpoint are required for rendering.
 
 Use a separate terminal for each process. Run the worker once to enable queuing. After that, the web app can queue work while the worker is offline. The worker waits for ComfyUI to be idle before claiming a field in submission order. Studio shows the running field and waiting fields with links, counts and cancellation controls. Cancel queued work before it starts or stop a running field after its current image. The studio keeps queued jobs on disk and resumes unstarted jobs after a restart. Web restarts leave rendering alone. A replacement worker marks previously claimed, unfinished jobs interrupted to avoid duplicate submissions. CPU prints remain independent.
 
-Choose **Samplers × steps** in New field or the image branch editor to keep the same input and seed while comparing samplers down the rows and step counts across the columns. The default compares four samplers at 12 and 32 steps. Select a larger grid or edit the step counts and sampler checkboxes. **Ghoul · 8 × 8** uses the historical 10 through 300 step range. Toggle **Axis key** to hide the labels and **Zoom** to inspect larger tiles.
+Choose **Samplers × steps** in **From a prompt** or **More variation settings** in the image branch editor to keep the same input and seed while comparing samplers down the rows and step counts across the columns. The default compares four samplers at 12 and 32 steps. Select a larger grid or edit the step counts and sampler checkboxes. **Ghoul · 8 × 8** uses the historical 10 through 300 step range. Toggle **Axis key** to hide the labels and **Zoom** to inspect larger tiles.
 
-New field picks a random seed at submission when the box is blank or zero. Seed sweeps count up from that first seed. Other comparisons share it across every cell. Saved fields and replay retain the actual seeds, including historical zeroes.
+A prompt field picks a random seed at submission when the box is blank or zero. Seed sweeps count up from that first seed. Other comparisons share it across every cell. Saved fields and replay retain the actual seeds, including historical zeroes.
 
-For image branches, **Generate field** starts in Evolve. **Replay original** preserves the original workflow. Steps starts with 16 values, seeds with 64.
+For image branches, **Make variations** starts in Evolve. Pick **Subtle**, **Full range** or **Bold** for eight redraws. **More variation settings** exposes the individual values, comparisons and larger presets. **Replay original** preserves the original workflow.
 Choose Across and Down for a matrix. Values run left to right, then top to bottom.
 The value inputs accept overrides. One axis allows 256 values, two axes up to 32
 each. The 16 seeds by 16 steps preset starts with the parent seed. Times are
@@ -150,6 +150,12 @@ replayed the fourth image exactly. Field-82f03e7da21b evolved it from its pixels
 The draft round trip preserved the settings and strokes. These are mechanical
 checks. Artistic selection remains open.
 
+## Finding your way back
+
+**Studio** returns to the light table. **All images** clears field filters. **Source image** opens the work a field grew from. **Experiments** shows render progress and saved plans. The star keeps an image handy in the browser. **Collect** sends a copy and technique notes to a configured Curiosities library.
+
+The light table offers **Resume** for the last pattern, layered print, color study, drawing or recipe you left in this tab and studio. It holds one return point. Save work you want to keep before switching tools or closing a tab. Prompt text in the new field dialog and unsubmitted changes in the image generation dialog are outside this feature.
+
 ## Layered prints
 
 An ordinary image opens with the original alone. Add Pigment for a color map, Geometry for a pattern, Construction for a drawing, or Finish for a surface treatment. Layers apply from bottom to top. Move a finish below a drawing to keep the ink sharp. Cancel in either editor returns to the same print. Compare reveals the source.
@@ -160,7 +166,7 @@ Select a layer and choose **Vary this layer**. For a Construction, pick a figure
 
 Open [Palettes](http://127.0.0.1:8191/diffusion-experiments/field-guide/studio.html?palettes) from the studio to try five-color harmonies without a source image. Choose a starting hue or shuffle, then tap a strip to see it on a rosette. Edit individual stops, reverse the order or use the result in an incantation.
 
-Choose **Color field** on an image or vary a palette from the Print room. The first tile uses the base palette. Seven more vary hue, temperature, saturation or pigment balance. Image maps dark to light pixels through the five stops with 86% tint by default. Geometry uses a fixed pattern. Current print keeps the Print room settings. Tap a tile to inspect or save its colors and choose **Use as base** to start a new comparison from that tile.
+Choose **Vary colors** on an image or vary a palette from the Print room. The first tile uses the base palette. Seven more vary hue, temperature, saturation or pigment balance. Image maps dark to light pixels through the five stops with 86% tint by default. Geometry uses a fixed pattern. Current print keeps the Print room settings. Tap a tile to inspect or save its colors and choose **Use as base** to start a new comparison from that tile.
 
 **Generate field of 8** saves the whole comparison. **Compare colors** on the saved field reopens the same eight palettes. Switch the surface to see them on another image or geometry. Geometry alone uses the studio's source record for ancestry and branching defaults without including its pixels.
 
@@ -170,7 +176,7 @@ Star a strip to reuse it in Library. The 32 most recent stars stay in this brows
 
 ## Constructions
 
-Open an image in Fields and choose **Constructions**. Drag from a center to a vertex, or choose Freehand and draw a stroke. Add up to six figures and use Trace to watch the lines appear in sequence. Scrub the timeline to inspect a crossing.
+Open an image in Fields and choose **Draw & trace**. Drag from a center to a vertex, or choose Freehand and draw a stroke. Add up to six figures and use Trace to watch the lines appear in sequence. Scrub the timeline to inspect a crossing.
 
 Tap a line to select it. Repeated taps at an intersection cycle through the figures. Drag the line to move the whole figure. The numbered buttons also select figures by ink and shape. **Isolate** hides the other figures for editing and tracing. Saving still includes the full drawing.
 

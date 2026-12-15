@@ -817,15 +817,20 @@ class Handler(SimpleHTTPRequestHandler):
     do_HEAD = do_GET
 
 
+class StudioServer(ThreadingHTTPServer):
+    # Tile requests and page assets arrive in bursts, especially with multiple tabs.
+    request_queue_size = 128
+
+
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("127.0.0.1",8191), Handler)
+    server = StudioServer(("127.0.0.1",8191), Handler)
     if not catalog_path().exists():
         raise SystemExit("Missing field catalog. For a new library run scripts/init_studio.py. For an existing one restore the catalog.")
     load()
     for x in sharing.starters(STORE):
         FILES[x["file"]]=dict(x,k="seedplates")
     if studios.NAS:
-        members=ThreadingHTTPServer(("127.0.0.1",8192), Handler)
+        members=StudioServer(("127.0.0.1",8192), Handler)
         members.members=True
         threading.Thread(target=members.serve_forever,daemon=True).start()
     print(f"Field ready at http://{HOST}/", flush=True)

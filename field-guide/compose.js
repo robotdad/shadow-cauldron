@@ -21,11 +21,11 @@ function showPlate(){
 $('removePattern').onclick=()=>{plate=null;setMode(mode)}
 $('choosePattern').onclick=e=>{
  e.preventDefault()
- $('pickerFrame').src=$('choosePattern').href
+ $('pickerFrame').contentWindow.location.replace($('choosePattern').href)
  $('picker').showModal()
 }
 $('leavePicker').onclick=()=>$('picker').close()
-$('picker').onclose=()=>{$('pickerFrame').src='about:blank'}
+$('picker').onclose=()=>{$('pickerFrame').contentWindow.location.replace('about:blank')}
 window.addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==$('pickerFrame').contentWindow||!$('picker').open)return
  const msg=e.data
@@ -52,10 +52,14 @@ async function copyURL(url){
 function rememberImage(x){
  if(!live)return
  const u=new URL(imageURL(x))
- history.replaceState(null,'',u)
+ if(!$('detail').open&&!new URLSearchParams(location.search).has('image')){
+  history.replaceState({gallery:true,page,exact,family:$('family').value,subject:$('subject').value},'')
+  history.pushState({inspecting:true},'',u)
+ }else history.replaceState(history.state,'',u)
 }
 function forgetImage(){
  if(!live||$('detail').open)return
+ if(history.state?.inspecting){history.back();return}
  if(new URLSearchParams(location.search).has('image'))history.replaceState(null,'',location.pathname+(exact?'?run='+encodeURIComponent(exact):''))
 }
 function geometrySeries(k,n){
@@ -84,14 +88,16 @@ function beginStudio(initialMode){
 }
 function setMode(value){
  mode=value
+ $('quickChanges').hidden=$('tuning').hidden=!['evolve','compose'].includes(mode)
+ tune($('tuning').hidden)
  showPlate()
  $('mixControl').hidden=mode!=='seed'
  $('denoiseControl').hidden=mode==='seed'
  for(const b of $('modes').children)b.classList.toggle('active',b.dataset.mode===mode)
  $('explain').textContent={
- seed:'Generate from an empty latent using this prompt and sampler. Mix the pattern into seeded noise. Zero gives the ordinary seeded baseline. The image pixels are not used.',
+ seed:'Use a pattern to guide a new image from your prompt. At zero influence the pattern disappears. This starts fresh from the words.',
  replay:'Repeat the saved recipe with its original inputs. Vary one or two settings.',
- evolve:'Redraw this image with your prompt. Higher denoise changes more. Replay keeps the original workflow and inputs.',
+ evolve:'Redraw the image. Keep the words or change them. Full range moves from a close echo to a new interpretation.',
  compose:'Paint where the prompt can change the image. Repeat the shape around a center or protect the painted region. Unmasked pixels stay fixed.'
  }[mode]
  $('sweep').classList.toggle('wide',mode==='compose')
@@ -106,7 +112,7 @@ function setMode(value){
  changeAxis()
  if(selected.snapshot)$('explain').textContent+=' This shared copy has no private workflow. Enter a prompt to evolve the image.'
  else if(selected.starter)$('explain').textContent+=' This drawing uses suggested SDXL settings.'
- else if(selected.imported)$('explain').textContent+=' This image has no local replay graph. Local settings come from its SDXL ancestor. The full-size original is preserved.'
+ else if(selected.imported)$('explain').textContent+=' The original stays intact.'
  if(mode==='compose')previewMask()
 }
 $('editPrompt').onclick=()=>{setMode('evolve');$('target').focus()}
@@ -220,5 +226,5 @@ function restoreDraft(d){
  }
  setMode(d.mode)
  $('axis').value=d.axis;$('down').value=d.rowAxis||''
- changeAxis();fill(d.values,d.rowValues||[])
+ tune(true);changeAxis();fill(d.values,d.rowValues||[])
 }

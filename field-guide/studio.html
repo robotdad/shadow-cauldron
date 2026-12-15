@@ -23,9 +23,12 @@
     <button id="rotate" aria-label="Play slideshow" title="Change selection every 15 seconds" aria-pressed="false">▷</button>
     <button id="nextSet" aria-label="Next selection" title="Next selection">→</button>
    </div>
-   <button id="newField" class="primary">＋ New field</button>
+   <button id="newField" class="primary">＋ From a prompt</button>
   </div>
   <div id="exposures"></div>
+  <div id="startHere"><span>Open an image to transform it, or explore</span>
+   <a href="geometry.html">Patterns</a><a href="?palettes">Color</a><a href="print.html">Layers &amp; drawing</a>
+  </div>
   <div id="rule" aria-hidden="true"></div>
  </section>
  <section id="queuePanel" hidden><div class="section-head"><h2>Render queue</h2><small id="workerState">Local SDXL · one field at a time</small></div><div id="queueRows"></div></section>
@@ -33,7 +36,7 @@
   <section id="recent"><div class="section-head"><h2>Recent fields</h2><a href="field.html">All images ↗</a></div><div id="studies"></div></section>
   <section id="recipes">
    <div class="section-head"><h2><a href="?library">Incantations</a></h2><a href="?palettes">Palettes</a><a id="createRecipe" href="?edit=new">＋ New incantation</a></div>
-   <p id="libraryIntro" hidden>Open a sequence to preview it, change its ingredients, or run it on another image. Saved versions stay in this browser.</p>
+   <p id="libraryIntro">An incantation is a reusable recipe. Open one to preview its pattern and colors on an image. Saved versions stay in this browser.</p>
    <div id="spells"></div>
    <a id="libraryLink" href="?library">All incantations ↗</a>
   </section>
@@ -44,6 +47,7 @@
 <main id="colorDesk" hidden>
  <section>
   <div class="section-head"><h2>Color field</h2><button id="reverseColors">Reverse palette</button></div>
+  <p>Try one palette eight ways. Pick a tile to explore its colors further.</p>
   <div id="colorTools">
    <label>Vary<select id="colorAxis"><option value="hue">Hue</option><option value="temperature">Temperature</option><option value="saturation">Saturation</option><option value="balance">Pigment balance</option></select></label>
    <label>Apply to<select id="colorTarget"><option value="image">Image</option><option value="plate">Geometry</option></select></label>
@@ -64,7 +68,7 @@
  <div class="workbench">
  <div>
   <label class="eyebrow" for="recipeName">Incantation</label><input id="recipeName" maxlength="80" placeholder="Name this incantation">
-  <div class="step"><h3>01 &nbsp; Construct</h3>
+  <button type="button" id="previewJump">See preview ↑</button><div class="step"><h3>01 &nbsp; Construct</h3>
   <div class="choices">
    <label>Geometry<select id="family"></select></label><label>Ratio<select id="ratio"></select></label>
    <label>Depth<select id="depth"></select></label><label>Rotation °<input type="number" min="0" max="360" id="phase"></label>
@@ -82,10 +86,10 @@
   <label><input type="checkbox" id="seams"> Offer the original seams over the results</label></div></div>
   <label>Studio notes<textarea rows="2" id="notes" maxlength="800"></textarea></label>
  </div>
- <div class="proof">
+ <div class="proof" id="recipeProof">
   <div class="section-head"><span class="eyebrow">Print preview</span><a id="fineTune">Print room ↗</a></div>
-  <img id="preview" alt="Preview of the current print">
-  <div class="actions source"><img id="sourceThumb" alt=""><button id="choose">Choose source image</button><select id="source" hidden aria-label="Source image"></select></div>
+  <p id="renderStatus" role="status">Preparing preview…</p><img id="preview" hidden alt="Preview of the current print">
+  <button type="button" id="editJump">Change pattern &amp; colors ↓</button><div class="actions source"><img id="sourceThumb" alt=""><button id="choose">Choose source image</button><select id="source" hidden aria-label="Source image"></select></div>
   <p id="summary"></p>
   <button class="primary" id="run"></button>
   <div id="results" hidden><a id="output">Open field ↗</a><p id="pick"></p><div id="picks"></div></div>
@@ -95,24 +99,26 @@
 <dialog id="picker"><div class="section-head"><h2>Choose a source</h2><button id="closePicker">Close ×</button></div><input id="search" type="search" placeholder="Search prompts, palettes or field IDs" aria-label="Find source"><div id="sources"></div></dialog>
 <div role="status" id="message" hidden></div>
 <dialog id="newPrompt" aria-labelledby="startTitle"><form id="fromText">
- <div class="section-head"><h2 id="startTitle">New field</h2><button type="button" id="dismissPrompt" aria-label="Close">×</button></div>
- <small class="eyebrow">Text to image · SDXL · 768 × 768</small>
- <label>Prompt<textarea id="idea" placeholder="Describe an image…" required maxlength="4000" rows="4" autofocus></textarea></label>
+ <div class="section-head"><h2 id="startTitle">Create from a prompt</h2><button type="button" id="dismissPrompt" aria-label="Close">×</button></div>
+ <p>Describe a scene. A field is a group of variations you can explore together.</p>
+ <label>What do you imagine?<textarea id="idea" placeholder="A stone doorway in the woods, opening onto a different forest…" required maxlength="4000" rows="4" autofocus></textarea></label>
  <label>Negative prompt (optional)<input id="avoid" maxlength="4000" placeholder="What should the model avoid?"></label>
  <div class="choices">
-  <label>Vary<select id="sweepAxis"><option value="seed">Seeds</option><option value="steps">Steps</option><option value="cfg">Guidance</option><option value="samplerSteps">Samplers × steps</option><option value="sampler_name">Samplers · fixed steps</option><option value="seedSteps">Seeds × steps</option></select></label>
+  <label>Vary<select id="sweepAxis"><option value="seed">New takes</option><option value="steps">Steps</option><option value="cfg">Prompt influence</option><option value="samplerSteps">Samplers × steps</option><option value="sampler_name">Samplers · fixed steps</option><option value="seedSteps">Seeds × steps</option></select></label>
   <label>Field size<select id="amount"></select></label>
+ </div>
+ <details id="fineSettings"><summary>Fine-tune generation · SDXL</summary><div class="choices">
   <label><span id="seedTitle">First seed</span><input type="number" id="firstSeed" min="0" max="9007199254740736" placeholder="Random" aria-describedby="seedHint"></label>
   <label>Steps<input type="number" id="steps" min="1" max="300" value="24" required></label>
   <label>Guidance<input type="number" id="cfg" min="0" max="20" step="0.1" value="6" required></label>
   <label>Sampler<select id="sampler_name"></select></label>
   <label>Schedule<select id="schedule"></select></label>
  </div>
+ <p id="seedHint"></p></details>
  <div id="comparePrompt" hidden>
   <label>Step counts across<input id="stepList" autocomplete="off"></label>
   <fieldset><legend>Samplers down</legend><div id="samplerList"></div></fieldset>
  </div>
- <p id="seedHint"></p>
  <p id="estimate" aria-live="polite"></p>
  <div id="queueStatus" role="status"></div>
  <p id="textError" role="alert"></p>
