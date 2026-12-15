@@ -3,6 +3,7 @@
 !scripts/hosted_server.py
 !scripts/host_auth.py
 !scripts/field_server.py
+!scripts/workbench.py
 !scripts/field_queue.py
 !scripts/field_spec.py
 !scripts/collect_art.py

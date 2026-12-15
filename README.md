@@ -154,7 +154,17 @@ checks. Artistic selection remains open.
 
 **Studio** returns to the light table. **All images** clears field filters. **Source image** opens the work a field grew from. **Experiments** shows render progress and saved plans. The star keeps an image handy in the browser. **Collect** sends a copy and technique notes to a configured Curiosities library.
 
-The light table offers **Resume** for the last pattern, layered print, color study, drawing or recipe you left in this tab and studio. It holds one return point. Save work you want to keep before switching tools or closing a tab. Prompt text in the new field dialog and unsubmitted changes in the image generation dialog are outside this feature.
+### In progress
+
+Open Studio to resume or rename any number of unfinished prompts, image variations, layered prints, drawings, patterns, color studies and incantations. Compose drafts include editable brush and eraser strokes, the pattern and its placement. Edits autosave after a short pause. **Save draft** checkpoints immediately and **Save a copy** starts a separate version. Wait for **Saved to Studio** before closing a tab, especially with a large drawing or an unreliable connection. Resuming a draft never starts a render.
+
+Drafts are private to the current account and studio, including in shared spaces. Use Studio on another device signed into the same server to pick up a draft. If another session has updated it, use **Save a copy** to preserve both versions. Drafts live under the server library's `runs/fields/work`. Include this folder in backups even when field output uses another disk.
+
+### Recycle bin
+
+On a finished field, choose **Move field to bin**. In Studio, each draft also has **Move to bin**. Open **Recycle bin** to restore or permanently delete individual items. There is no automatic expiry. Removing a shared field affects browsing for everyone in that studio. Only its creator can move it.
+
+The bin hides fields from browsing while keeping the files, links and branch history intact. It does not revoke access. Permanent deletion removes the field directory. The server protects imported originals, active jobs, archives and fields referenced by other fields, work items (including binned drafts) or saved draft links. Browser-only bookmarks, stars, plans and local recipes are outside that check.
 
 ## Layered prints
 

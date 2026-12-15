@@ -1,5 +1,9 @@
 # Shadow Cauldron · UX review
 
+## Recovery follow-up · 15 December 2026
+
+The In progress shelf replaces the single return link below. Private drafts survive closing a tab. A disposable studio test reopened two prompt studies and a painted, inverted mask in a fresh browser context. It also exercised named drafts, print layers, drawing figures, patterns, recipe settings, color controls, the field bin and permanent removal. The remaining device check is to switch away from a freshly painted mask on a physical phone and confirm the last stroke was saved. The confirmation in the editor is the reliable checkpoint.
+
 ## Artist walkthrough · 15 December 2026
 
 The first visit should answer three questions. What can I try with this image? What will change? How do I get back? Leave the artwork uninterrupted and answer those questions at the edges of the field and in the selected image.

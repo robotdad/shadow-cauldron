@@ -19,6 +19,7 @@ import printroom
 import constructions
 import collect_art
 import sharing
+import workbench
 import studios
 from studios import current
 from storage import STORE, CONFIGURATION
@@ -328,6 +329,7 @@ def stop(j,queued_only=False):
         remember(updated)
 
 
+PURGE_LOCK = threading.Lock()
 PRINT_LOCK = threading.BoundedSemaphore(3)
 
 
@@ -645,6 +647,15 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < size <= 1000000:
                 raise ValueError("Invalid request length")
             d = json.loads(self.rfile.read(size))
+            if self.path=="/api/work":
+                # Drain CPU writers before removing a source, including in-flight branches.
+                if d.get("action")=="deleteField":
+                    with PURGE_LOCK, PRINT_LOCK, PRINT_LOCK, PRINT_LOCK, LOCK:
+                        result=workbench.studio_work(STORE,current.get(),d,JOBS,FILES)
+                else:
+                    with LOCK:
+                        result=workbench.studio_work(STORE,current.get(),d,JOBS,FILES)
+                return self.reply(result)
             if self.path=="/api/share":
                 with PRINT_LOCK:
                     return self.reply(publish(d))
@@ -697,7 +708,10 @@ class Handler(SimpleHTTPRequestHandler):
                 draft=dict(**current.get().stamp(),file=x["file"],hash=x["hash"],**axes)
                 if axes["mode"]=="compose":
                     draft["mask"]=d["mask"]
-                save_json(folder/(key+".json"),draft)
+                with LOCK:
+                    if not image_for(x["file"]):
+                        raise ValueError("Source image is no longer available.")
+                    save_json(folder/(key+".json"),draft)
                 query=urlencode(dict(run=x["k"],image=x["file"],draft=key))
                 return self.reply({"url":page_url()+"?"+query})
             if self.path == "/api/preview":
@@ -787,6 +801,7 @@ class Handler(SimpleHTTPRequestHandler):
                 row.pop("_attempt",None)
                 row.pop("_until",None)
                 row["mine"]=sc.owns(row)
+                row["canBin"]=not sc.readonly and row["mine"] and row["status"] not in ACTIVE and STORE.folder(row["id"]).parent in (STORE.output,STORE.local)
                 if not sc.operator and row.get("error"):
                     row["error"]="Generation failed. Ask the host to check the worker."
             return self.reply(data)

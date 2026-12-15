@@ -327,7 +327,7 @@ $('create').onclick=async()=>{
 const printPicker=parent!==window&&new URLSearchParams(location.search).has('printPicker')
 async function openDrawing(){
  const resolve=file=>post('resolve',{url:new URL('field.html?'+new URLSearchParams({image:file}),location.href).href})
- const draft=resumeDraft('drawing')
+ const draft=workEntry?.state||resumeDraft('drawing')
  const link=new URL(location.href)
  if(draft)link.searchParams.set('layers',JSON.stringify(draft.layers))
  const ref=await post('resolve',{url:link.href})
@@ -342,11 +342,6 @@ async function openDrawing(){
  if(!printPicker){
   if(draft){index=draft.index;$('axis').value=draft.axis}
   else if(link.searchParams.has('resume'))throw Error('This drawing is no longer in this tab. Return to the source image to start again.')
-  window.addEventListener('pagehide',()=>{
-   if(!lab||layers.some(l=>l.placeholder))return
-   const href='construction.html?'+new URLSearchParams({image:ref.image.file})
-   keepStudy('drawing',href,{layers,index,axis:$('axis').value})
-  })
  }
  if(printPicker){
   const input=await new Promise(resolve=>{
@@ -375,6 +370,7 @@ async function openDrawing(){
  $('back').textContent='← Source image'
  document.querySelector('main').hidden=false
  refresh()
+ watchWork('drawing',document.querySelector('aside'),()=>layers.some(l=>l.placeholder)?null:({file:ref.image.file,title:'Drawing · '+layers.map(l=>l.kind).join(', '),state:{layers,index,axis:$('axis').value}}))
  if(new URLSearchParams(location.search).has('palettes')){
   $('paletteLab').open=true
   $('paletteLab').scrollIntoView({block:'center'})

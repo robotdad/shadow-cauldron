@@ -52,3 +52,5 @@ select#axis{width:72%}
  header #back{justify-self:start}
  header #undo{grid-column:3}
 }
+.workActions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:14px}
+.workActions a{min-height:40px;display:flex;align-items:center}

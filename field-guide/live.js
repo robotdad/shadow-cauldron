@@ -12,7 +12,7 @@ const liveTitle=k=>jobs.get(k)?.mode==='import'?'Imagegen reference edit':jobs.h
 let manualSize=false
 $('size').addEventListener('input',()=>manualSize=true)
 if(live)option($('family'),'Generated fields','generated')
-function childrenOf(x){return [...jobs.values()].filter(j=>j.parent===x.file)}
+function childrenOf(x){return [...jobs.values()].filter(j=>!j.binned&&j.parent===x.file)}
 function diveButton(x,n){
  const count=childrenOf(x).length
  return count?'<button title="Open nested field" onclick="dive('+n+')">&#8600; '+count+'</button>':''
@@ -102,6 +102,8 @@ function trail(){
   name.textContent=current?(current.mode==='prompt'?current.prompt.slice(0,65):axisTitle(current)):title(exact)
   place.append(name)
   if(current?.parent)action(place,'← Source image',()=>{enter(current.parentRun);inspect(view.findIndex(x=>x.file===current.parent))})
+  if(current?.binned)place.append('In recycle bin')
+  else if(current?.canBin)action(place,'Move field to bin',()=>binField(current)).className='binAction'
  }else place.append(page==='saved'?'Starred in this browser':'Open an image to draw, recolor or make variations.')
  const promptLink=document.createElement('a')
  promptLink.href='studio.html?new';promptLink.textContent='＋ From a prompt'
@@ -114,7 +116,7 @@ function trail(){
  if(exact&&space.user&&!space.shared&&!active(j))action(el,'Share field…',()=>offerCopy(exact))
  if(exact)action(el,'Copy field URL',()=>copyURL(liveURL+'?run='+encodeURIComponent(exact)))
  if(!j){
- const recent=[...jobs.values()][0]
+ const recent=[...jobs.values()].find(j=>!j.binned)
  if(recent&&page==='browse'){
  el.append(active(recent)?'Rendering':'Latest field')
  action(el,title(recent.id)+' · '+progress(recent),()=>enter(recent.id))
@@ -163,8 +165,10 @@ function liveDesk(){
  if(!jobs.size)return
  const h=document.createElement('h2');h.textContent='Generated fields';box.append(h)
  for(const j of jobs.values()){
+ if(j.binned)continue
  const path=ancestors(j.id).map(axisTitle).join(' › ')
  row('liveList',j.images[0]?.thumb||j.parent,(j.mode==='prompt'?j.prompt.slice(0,55)+' · ':'')+path+' · '+j.id.slice(-5),progress(j)+' · '+(j.rowAxis?j.rowValues.length+' rows × '+j.values.length+' columns':j.values.slice(0,12).join(', ')+(j.values.length>12?' …':'')),'Dive in',()=>enter(j.id))
+ if(j.canBin)action(box.lastElementChild.querySelector('div'),'Move field to bin',()=>binField(j))
  }
 }
 function detailLinks(x){
@@ -224,14 +228,32 @@ function detailLinks(x){
  if(pendingPlate)action(box,params.get('use')==='seed'?'Use starting noise':'Use geometry mask',()=>branchFrom(cur)).className='primary'
  }
  if(jobs.has(x.k))action(box,'Open this field',()=>enter(x.k))
- for(const j of jobs.values())if(j.parent===x.file)action(box,axisTitle(j)+' › '+progress(j),()=>enter(j.id))
+ const related=jobs.get(x.k)
+ if(related?.canBin&&!related.binned)action(box,'Move entire field to bin',()=>binField(related))
+ for(const j of jobs.values())if(!j.binned&&j.parent===x.file)action(box,axisTitle(j)+' › '+progress(j),()=>enter(j.id))
 }
-function branchFrom(n,initialMode='evolve'){
+function branchFrom(n,initialMode='evolve',work=null){
  if(!live){location.href=liveURL+'?run='+view[n].k+'&image='+encodeURIComponent(view[n].file)+'&branch=1';return}
  selected=view[n].imported?{...view[n],params:view[n].branchDefaults}:view[n]
  $('sample').src=selected.file
  $('base').textContent='Your source image stays intact.'
  beginStudio(initialMode)
+ if(work){
+  const d=work.state
+  restoreDraft(d)
+  $('target').value=d.prompt
+  $('diameter').value=d.diameter;setTool(d.tool)
+  $('values').value=d.raw;$('rowValues').value=d.rawRow
+  tune(d.advanced||!['compose','evolve'].includes(d.mode))
+  count()
+ }
+ const stop=watchWork('variations',$('branchWork'),()=>({
+  file:selected.file,title:(mode==='compose'?'Mask · ':mode+' · ')+$('target').value.slice(0,70),
+  state:{...payload(),mask:maskSpec(),prompt:$('target').value,diameter:$('diameter').value,tool,
+   raw:$('values').value,rawRow:$('rowValues').value,advanced:!$('sweep').classList.contains('simple'),
+   denoise:+$('strength').value,mix:+$('mixAmount').value}
+ }),work)
+ $('sweep').addEventListener('close',stop,{once:true})
  $('draft').onclick=()=>{$('sweep').close();editPlan(n)}
  $('sweep').showModal();$('sweep').scrollTop=0
  $('modes').querySelector('.active')?.focus({preventScroll:true})
@@ -427,8 +449,12 @@ async function refresh(first=false){
  if(id!==seq)return
  $('offline').hidden=true
  if(!first)for(const j of data)if(jobs.has(j.id))j.images=jobs.get(j.id).images.concat(j.images)
- const rev=data.map(j=>[j.id,j.status,j.images.length].join('/')).join(',')
+ const rev=data.map(j=>[j.id,j.status,j.images.length,j.binned].join('/')).join(',')
  if(!first&&rev===revision)return
+ if(!first){
+  const removed=new Set([...jobs.keys()].filter(k=>!data.some(j=>j.id===k)))
+  for(let i=all.length-1;i>=0;i--)if(removed.has(all[i].k)){lookup.delete(all[i].file);all.splice(i,1)}
+ }
  revision=rev;jobs.clear()
  for(const j of data){
  jobs.set(j.id,j)
@@ -450,7 +476,8 @@ async function boot(){
  const fromImage=lookup.get(params.get('image'))?.k
  if(jobs.has(k)||(!k&&fromImage)){exact=k||fromImage;filters(exact)}
  show('browse')
- const n=view.findIndex(x=>x.file===params.get('image'));if(n>=0){inspect(n);if(params.has('draft')){
+ const n=view.findIndex(x=>x.file===params.get('image'));if(n>=0){inspect(n);if(workEntry?.tool==='variations')branchFrom(n,workEntry.state.mode,workEntry)
+ else if(params.has('draft')){
  try{
  const ref=await request('resolve',{url:liveURL+'?'+params.toString()})
  branchFrom(n);restoreDraft(ref.draft)

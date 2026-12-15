@@ -73,27 +73,6 @@
   back.textContent='← Source image'
   nav.after(back)
  }
- // A tab-local way back to the most recent visual study, separate from saved work.
- window.addEventListener('pagehide',()=>{
-  const args=new URLSearchParams(location.search)
-  const tool=page==='geometry'?'patterns':page==='print'&&args.has('layers')?'print':page==='studio'&&args.has('palettes')&&args.has('settings')?'colors':null
-  if(tool)keepStudy(tool,location.href)
- })
- function returnLink(){
-  const host=document.getElementById('startHere')
-  if(!host)return
-  host.querySelector('.returnStudy')?.remove()
-  try{
-   const item=recentStudy()
-   if(!item)return
-   const url=new URL(item.href)
-   if(url.origin!==location.origin||!['geometry','print','studio','construction'].some(name=>url.pathname===new URL(name+'.html',location.href).pathname))return
-   const a=document.createElement('a')
-   a.className='returnStudy';a.href=url.href;a.textContent='↶ Resume '+item.tool
-   host.append(a)
-  }catch{}
- }
- window.addEventListener('pageshow',returnLink)
  if(page!=='field')return
  const zoom=document.getElementById('zoom')
  zoom.onclick=()=>{

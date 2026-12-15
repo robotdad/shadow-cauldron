@@ -47,6 +47,7 @@ include = [
   "/scripts/field_client.py",
   "/scripts/field_queue.py",
   "/scripts/field_server.py",
+  "/scripts/workbench.py",
   "/scripts/field_spec.py",
   "/scripts/field_worker.py",
   "/scripts/geometry.py",

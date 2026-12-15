@@ -15,7 +15,7 @@ const presets=[
  ['Nested Divisions','polygon','8:5','Sumi',5,'A spiral staircase in a hewn stone tower']
 ].map(([name,family,ratio,palette,phase,prompt],i)=>({name,prompt,evolve:i<3,seams:i<3,variation:i?'save':'field',
  settings:{plate:{family,ratio,phase,depth:i===2?1:3,weight:6},palette,finish:'relief',region:'plate',blend:'screen',opacity:.56,tone:0}}))
-let images=[],jobs=[],notice
+let images=[],jobs=[],notice,discarded=[]
 function tell(msg){
  el('message').hidden=false;el('message').textContent=msg
  clearTimeout(notice);notice=setTimeout(()=>el('message').hidden=true,6500)
@@ -74,6 +74,11 @@ async function home(){
   }else el('spells').append(a)
  }
  if(full)return
+ if(!space.readonly){
+  workShelf()
+  document.addEventListener('workSaved',workShelf)
+  window.addEventListener('focus',()=>{if(!el('workCards').querySelector('input'))workShelf()})
+ }
  promptField()
  lightTable()
  recentFields()
@@ -261,20 +266,27 @@ async function paletteDesk(){
  }
  el('colorDesk').hidden=false
  paint()
+ watchWork('colors',el('colorDesk').querySelector('section'),()=>({title:'Color · '+axis.value,file:source.file,state:{search:location.search}}))
 }
 async function init(){
- jobs=await (await studioFetch('/api/fields')).json()
+ const rows=await (await studioFetch('/api/fields')).json()
+ discarded=rows.filter(j=>j.binned&&j.mine)
+ jobs=rows.filter(j=>!j.binned)
  images=[...jobs.flatMap(j=>j.images.map(x=>({...x,k:j.id}))),...Object.entries(studies).flatMap(([k,v])=>Array.isArray(v)?v.map(x=>({...x,k})):[])]
+ if(workEntry?.file&&!images.some(x=>x.file===workEntry.file)){
+  const source=rows.flatMap(j=>j.images).find(x=>x.file===workEntry.file)
+  if(source)images.push(source)
+ }
  if(query.has('palettes'))return paletteDesk()
  if(query.has('resume')&&!resumeDraft('recipe')){await home();tell('This draft is no longer in this tab. Open Incantations for saved recipes.');return}
- if(query.has('recipe')||query.has('edit')||query.has('resume'))await editor()
+ if(query.has('recipe')||query.has('edit')||query.has('editWork')||query.has('resume'))await editor()
  else await home()
 }
 
 async function editor(){
  document.title='Compose an incantation · Shadow Cauldron'
  const config=await (await studioFetch('/api/print')).json()
- const r=resumeDraft('recipe')||(query.has('recipe')?JSON.parse(query.get('recipe')):structuredClone(presets[2]))
+ const r=workEntry?.state.recipe||resumeDraft('recipe')||(query.has('recipe')?JSON.parse(query.get('recipe')):structuredClone(presets[2]))
  el('editJump').onclick=()=>el('recipeName').scrollIntoView({block:'start'})
  el('previewJump').onclick=()=>el('recipeProof').scrollIntoView({block:'start'})
  const d=r.settings
@@ -353,10 +365,8 @@ async function editor(){
    el('run').disabled=false
   },230)
  }
- window.addEventListener('pagehide',()=>{
-  if(!el('editor').hidden)keepStudy('recipe',url('studio',{image:value('source')}),read())
- })
  setupPicker(el('choose'),x=>{el('source').value=x.file;update()})
+ watchWork('recipe',el('editor').querySelector('.actions'),()=>({title:read().name,file:read().image,state:{recipe:read()}}))
  el('editor').oninput=e=>{if(!['recipeName','notes','prompt'].includes(e.target.id))update()}
  el('saveRecipe').onclick=()=>{
   const recipe=read(),items=library()
@@ -452,7 +462,8 @@ function lightTable(){
    const counts=Object.fromEntries(jobs.map(j=>[j.id,j.images.length]))
    const response=await studioFetch('/api/fields?since='+encodeURIComponent(JSON.stringify(counts)))
    if(!response.ok)return
-   const updates=await response.json()
+   const updates=(await response.json()).filter(j=>!j.binned)
+   if(updates.length!==jobs.length&&jobs.some(j=>!updates.some(u=>u.id===j.id)))return location.reload()
    if(!updates.some(j=>j.images.length||existing.get(j.id)?.status!==j.status)){if(activeFields().length)workerState();return}
    jobs=updates.map(j=>({...j,images:[...(existing.get(j.id)?.images||[]),...j.images]}))
    recentFields()
@@ -747,7 +758,20 @@ function promptField(){
  }
  let submitting=false
  el('amount').onchange=chooseGrid
- el('newField').onclick=()=>{showQueue();dialog.showModal()}
+ let stopPrompt,promptEntry=workEntry?.tool==='prompt'?workEntry:null
+ el('newField').onclick=()=>{
+  showQueue();dialog.showModal()
+  if(!stopPrompt)stopPrompt=watchWork('prompt',el('promptWork'),()=>{
+   if(!el('idea').value.trim()&&!el('avoid').value.trim())return null
+   const fields=Object.fromEntries(['idea','avoid','sweepAxis','amount','firstSeed','steps','cfg','sampler_name','schedule','stepList'].map(k=>[k,el(k).value]))
+   return {title:fields.idea.trim().slice(0,80)||'New prompt',state:{fields,methods:boxes().filter(b=>b.checked).map(b=>b.value),fine:el('fineSettings').open}}
+  },promptEntry)
+ }
+ dialog.addEventListener('close',()=>{
+  stopPrompt?.();stopPrompt=null;promptEntry=null
+  if(!space.readonly)workShelf()
+  form.reset();el('sweepAxis').value='seed';el('fineSettings').open=false;choices()
+ })
  el('cancelPrompt').onclick=el('dismissPrompt').onclick=()=>dialog.close()
  el('sweepAxis').onchange=choices
  form.oninput=e=>{if(!['amount','sweepAxis'].includes(e.target.id))update()}
@@ -756,6 +780,13 @@ function promptField(){
   if(e.target.closest('#fineSettings'))el('fineSettings').open=true
  },true)
  if(query.has('new')){
+  if(workEntry?.tool==='prompt'){
+   const {fields,methods,fine}=workEntry.state
+   el('sweepAxis').value=fields.sweepAxis;choices()
+   for(const [k,v] of Object.entries(fields))el(k).value=v
+   for(const box of boxes())box.checked=methods.includes(box.value)
+   el('fineSettings').open=fine;update()
+  }
   history.replaceState(null,'',location.pathname)
   el('newField').click()
  }
@@ -776,3 +807,68 @@ function promptField(){
  }
 }
 init()
+
+async function workShelf(){
+ const panel=el('workShelf'),cards=el('workCards'),toggle=el('toggleBin'),error=el('workError')
+ panel.hidden=false
+ const bin=location.hash==='#bin'||toggle.getAttribute('aria-pressed')==='true'
+ toggle.setAttribute('aria-pressed',bin)
+ toggle.onclick=()=>{
+  toggle.setAttribute('aria-pressed',!bin)
+  history.replaceState(null,'',bin?'#workShelf':'#bin')
+  workShelf()
+ }
+ const names={patterns:'Geometry',recipe:'Incantation',prompt:'Prompt',variations:'Image variations',print:'Print',drawing:'Drawing',colors:'Color'}
+ async function run(fn){
+  error.textContent=''
+  try{await fn()}catch(e){error.textContent=e.message}
+ }
+ await run(async()=>{
+  const {items}=await workAPI('list')
+  if(toggle.getAttribute('aria-pressed')!==String(bin))return
+  const count=items.filter(i=>i.binned).length+discarded.length
+  toggle.textContent=bin?'In progress':'Recycle bin · '+count
+  panel.querySelector('h2').textContent=bin?'Recycle bin':'In progress'
+  el('workHint').textContent=bin?'Kept until you delete them. Restore a field to return it to browsing.':'Private to you in this studio. Edited studies save here automatically.'
+  cards.replaceChildren()
+  const rows=items.filter(i=>!!i.binned===bin)
+  if(bin)rows.push(...discarded.map(j=>({id:j.id,tool:'field',title:j.prompt||j.story?.title||j.mode,
+   binned:j.binned,file:j.images[0]?.thumb||j.images[0]?.file,count:j.images.length})))
+  if(!rows.length)cards.append(node('p',bin?'The bin is empty.':'Try a prompt, paint a mask or start a print.'))
+  for(const item of rows.sort((a,b)=>(b.binned||b.updated).localeCompare(a.binned||a.updated))){
+   const field=item.tool==='field',card=node('article'),controls=node('div','','workControls')
+   const date=new Date(item.binned||item.updated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+   if(item.file){
+    const im=new Image()
+    im.src=images.find(x=>x.file===item.file)?.thumb||item.file;im.alt='';im.loading='lazy'
+    card.append(im)
+   }
+   const caption=node('div')
+   caption.append(node('small',(field?'Field · '+item.count+' images':names[item.tool])+' · '+date),node('h3',item.label||item.title))
+   card.append(caption,controls)
+   async function change(action){
+    if(action==='delete'&&!confirm('Permanently delete '+(field?'this field and all '+item.count+' images':'this draft')+'? This cannot be undone.'))return
+    await workAPI(action+(field?'Field':''),{id:item.id,version:item.version,confirm:item.binned})
+    sessionStorage.removeItem(workKey+item.id)
+    if(field)location.reload()
+    else await workShelf()
+   }
+   function rename(){
+    const input=document.createElement('input')
+    input.value=item.label||item.title;input.maxLength=100;input.setAttribute('aria-label','Draft name')
+    caption.replaceChildren(input)
+    const submit=()=>run(async()=>{
+     await workAPI('rename',{id:item.id,version:item.version,label:input.value})
+     await workShelf()
+    })
+    controls.replaceChildren(workButton('Save name',submit),workButton('Cancel',workShelf))
+    input.onkeydown=e=>{if(e.key==='Enter')submit();else if(e.key==='Escape')workShelf()}
+    input.select()
+   }
+   if(bin)controls.append(workButton('Restore',()=>run(()=>change('restore'))),workButton('Delete forever',()=>run(()=>change('delete'))))
+   else controls.append(workButton('Resume',()=>run(()=>openWork(item.id))),workButton('Rename',rename),workButton('Move to bin',()=>run(()=>change('bin'))))
+   cards.append(card)
+  }
+  if(location.hash==='#bin'||location.hash==='#workShelf')panel.scrollIntoView({block:'start'})
+ })
+}

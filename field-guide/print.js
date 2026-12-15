@@ -20,7 +20,7 @@ async function startPrint(){
  if(q.has('choose'))document.querySelector('#printStart h2').textContent='Choose an image for this pattern'
  const response=await studioFetch('/api/fields')
  if(!response.ok)throw Error('Could not load fields. Reload to try again.')
- const jobs=await response.json()
+ const jobs=(await response.json()).filter(j=>!j.binned)
  const groups=jobs.filter(j=>j.images.length).map(j=>[j.id,j.images,j.story?.title||j.prompt?.slice(0,45)||(j.mode==='layers'?'Print · '+(j.variation||'layers'):'')||[j.mode,j.axis].filter(Boolean).join(' · ')])
  for(const [id,items] of catalogGroups())groups.push([id,items,id])
  const entries=[]
@@ -455,6 +455,7 @@ async function init(){
   if([...$('axis').options].some(o=>o.value===study.variation))$('axis').value=study.variation
  }
  suggestions()
+ watchWork('print',$('studyTools'),()=>stack.length?{file:x.file,title:stack.map(layerName).join(' · '),state:{search:location.search}}:null)
  const peers=(await resolve(field(null,x.k))).images
  $('siblings').hidden=peers.length<2
  for(const item of peers){

@@ -194,6 +194,14 @@ POST `/api/print` with a visible source `file` and `hash`, validated print `sett
 
 For image tinting, set `region` to `image` and `tone` to the desired fraction. This mode preserves aspect ratio and ignores plate, blend and finish during rendering. For geometry only use `plate`. For layered prints retain the current print settings. The PNG records the source, base colors, axis, value and applied settings. Resolve a color workspace URL with `/api/resolve` to recover the current base settings and axis.
 
+## Work in progress and recycling
+
+POST `/api/work` with the same studio and origin headers as other writes. The server derives authorship and studio from the request. Drafts remain private even in the shared studio. Use action `list` for summaries and `open` with id for the full editor state.
+
+- `save` takes a random 32-character lowercase hex id, version (zero to create), tool, title, optional source file and state object. The returned version is required for the next change. The state may be unfinished and is never executed as a render request.
+- `rename` takes label, id and version. `bin`, `restore` and `delete` require id and version. Delete also requires the binned timestamp as confirm.
+- Field records in `/api/fields` include canBin and optionally binned. Omit binned rows from browsing and retain them for lineage. Use `binField`, `restoreField` or `deleteField` with a field id. Permanent removal requires the current binned timestamp as confirm and is blocked when the source is still in use.
+
 ## Print room
 
 Open print.html with image set to a catalog file. The study URL carries the source image and a JSON layers array. POST /api/resolve on that URL returns the original, lineage and printLayers. Saved field images store printLayers on the image. Open a saved result with flat=1 to start from its rendered pixels. GET /api/print lists defaults and palettes.

@@ -31,6 +31,11 @@
   </div>
   <div id="rule" aria-hidden="true"></div>
  </section>
+ <section id="workShelf" hidden>
+  <div class="section-head"><h2>In progress</h2><button id="toggleBin" aria-pressed="false">Recycle bin</button></div>
+  <p id="workHint"></p>
+  <div id="workCards"></div><p id="workError" role="status"></p>
+ </section>
  <section id="queuePanel" hidden><div class="section-head"><h2>Render queue</h2><small id="workerState">Local SDXL · one field at a time</small></div><div id="queueRows"></div></section>
  <div class="shelf" id="ledger">
   <section id="recent"><div class="section-head"><h2>Recent fields</h2><a href="field.html">All images ↗</a></div><div id="studies"></div></section>
@@ -120,8 +125,9 @@
   <fieldset><legend>Samplers down</legend><div id="samplerList"></div></fieldset>
  </div>
  <p id="estimate" aria-live="polite"></p>
+ <div id="promptWork"></div>
  <div id="queueStatus" role="status"></div>
  <p id="textError" role="alert"></p>
- <div class="actions"><button type="button" id="cancelPrompt">Cancel</button><button class="primary" id="submitPrompt">Queue field</button></div>
+ <div class="actions"><button type="button" id="cancelPrompt">Close</button><button class="primary" id="submitPrompt">Queue field</button></div>
 </form></dialog>
 </body></html>

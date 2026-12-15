@@ -1,0 +1,114 @@
+"""Private unfinished studies and reversible field removal."""
+import json
+import re
+import shutil
+import uuid
+from datetime import datetime, timezone
+from storage import FIELD_ID
+from field_queue import ACTIVE, read, persist
+
+TOOLS = {"prompt","variations","print","drawing","recipe","patterns","colors"}
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def drafts(store):
+    for path in (store.local/"work").glob("*.json"):
+        yield json.loads(path.read_text(encoding="utf8"))
+
+
+def studio_work(store, sc, data, jobs, files):
+    # Caller holds the catalog lock. Authors never supply a storage path or ownership.
+    if sc.readonly:
+        raise ValueError("Read-only studio.")
+    action=data["action"]
+    if action=="list":
+        rows=[{k:v for k,v in item.items() if k!="state"} for item in drafts(store) if sc.owns(item)]
+        return dict(items=sorted(rows,key=lambda row:row["updated"],reverse=True))
+    key=data["id"]
+    if action in ("binField","restoreField","deleteField"):
+        if not FIELD_ID.fullmatch(key) or key not in jobs:
+            raise ValueError("Unknown field.")
+        j=jobs[key]
+        folder=store.folder(key)
+        if (not sc.owns(j) or j["status"] in ACTIVE or folder.parent not in (store.local,store.output)
+                or folder.resolve()!=folder or folder.name!=key):
+            raise ValueError("Only the creator can move a finished field in writable storage.")
+        if action=="deleteField":
+            if not j.get("binned") or data.get("confirm")!=j["binned"]:
+                raise ValueError("Review this field in the bin first.")
+            if j.get("mode")=="import":
+                raise ValueError("Imported source artwork is protected. Leave it in the bin or restore it.")
+            if any(child.get("parentRun")==key for child in jobs.values()):
+                raise ValueError("Another field uses this one. Its source will stay in the bin.")
+            refs={x["file"] for x in j["images"]}
+            linked=any(d.get("file") in refs for d in drafts(store))
+            if linked or any(json.loads(p.read_text(encoding="utf8")).get("file") in refs
+                             for p in (store.local/"drafts").glob("*.json")):
+                raise ValueError("A saved draft uses this field. Its source will stay in the bin.")
+            if read(store,key)!=j:
+                raise ValueError("The field changed. Reload before deleting.")
+            # Detach the exact, checked directory before removing files. No recursive
+            # operation ever receives a client path or follows a linked field root.
+            detached=folder.with_name(".deleting-"+uuid.uuid4().hex)
+            folder.rename(detached)
+            jobs.pop(key)
+            store.locations.pop(key,None)
+            for ref in refs:
+                files.pop(ref,None)
+            shutil.rmtree(detached)
+        else:
+            updated=dict(j)
+            if action=="binField":
+                updated.setdefault("binned",now())
+            else:
+                updated.pop("binned",None)
+            if read(store,key)!=j:
+                raise ValueError("The field changed. Reload before moving it.")
+            persist(store,updated)
+            jobs[key]=updated
+        return dict(ok=True)
+    if not re.fullmatch("[a-f0-9]{32}",key):
+        raise ValueError("Invalid study ID.")
+    directory=store.local/"work"
+    path=directory/(key+".json")
+    item=json.loads(path.read_text(encoding="utf8")) if path.exists() else None
+    if item is not None and not sc.owns(item):
+        raise ValueError("Unknown study.")
+    if item is None and action!="save":
+        raise ValueError("Unknown study.")
+    if action=="open":
+        return item
+    if data.get("version")!=(item or {}).get("version",0):
+        raise ValueError("This study changed elsewhere. Save a copy to keep these edits.")
+    if action=="save":
+        label=(item or {}).get('label','')
+        if item and item.get("binned"):
+            raise ValueError("Restore this study first.")
+        state=data["state"]
+        if not isinstance(state,dict) or data["tool"] not in TOOLS:
+            raise ValueError("Invalid study.")
+        ref=data.get("file")
+        if ref and (ref not in files or not sc.sees(jobs.get(files[ref]["k"],{})) and files[ref]["k"]!="seedplates"):
+            raise ValueError("Unknown source.")
+        item=dict(**sc.stamp(),id=key,tool=data["tool"],file=ref,state=state,
+                  title=str(data["title"])[:100],label=label,version=data["version"])
+    elif action=="rename" and not item.get('binned'):
+        item['label']=str(data['label']).strip()[:100]
+    elif action=="bin":
+        item["binned"]=now()
+    elif action=="restore":
+        item.pop("binned",None)
+    elif action=="delete" and item.get("binned") and data.get("confirm")==item["binned"]:
+        path.unlink()
+        return dict(ok=True)
+    else:
+        raise ValueError("Unknown study action.")
+    item.update(updated=now(),version=item["version"]+1)
+    directory.mkdir(exist_ok=True,parents=True)
+    temp=path.with_suffix(".tmp")
+    temp.write_text(json.dumps(item,ensure_ascii=False,allow_nan=False),encoding="utf8")
+    temp.replace(path)
+    return dict(version=item["version"])

@@ -19,17 +19,10 @@ const studioStorage={
  getItem:key=>(space.provider==='host'?sessionStorage:localStorage).getItem(storagePrefix+key),
  setItem:(key,value)=>(space.provider==='host'?sessionStorage:localStorage).setItem(storagePrefix+key,value)
 }
-// Keep one return point for this tab and studio. Recipe notes stay out of the URL.
+// Read older, tab-local resume links.
 const returnKey=storagePrefix+'returnStudy'
 function recentStudy(){
  try{return JSON.parse(sessionStorage.getItem(returnKey))}catch{return null}
-}
-function keepStudy(tool,href,draft){
- try{
-  const url=new URL(href,location.href)
-  if(draft)url.searchParams.set('resume',crypto.randomUUID())
-  sessionStorage.setItem(returnKey,JSON.stringify({tool,href:url.href,draft}))
- }catch{}
 }
 function resumeDraft(tool){
  const item=recentStudy()
@@ -125,3 +118,94 @@ if(space.provider==='host'&&!space.readonly)window.addEventListener('DOMContentL
  label.append(select)
  anchor.before(label)
 })
+
+// One server record per study. The handoff in this tab lets existing editors
+// initialize synchronously, including unfinished (not yet renderable) settings.
+const workKey=storagePrefix+'work.'
+const workId=new URLSearchParams(location.search).get('work')
+const workEntry=workId?JSON.parse(sessionStorage.getItem(workKey+workId)||'null'):null
+async function workAPI(action,params={},leaving=false){
+ const body=JSON.stringify({action,...params})
+ const response=await studioFetch('/api/work',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body,
+  keepalive:leaving&&new Blob([body]).size<60000})
+ const data=await response.json()
+ if(!response.ok)throw Error(data.error||'Unable to reach Studio.')
+ return data
+}
+function workButton(text,fn){
+ const b=document.createElement('button')
+ b.type='button';b.textContent=text;b.onclick=fn
+ return b
+}
+async function openWork(id){
+ const entry=await workAPI('open',{id})
+ if(entry.binned)throw Error('Restore this study first.')
+ sessionStorage.setItem(workKey+id,JSON.stringify(entry))
+ const pages={drawing:'construction',recipe:'studio',print:'print',patterns:'geometry',colors:'studio',variations:'field',prompt:'studio'}
+ const args=new URLSearchParams(entry.state.search||'')
+ if(entry.file)args.set('image',entry.file)
+ if(entry.tool==='recipe')args.set('editWork','1')
+ if(entry.tool==='prompt')args.set('new','1')
+ args.set('work',id)
+ location.assign(pages[entry.tool]+'.html?'+args)
+}
+function watchWork(tool,host,read,restored=workEntry){
+ if(parent!==window||space.readonly||!host)return ()=>{}
+ const panel=document.createElement('div')
+ panel.className='workActions'
+ const note=document.createElement('span')
+ note.setAttribute('role','status')
+ const save=workButton('Save draft',()=>sync(true))
+ const copy=workButton('Save a copy',()=>sync(true,true))
+ copy.hidden=true
+ const shelf=document.createElement('a')
+ shelf.href='studio.html#workShelf';shelf.textContent='In progress ↗'
+ panel.append(save,copy,note,shelf);host.append(panel)
+ const initial=restored?.tool===tool?restored:null
+ let id=initial?.id,version=initial?.version||0,last=JSON.stringify(read()),pending=false,closed=false,again=false
+ if(id){note.textContent='Saved';copy.hidden=false}
+ else note.textContent='Edits save automatically'
+ const controller=new AbortController()
+ const listen=(el,name,fn)=>el.addEventListener(name,fn,{signal:controller.signal})
+ let timer
+ async function sync(force=false,fork=false,leaving=false,snapshot=null){
+  if(pending){again=structuredClone(read());return}
+  const row=structuredClone(snapshot||read()),encoded=JSON.stringify(row)
+  if(!row){if(force)note.textContent='Add something to save first.';return}
+  if(!force&&last===encoded)return
+  if(!id||fork){id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');version=0}
+  pending=true;save.disabled=copy.disabled=true;note.textContent='Saving…'
+  try{
+   const entry={id,version,tool,...row}
+   const result=await workAPI('save',entry,leaving)
+   version=result.version;last=encoded
+   document.dispatchEvent(new Event('workSaved'))
+   try{sessionStorage.setItem(workKey+id,JSON.stringify({...entry,version}))}catch{}
+   note.textContent='Saved to Studio';copy.hidden=false
+  }catch(e){note.textContent=e.message;copy.hidden=false}
+  finally{
+   pending=false;save.disabled=copy.disabled=false
+   if(again){const next=again;again=false;sync(false,false,closed,next)}
+  }
+ }
+ function changed(){
+  clearTimeout(timer)
+  timer=setTimeout(()=>sync(),400)
+ }
+ for(const event of ['input','change','click','pointerup'])listen(document,event,changed)
+ listen(window,'pagehide',()=>sync(false,false,true))
+ listen(document,'visibilitychange',()=>{if(document.hidden)sync(false,false,true)})
+ listen(panel,'click',e=>e.stopPropagation())
+ return ()=>{
+  closed=true;clearTimeout(timer);controller.abort();panel.remove()
+  sync(false,false,true)
+ }
+}
+async function binField(j){
+ const size=j.images.length
+ if(!confirm('Move this field of '+size+' images to the bin? '+(space.shared?'It will disappear from shared browsing for everyone. ':'')+'Restore it in Studio. Existing branches keep their source.'))return
+ try{
+  await workAPI('binField',{id:j.id})
+  location.assign('studio.html#bin')
+ }catch(e){alert(e.message)}
+}

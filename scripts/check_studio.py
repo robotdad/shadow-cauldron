@@ -137,6 +137,43 @@ assert len(rows)==24
 assert len({(item['params']['palette'],item['params']['finish']) for item in rows})==24
 plan=app.normalize(dict(file=rows[0]['file'],hash=rows[0]['hash'],mode='evolve',axis='denoise',values=[.3,.48,.62,.76,.88],prompt='Study'))
 assert len(list(app.cells(app.spec(plan)[1])))==5
+def work(action,actor=app.current.get(),**data):
+    return app.workbench.studio_work(app.STORE,actor,dict(action=action,**data),app.JOBS,app.FILES)
+
+def blocked(action,**data):
+    try:
+        work(action,**data)
+    except ValueError:
+        return
+    raise AssertionError('Unsafe work action accepted')
+
+other=app.studios.Studio('guest')
+record=dict(id='a'*32,tool='variations',file=cells[0]['file'],version=0,title='Study',state=dict(mask={'strokes':[[1,2]]}))
+assert work('save',**record)['version']==1
+blocked('save',**record)
+assert not work('list',other)['items']
+blocked('open',actor=other,id=record['id'])
+blocked('binField',actor=other,id=cells[0]['k'])
+blocked('binField',id='../starter')
+for key in [y['k'],cells[0]['k']]:
+    work('binField',id=key)
+    stamp=app.queue.read(app.STORE,key)['binned']
+    blocked('deleteField',id=key,confirm=stamp)
+    work('restoreField',id=key)
+    assert 'binned' not in app.queue.read(app.STORE,key)
+    blocked('deleteField',id=key,confirm=stamp)
+key=record['id']
+work('bin',id=key,version=1)
+work('restore',id=key,version=2)
+assert work('open',id=key)['state']==record['state']
+work('bin',id=key,version=3)
+work('delete',id=key,version=4,confirm=work('open',id=key)['binned'])
+assert not work('list')['items']
+temp_id=app.print_request(request)['id']
+work('binField',id=temp_id)
+work('deleteField',id=temp_id,confirm=app.JOBS[temp_id]['binned'])
+assert temp_id not in app.JOBS and not app.STORE.folder(temp_id).exists()
+print('Private work, restore, dependencies and field removal passed')
 print('Starter assets, print, URL resolution and SDXL planning passed')
 """)
         run("scripts/check_fields.py")

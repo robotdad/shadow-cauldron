@@ -499,7 +499,7 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
 #startHere,#fieldPlace{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;font-size:15px;color:#ccc8b9}
 #startHere{margin:12px 0 4px}
 .sc #startHere a,.sc #fieldPlace a,.sc #desk .fromPrompt{display:inline-flex;align-items:center;min-height:40px;color:var(--brass);font-size:15px}
-#startHere .returnStudy,#fieldPlace a{margin-left:auto}
+#fieldPlace a{margin-left:auto}
 #fieldPlace{padding:4px 4.5%}
 #fieldPlace strong{font:21px var(--serif);color:var(--ivory,#fff1cd)}
 #libraryIntro,#patternHint,#colorDesk section>p{line-height:1.45;color:#c9c9b8}
@@ -564,3 +564,30 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
  .sc #detail #measures{margin:10px 0}
  .sc #detail #parameters{margin-top:8px}
 }
+
+/* Private studies and the recycle bin */
+.sc #workShelf{width:93.2%;max-width:1920px;margin:20px auto 32px;scroll-margin-top:18px}
+.sc #workShelf .section-head{border-bottom:1px solid #72644d;margin:0;padding:6px 0}
+.sc #workShelf h2{margin:0}
+#workHint,#workCards>p{font-size:14px;color:#c1bdaa;line-height:1.4;margin:10px 0}
+#workCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px;max-height:52vh;overflow:auto}
+#workCards article{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px 14px;padding:12px 14px 6px;background:#191c18;border:1px solid #383c30}
+#workCards article:before{content:'✧';color:var(--brass);font:38px/64px var(--serif);text-align:center;background:radial-gradient(circle,#3a3528 0,#141811 72%)}
+#workCards article:has(img):before{display:none}
+#workCards img{height:64px;width:64px;object-fit:cover}
+#workCards h3{margin:6px 0;font:18px/1.25 var(--serif);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#workCards small{color:#b9b6a7;font-size:13px}
+.workControls,.workActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;grid-column:1/-1}
+.sc .workControls{border-top:1px solid var(--edge);justify-content:space-between}
+.sc .workControls button,.sc .workActions button,.sc .workActions a,.sc #toggleBin{min-height:40px;color:var(--brass);font:14px 'Segoe UI',sans-serif}
+.sc .workControls button:last-child{color:#d2baa4}
+.sc #workError{color:#ffb79b}
+.sc .workActions{font:13px 'Segoe UI',sans-serif;color:#bdcebb;margin:6px 0}
+.sc .workActions a{display:inline-flex;align-items:center;padding:4px}
+.sc #branchWork{grid-column:1/-1}
+.sc #studyTools .workActions{flex-basis:100%;justify-content:center}
+.sc #printEditor article .workActions{flex-wrap:wrap}
+.sc .workActions button[hidden]{display:none}
+#workCards input{width:100%;min-height:40px}
+.sc #fieldPlace .binAction{color:#cfbca7;background:transparent;border:none}
+@media(max-width:520px){.sc #fieldPlace:has(.binAction) a{display:none}.sc #fieldPlace .binAction{margin-left:auto}}

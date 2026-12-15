@@ -250,6 +250,7 @@ $('printRoom').onclick=()=>{
 }
 render()
 setupPalettes()
+watchWork('patterns',document.querySelector('aside'),()=>({title:terms[family][0],file:origin,state:{search:location.search}}))
 if(q.has('plate')){
  const g=JSON.parse(q.get('plate'))
  if(Object.hasOwn(terms,g.family)){
