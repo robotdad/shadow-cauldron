@@ -63,10 +63,25 @@ function render(){
  $('count').textContent=view.length+(view.length===1?' image':' images')+(exact&&!jobs.has(exact)?' · '+exact:'')
  $('tiles').innerHTML=view.map((x,n)=>`<div class="tile"><button aria-label="Inspect ${title(x.k)} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button title="Toggle local save" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`).join('')||'<p style="grid-column:1/-1;padding:24px">No images here yet. Try another filter or star an image in the field.</p>'
  const job=jobs.get(exact)
+ const samplerMatrix=job&&[job.axis,job.rowAxis].sort().join()==='sampler_name,steps'
+ $('tiles').classList.toggle('samplerGrid',!!samplerMatrix)
+ if(samplerMatrix){
+  $('tiles').style.setProperty('--samplerRows',job.rowValues.length)
+  for(const [i,x] of view.entries()){
+   const tag=document.createElement('span')
+   tag.className='samplerTag'
+   tag.textContent=x.params.sampler_name.replaceAll('_',' ')+' · '+x.params.steps+' steps'
+   $('tiles').children[i].append(tag)
+  }
+ }
  $('zoom').hidden=!job?.rowAxis
  $('size').disabled=!!job?.rowAxis
  if($('viewport').dataset.run!==exact){
   $('viewport').dataset.run=exact
+  if(samplerMatrix){
+   $('axisKey').checked=true
+   $('axisKey').onchange?.()
+  }
   $('viewport').classList.remove('zoom')
   $('zoom').textContent='Zoom'
   $('viewport').scrollLeft=0

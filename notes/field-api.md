@@ -212,6 +212,12 @@ POST a copied local studio recipe URL to `/api/resolve` using the same headers a
 
 ## Starting a field from text
 
+The New field form resolves a blank or zero starting seed to a random positive integer once per submission. The API takes literal seeds, including zero, so existing recipes can be replayed. To compare samplers at multiple step counts, keep `base.seed` fixed and use the following axes in a prompt request. Image branches use the parent's seed.
+
+```json
+{"axis":"steps","values":[12,32],"rowAxis":"sampler_name","rowValues":["euler","euler_ancestral","heun","dpmpp_2m"]}
+```
+
 Use POST /api/plan to validate this example without rendering. POST /api/start with the same body enqueues it. The CLI also accepts `plan prompt --recipe recipe.json` and `start prompt --recipe recipe.json`.
 
 ```json

@@ -104,6 +104,10 @@ Choose **New field** on the Studio light table to start from text alone. A new 7
 
 Use a separate terminal for each process. Run the worker once to enable queuing. After that, the web app can queue work while the worker is offline. The worker waits for ComfyUI to be idle before claiming a field in submission order. Studio shows the running field and waiting fields with links, counts and cancellation controls. Cancel queued work before it starts or stop a running field after its current image. The studio keeps queued jobs on disk and resumes unstarted jobs after a restart. Web restarts leave rendering alone. A replacement worker marks previously claimed, unfinished jobs interrupted to avoid duplicate submissions. CPU prints remain independent.
 
+Choose **Samplers × steps** in New field or the image branch editor to keep the same input and seed while comparing samplers down the rows and step counts across the columns. The default compares four samplers at 12 and 32 steps. Select a larger grid or edit the step counts and sampler checkboxes. **Ghoul · 8 × 8** uses the historical 10 through 300 step range. Toggle **Axis key** to hide the labels and **Zoom** to inspect larger tiles.
+
+New field picks a random seed at submission when the box is blank or zero. Seed sweeps count up from that first seed. Other comparisons share it across every cell. Saved fields and replay retain the actual seeds, including historical zeroes.
+
 For image branches, **Generate field** starts in Evolve. **Replay original** preserves the original workflow. Steps starts with 16 values, seeds with 64.
 Choose Across and Down for a matrix. Values run left to right, then top to bottom.
 The value inputs accept overrides. One axis allows 256 values, two axes up to 32

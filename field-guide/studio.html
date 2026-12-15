@@ -100,15 +100,20 @@
  <label>Prompt<textarea id="idea" placeholder="Describe an image…" required maxlength="4000" rows="4" autofocus></textarea></label>
  <label>Negative prompt (optional)<input id="avoid" maxlength="4000" placeholder="What should the model avoid?"></label>
  <div class="choices">
-  <label>Vary<select id="sweepAxis"><option value="seed">Seeds</option><option value="steps">Steps</option><option value="cfg">Guidance</option><option value="sampler_name">Samplers</option><option value="seedSteps">Seeds × steps</option></select></label>
+  <label>Vary<select id="sweepAxis"><option value="seed">Seeds</option><option value="steps">Steps</option><option value="cfg">Guidance</option><option value="samplerSteps">Samplers × steps</option><option value="sampler_name">Samplers · fixed steps</option><option value="seedSteps">Seeds × steps</option></select></label>
   <label>Field size<select id="amount"></select></label>
-  <label>First seed<input type="number" id="firstSeed" min="0" max="9007199254740736" required></label>
+  <label><span id="seedTitle">First seed</span><input type="number" id="firstSeed" min="0" max="9007199254740736" placeholder="Random" aria-describedby="seedHint"></label>
   <label>Steps<input type="number" id="steps" min="1" max="300" value="24" required></label>
   <label>Guidance<input type="number" id="cfg" min="0" max="20" step="0.1" value="6" required></label>
   <label>Sampler<select id="sampler_name"></select></label>
   <label>Schedule<select id="schedule"></select></label>
  </div>
- <p id="estimate"></p>
+ <div id="comparePrompt" hidden>
+  <label>Step counts across<input id="stepList" autocomplete="off"></label>
+  <fieldset><legend>Samplers down</legend><div id="samplerList"></div></fieldset>
+ </div>
+ <p id="seedHint"></p>
+ <p id="estimate" aria-live="polite"></p>
  <div id="queueStatus" role="status"></div>
  <p id="textError" role="alert"></p>
  <div class="actions"><button type="button" id="cancelPrompt">Cancel</button><button class="primary" id="submitPrompt">Queue field</button></div>

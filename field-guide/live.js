@@ -2,7 +2,7 @@ const live=!!space.member||space.provider==="development"||location.origin==='ht
 const liveURL=live?new URL('field.html',location.href).href:'http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html'
 const jobs=new Map()
 const axes={hue:'Hue',temperature:'Temperature',saturation:'Saturation',balance:'Pigment balance',ink:'Ink',sides:"Order",turn:"Rotation",radius:"Radius",position:'Image',palette:'Palette',finish:'Finish',opacity:'Opacity',blend:'Blend',...geometryLabels,plateDepth:"Pattern depth",plateRatio:"Pattern ratio",platePhase:"Pattern phase",plateWeight:"Line width",steps:'Steps',sampler_name:'Sampler',seed:'Seed',cfg:'Guidance',scheduler:'Schedule',mix:'Noise mix',threshold:'Threshold',denoise:'Denoise'}
-const choices={plateRatio:["1:1","2:1","3:2","4:3","5:4","5:3","7:4","8:5","9:8","7:5","9:5","11:6","11:8","13:8","13:9","15:8"],sampler_name:['euler','euler_ancestral','heun','dpmpp_2m','dpm_2','dpmpp_sde','lms','ddim'],scheduler:['normal','karras','exponential','simple']}
+const choices={plateRatio:["1:1","2:1","3:2","4:3","5:4","5:3","7:4","8:5","9:8","7:5","9:5","11:6","11:8","13:8","13:9","15:8"],sampler_name:samplerNames,scheduler:['normal','karras','exponential','simple']}
 const active=j=>j&&['queued','running','stopping'].includes(j.status)
 const total=j=>j.values.length*(j.rowValues?.length||1)
 const axisTitle=j=>j.mode==='snapshot'?'Shared by '+j.author:j.mode==='import'?j.story.title+' · Imagegen':(j.mode&&j.mode!=='replay'?j.mode+' · ':'')+(j.rowAxis?axes[j.rowAxis]+' × '+axes[j.axis]:axes[j.axis])
@@ -121,6 +121,10 @@ function trail(){
   const prompt=document.createElement('span')
   prompt.textContent=j.prompt.slice(0,100);prompt.title=j.prompt;el.append(prompt)
  }
+ if([j.axis,j.rowAxis].sort().join()==='sampler_name,steps'){
+  const seed=j.images[0]?.params.seed??j.base?.seed??lookup.get(j.parent)?.branchDefaults?.seed??lookup.get(j.parent)?.params.seed
+  if(seed!=null)el.append('Seed '+seed)
+ }
  el.append(progress(j))
  if(j?.mine!==false&&active(j)&&j.status!=='stopping')action(el,j.status==='queued'?'Cancel queued field':'Stop after current',async()=>{
  try{await request('stop',{id:j.id,queuedOnly:j.status==='queued'});await refresh()}catch(e){notify(e.message)}
@@ -217,13 +221,23 @@ function series(k,n){
  if(k==='denoise'&&mode!=='replay'&&n===6)return [.2,.35,.5,.65,.8,.95]
  if(choices[k])return choices[k].slice(0,n)
  if(k==='mix'&&mode==='seed'&&n===6)return [0,.05,.1,.15,.25,.4]
- if(k==='steps')return n===16?[4,6,8,10,12,14,16,18,20,22,24,28,32,40,48,64]:n===8?[4,8,12,16,20,24,32,48]:sequence(n,i=>2*(i+1))
+ if(k==='steps')return comparisonSteps[n]||sequence(n,i=>2*(i+1))
  if(k==='seed')return sequence(n,i=>Math.min(p.seed,Number.MAX_SAFE_INTEGER-n)+i+1)
  if(k==='cfg')return n===16?linear(n,1,16):linear(n,1,18)
  if(k==='threshold')return linear(n,0,10)
  return linear(n,k==='denoise'?.05:0,1)
 }
+for(const [i,grid] of samplerGrids.entries())$('compareSize').add(new Option(grid.label,i))
+function compareSamplers(){
+ const grid=samplerGrids[$('compareSize').value]||samplerGrids[0]
+ $('axis').value='steps'
+ $('down').value='sampler_name'
+ changeAxis()
+ fill(grid.steps,grid.samplers)
+}
+$('compareSamplers').onclick=$('compareSize').onchange=compareSamplers
 function changeAxis(){
+ $('compareBranch').hidden=!available('steps')||!available('sampler_name')
  const a=$('axis').value,d=$('down')
  if(d.value===a)d.value=''
  for(const opt of d.options)opt.disabled=opt.value===a
@@ -264,7 +278,7 @@ function changeAxis(){
  }
  {
  if(a==='steps'){
- const classic=[10,20,30,40,50,100,200,300]
+ const classic=comparisonSteps.classic
  preset('Ghoul · 10–300',a,classic)
  preset('Ghoul · 8 × 8',a,classic,'sampler_name',choices.sampler_name)
  }
@@ -316,6 +330,17 @@ function count(){
  const p=selected.params,avg=(k,f)=>{const list=k===a?v:k===r?w:[p[k]];return list.reduce((sum,x)=>sum+f(x),0)/list.length}
  const seconds=n*(.9+.15*avg('steps',Number)*avg('sampler_name',s=>['heun','dpm_2','dpmpp_sde'].includes(s)?2:1))
  const summary=(k,l)=>axes[k]+' · '+(l.length>16||k==='seed'&&l.length>5?l.slice(0,3).join(', ')+' … '+l.at(-1)+' ('+l.length+')':l.join(', '))
+ $('compareSize').querySelector('option[value="custom"]')?.remove()
+ const matrix=a==='steps'&&r==='sampler_name'
+ $('compareSamplers').setAttribute('aria-pressed',matrix)
+ if(matrix){
+  const match=samplerGrids.findIndex(g=>g.steps.join()===v.join()&&g.samplers.join()===w.join())
+  $('compareSize').selectedIndex=match
+  if(match<0){
+   const custom=new Option('Custom','custom',false,true)
+   custom.disabled=true;$('compareSize').add(custom)
+  }
+ }else $('compareSize').selectedIndex=0
  const preview=$('preview');preview.replaceChildren()
  const text=document.createElement('b')
  text.textContent=error?'Check values':(r?w.length+' rows × '+v.length+' columns · ':'')+n+' images · roughly '+(seconds<60?Math.ceil(seconds)+' sec':Math.ceil(seconds/60)+' min')

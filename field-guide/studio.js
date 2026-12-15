@@ -659,53 +659,101 @@ function showQueue(){
 }
 function promptField(){
  const form=el('fromText'),dialog=el('newPrompt')
- const samplers=['euler','euler_ancestral','heun','dpmpp_2m','dpm_2','dpmpp_sde','lms','ddim']
- for(const s of samplers)el('sampler_name').add(new Option(s.replaceAll('_',' '),s))
+ for(const s of samplerNames){
+  const name=s.replaceAll('_',' ')
+  el('sampler_name').add(new Option(name,s))
+  const label=node('label'),input=node('input')
+  input.type='checkbox';input.value=s
+  label.append(input,name);el('samplerList').append(label)
+ }
  for(const s of ['normal','karras','exponential','simple'])el('schedule').add(new Option(s,s))
- el('firstSeed').value=crypto.getRandomValues(new Uint32Array(1))[0]
+ const compare=()=>el('sweepAxis').value==='samplerSteps'
+ const boxes=()=>[...el('samplerList').querySelectorAll('input')]
+ function chooseGrid(){
+  if(compare()){
+   const grid=samplerGrids[el('amount').value]
+   el('stepList').value=grid.steps.join(', ')
+   for(const box of boxes())box.checked=grid.samplers.includes(box.value)
+  }
+  update()
+ }
  function choices(){
   const axis=el('sweepAxis').value
   const sizes={seed:[1,4,8,16,32,64,256],seedSteps:[4,8,16,32],steps:[4,8,16,32],cfg:[4,8,16],sampler_name:[4,8]}[axis]
   el('amount').replaceChildren()
-  for(const size of sizes){
+  if(compare()){
+   for(const [i,g] of samplerGrids.entries())el('amount').add(new Option(g.label,i))
+   el('amount').add(new Option('Custom','custom'))
+   el('amount').lastChild.disabled=true
+  }else for(const size of sizes){
    const label=axis==='seedSteps'?size+' × '+size:size+' image'+(size===1?'':'s')
    el('amount').add(new Option(label,size,false,size===8))
   }
-  for(const k of ['steps','cfg','sampler_name'])el(k).disabled=axis===k||(k==='steps'&&axis==='seedSteps')
-  update()
+  el('comparePrompt').hidden=!compare()
+  for(const k of ['steps','cfg','sampler_name']){
+   el(k).disabled=axis===k||(k==='steps'&&axis==='seedSteps')||(compare()&&k!=='cfg')
+   el(k).parentElement.hidden=el(k).disabled
+  }
+  el('seedTitle').textContent=['seed','seedSteps'].includes(axis)?'First seed':'Shared seed'
+  chooseGrid()
  }
- function plan(){
+ function plan(seed){
   const axis=el('sweepAxis').value,n=+el('amount').value
-  const base={seed:+el('firstSeed').value,steps:+el('steps').value,cfg:+el('cfg').value,sampler_name:el('sampler_name').value,scheduler:el('schedule').value}
+  const base={seed,steps:+el('steps').value,cfg:+el('cfg').value,sampler_name:el('sampler_name').value,scheduler:el('schedule').value}
+  const source={mode:'prompt',prompt:el('idea').value.trim(),negative:el('avoid').value.trim(),base}
+  if(compare()){
+   const values=el('stepList').value.trim().split(/[,\s]+/).filter(Boolean).map(Number)
+   const rowValues=boxes().filter(b=>b.checked).map(b=>b.value)
+   return {...source,axis:'steps',values,rowAxis:'sampler_name',rowValues}
+  }
   const row=axis==='seedSteps'
   const steps=Array.from({length:n},(_,i)=>Math.round(8+i*40/(n-1||1)))
-  const values=Array.from({length:n},(_,i)=>axis==='steps'?steps[i]:axis==='cfg'?+(2+i*10/(n-1)).toFixed(2):axis==='sampler_name'?samplers[i]:base.seed+i)
-  return {mode:'prompt',prompt:el('idea').value.trim(),negative:el('avoid').value.trim(),base,axis:row?'seed':axis,values,...(row?{rowAxis:'steps',rowValues:steps}:{})}
+  const values=Array.from({length:n},(_,i)=>axis==='steps'?steps[i]:axis==='cfg'?+(2+i*10/(n-1)).toFixed(2):axis==='sampler_name'?samplerNames[i]:seed+i)
+  return {...source,axis:row?'seed':axis,values,...(row?{rowAxis:'steps',rowValues:steps}:{})}
  }
  function update(){
-  const p=plan(),n=p.values.length*(p.rowValues?.length||1)
+  const seed=+el('firstSeed').value,p=plan(seed),n=p.values.length*(p.rowValues?.length??1)
   const span=a=>a.length===1?a[0]:a[0]+' – '+a.at(-1)
-  const label=p.axis==='sampler_name'?p.values.join(', '):p.axis==='seed'&&p.values.length>1?p.values.length+' distinct seeds ('+span(p.values)+')':p.axis+' '+span(p.values)
-  const seconds=n*(.9+.15*(p.rowValues||p.axis==='steps'?28:p.base.steps)*(p.axis==='sampler_name'?1.5:['heun','dpm_2','dpmpp_sde'].includes(p.base.sampler_name)?2:1))
-  el('estimate').textContent=label+(p.rowValues?' × steps '+span(p.rowValues):'')+' · roughly '+(seconds<60?Math.ceil(seconds)+' seconds':Math.ceil(seconds/60)+' minutes')+' on the worker'
+  const mean=a=>a.reduce((sum,v)=>sum+v,0)/a.length
+  const steps=p.axis==='steps'?p.values:p.rowAxis==='steps'?p.rowValues:[p.base.steps]
+  const methods=p.axis==='sampler_name'?p.values:compare()?p.rowValues:[p.base.sampler_name]
+  const seconds=n*(.9+.15*mean(steps)*mean(methods.map(s=>['heun','dpm_2','dpmpp_sde'].includes(s)?2:1)))
+  const hint=p.axis==='seed'?'Blank or 0 picks a random first seed. Later seeds are consecutive.':'Blank or 0 picks one random seed for the whole field.'
+  el('seedHint').textContent=hint+' The actual seed is saved with each image.'
+  let error=''
+  if(compare()){
+   const match=samplerGrids.findIndex(g=>g.steps.join()===steps.join()&&g.samplers.join()===methods.join())
+   el('amount').value=match<0?'custom':String(match)
+   if(methods.length<2)error='Choose at least two samplers.'
+   else if(steps.length<2||steps.length>32||steps.some(v=>!Number.isInteger(v)||v<1||v>300)||new Set(steps).size!==steps.length)
+    error='Enter 2–32 distinct step counts, each a whole number from 1 to 300.'
+  }
+  const label=compare()?methods.length+' samplers × '+steps.length+' step counts':
+   p.axis==='sampler_name'?p.values.join(', '):p.axis==='seed'?p.values.length+' seed'+(p.values.length===1?'':'s')+(seed?' ('+span(p.values)+')':''):p.axis+' '+span(p.values)
+  el('estimate').textContent=error||label+(p.rowAxis==='steps'?' × steps '+span(p.rowValues):'')+' · roughly '+(seconds<60?Math.ceil(seconds)+' seconds':Math.ceil(seconds/60)+' minutes')+' on the worker'
   el('submitPrompt').textContent='Queue '+n+' image'+(n===1?'':'s')
+  el('submitPrompt').disabled=!!error||submitting||!!space.readonly
  }
+ let submitting=false
+ el('amount').onchange=chooseGrid
  el('newField').onclick=()=>{showQueue();dialog.showModal()}
  el('cancelPrompt').onclick=el('dismissPrompt').onclick=()=>dialog.close()
  el('sweepAxis').onchange=choices
- form.oninput=update
+ form.oninput=e=>{if(!['amount','sweepAxis'].includes(e.target.id))update()}
  choices()
  form.onsubmit=async e=>{
   e.preventDefault()
   if(el('submitPrompt').disabled)return
+  submitting=true
   el('submitPrompt').disabled=true
   el('textError').textContent=''
   try{
-   const result=await post('start',{...plan(),...renderTarget()})
+   const seed=+el('firstSeed').value||1+crypto.getRandomValues(new Uint32Array(1))[0]
+   const result=await post('start',{...plan(seed),...renderTarget()})
    location.href=url('field',{run:result.id})
   }catch(error){
    el('textError').textContent=error.message
-   el('submitPrompt').disabled=false
+   submitting=false;update()
   }
  }
 }

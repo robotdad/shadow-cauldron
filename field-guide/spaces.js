@@ -1,3 +1,16 @@
+// One recipe layout across prompt fields and image branches.
+const samplerNames=['euler','euler_ancestral','heun','dpmpp_2m','dpm_2','dpmpp_sde','lms','ddim']
+const comparisonSteps={
+ 2:[12,32],4:[8,16,24,40],8:[4,8,12,16,20,24,32,48],
+ 16:[4,6,8,10,12,14,16,18,20,22,24,28,32,40,48,64],
+ classic:[10,20,30,40,50,100,200,300]
+}
+const samplerGrids=[
+ [4,2],[4,4],[8,4],[8,8],[8,16],[8,'classic']
+].map(([count,key])=>{
+ const steps=comparisonSteps[key]
+ return {label:(key==='classic'?'Ghoul · ':'')+count+' × '+steps.length,steps,samplers:samplerNames.slice(0,count)}
+})
 // The server injects identity into the page. Relative media URLs retain /shared/.
 const space=window.shadowStudio||{}
 const studioPath=space.shared?'/shared':''

@@ -135,7 +135,7 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 <div id="replaySource" hidden><label>Original prompt · locked in Replay<textarea id="originalPrompt" readonly></textarea></label><button type="button" id="editPrompt">Edit prompt in Evolve →</button></div>
 <div id="rewrite" hidden><label>Target prompt<textarea id="target" maxlength="4000"></textarea></label><label id="mixControl" hidden>Base geometry mix <input id="mixAmount" type="number" value=".15" min="0" max="1" step=".01"></label><label id="denoiseControl">Base denoise <output id="strengthValue"></output><input id="strength" type="range" min=".01" max="1" step=".01" value=".55"></label></div>
 
-<div class="variation"><div class="axisPair"><label>Across<select id="axis"></select></label><label>Down<select id="down"></select></label></div>
+<div class="variation"><div id="compareBranch"><button type="button" id="compareSamplers">Samplers × steps</button><select id="compareSize" aria-label="Sampler rows by step columns"></select></div><div class="axisPair"><label>Across<select id="axis"></select></label><label>Down<select id="down"></select></label></div>
 <div id="tune">
 <div id="choices" class="row"></div><label id="numbers">Across values<input id="values" autocomplete="off"></label>
 <div id="rowChoices" class="row"></div><label id="rowNumbers">Down values<input id="rowValues" autocomplete="off"></label></div>
