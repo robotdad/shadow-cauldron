@@ -23,16 +23,38 @@ summary{cursor:pointer;margin:12px 0}details,section{margin-top:16px;border-top:
 #grid button,#variants button{padding:2px;border-radius:2px;position:relative}#grid span{position:absolute;background:#111c;bottom:5px;left:6px;padding:2px 6px;font-size:12px;opacity:0}#grid button:is(:hover,:focus) span{opacity:1}
 #status{color:var(--c);font-size:13px}#error{background:#67281a;color:white;padding:10px}#error:empty,[hidden]{display:none!important}.bar select{width:auto}
 @media(max-width:850px){article{grid-template-columns:1fr}aside{border:0;padding:0}#grid{grid-template-columns:repeat(3,1fr)}.pair{gap:5px}header{gap:8px}}
+#printStart{max-width:1220px;margin:auto}
+#startTools{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:22px 0}
+#startTools input{flex:1 1 210px;margin:0}
+#startTools select{width:auto;max-width:100%;margin:0;text-transform:none}
+#printSources{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(168px,44%),1fr));gap:6px}
+.sc-print #printSources a{display:block;padding:0;border:0;overflow:hidden;background:#0c100d;border-radius:3px}
+#printSources a:hover,#printSources a:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+#printSources img{object-fit:contain}
+#moreSources{display:block;margin:20px auto}
+.sc-print header #closePrint{border:1px solid var(--brass);padding:8px 14px;color:var(--brass)}
+#studyTools{flex-wrap:wrap}
+@media(max-width:620px){#startTools>*{flex:1 1 100%}#studyTools{order:3;width:100%}}
 </style><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="palettes.css"><script src="palettes.js"></script><script src="spaces.js"></script><script defer src="shell.js"></script>
-<header><div class="pair"><h1>Print room</h1><small> / Shadow Cauldron</small></div><div class="bar"><a id="back" href="field.html">Image field</a><a id="geo">Change geometry</a><button id="copy">Copy study URL</button></div></header>
+<header><div class="pair"><h1>Print room</h1><small> / Shadow Cauldron</small></div><div class="bar" id="studyTools" hidden><a id="back" href="field.html">Image field</a><a id="geo">Change geometry</a><button id="copy">Copy study URL</button></div><a id="closePrint" hidden href="print.html">× Close print</a></header>
 <main><div id="error" role="alert"></div>
-<article><div>
+<div id="printStart" hidden>
+ <div class="bar"><h2>Choose a source image</h2><div class="pair"><a href="geometry.html">Start with geometry ↗</a><a href="studio.html?palettes">Explore palettes ↗</a></div></div>
+ <div id="startTools">
+  <input type="search" id="findSource" placeholder="Search images, prompts or field IDs" aria-label="Search source images">
+  <select id="sourceField" aria-label="Source field"><option value="">All fields</option></select>
+  <small id="found" role="status">Loading images…</small>
+ </div>
+ <div id="printSources"></div>
+ <button id="moreSources" hidden>Show more images</button>
+</div>
+<div id="printEditor" hidden><article><div>
 <div id="stage"><img id="base" alt="Source"><img id="after" alt="Processed print"><div id="line"></div><small style="left:8px">Source</small><small style="right:8px">Print</small><input id="wipe" aria-label="Reveal source" type="range" min="0" max="100" value="24"></div>
 <div class="bar"><small id="status" role="status">Loading plates…</small><div class="pair"><button id="compare">Full print</button><button id="download">PNG ↓</button></div></div>
 <div class="cards" id="process"></div>
 </div>
 <aside>
-<div class="bar"><small>01 / Pigment</small><button id="reset">Reset</button></div>
+<div class="bar"><small>01 / Pigment</small><button id="reset">Reset settings</button></div>
 <label>Palette<select id="palette"></select></label><div id="pigments" role="group" aria-label="Palette presets"></div><div id="swatches"></div>
 <div class="pair"><button id="extract">Sample source</button><button id="sample">Sample image URL</button></div>
 <details id="paletteLab"></details><a id="colorField">Vary this palette in a color field ↗</a><div id="tint"></div>
@@ -48,4 +70,4 @@ summary{cursor:pointer;margin:12px 0}details,section{margin-top:16px;border-top:
 <section id="siblings"><h2>Follow the source field</h2><p>Keep this treatment and switch the underlying image.</p><div id="variants" class="strip"></div></section>
 <section id="palettes"><div class="bar"><h2>Palette field</h2><select id="row" aria-label="Rows"><option value="finish">Finish down</option><option value="opacity">Opacity down</option><option value="blend">Blend down</option></select><button id="show">Preview field</button><button class="primary" id="saveGrid">Save field</button></div>
 <p id="legend"></p><div id="grid"></div></section>
-</main><script src="catalog.js"></script><script src="print.js"></script></html>
+</div></main><script src="catalog.js"></script><script src="print.js"></script></html>

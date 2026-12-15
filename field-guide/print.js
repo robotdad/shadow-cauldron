@@ -1,7 +1,6 @@
 'use strict'
 const $=id=>document.getElementById(id)
 const q=new URLSearchParams(location.search)
-const fallback='../runs/fields/field-e3a0a9d6e83c/images/002.png'
 const field=(file,run)=>new URL('field.html?'+new URLSearchParams(file?{image:file}:{run}),location.href).href
 const geo=g=>'/api/geometry?'+new URLSearchParams({plate:JSON.stringify(g)})
 let lab,sourceRows=[],x,ref,config,d,initial,custom,sample,timer,seq=0,version=0,urls=[],previewURL
@@ -163,9 +162,57 @@ function figure(label,src,id){
  im.alt=caption.textContent=label
  f.append(im,caption);$('process').append(f)
 }
+function catalogGroups(){
+ return Object.entries(studies).filter(([,items])=>Array.isArray(items)&&items.length)
+}
+async function startPrint(){
+ $('printStart').hidden=false
+ const response=await studioFetch('/api/fields')
+ if(!response.ok)throw Error('Could not load fields. Reload to try again.')
+ const jobs=await response.json()
+ const groups=jobs.filter(j=>j.images.length).map(j=>[j.id,j.images,j.story?.title||[j.mode,j.axis].filter(Boolean).join(' · ')])
+ for(const [id,items] of catalogGroups())groups.push([id,items,id])
+ const entries=[]
+ for(const [key,items,title] of groups){
+  const name=title===key?title:title+' · '+key.slice(-5)
+  $('sourceField').add(new Option(name+' ('+items.length+')',key))
+  items.forEach((item,i)=>{
+   const label=name+' / '+(i+1)
+   const search=[key,label,item.prompt,item.file,item.printSettings?.palette].join(' ').toLowerCase()
+   entries.push({key,item,label,search,position:i})
+  })
+ }
+ // Show a cross-section of fields before the next image in each series.
+ entries.sort((a,b)=>a.position-b.position)
+ let matches=[],shown=0
+ function more(){
+  for(const {item,label} of matches.slice(shown,shown+48)){
+   const a=document.createElement('a'),img=new Image()
+   a.href='print.html?'+new URLSearchParams({image:item.file})
+   img.loading='lazy';img.src=item.thumb||item.file
+   img.alt=a.title=label
+   a.append(img);$('printSources').append(a)
+   shown++
+  }
+  $('moreSources').hidden=shown>=matches.length
+ }
+ function filter(){
+  const key=$('sourceField').value,term=$('findSource').value.trim().toLowerCase()
+  matches=entries.filter(row=>(!key||row.key===key)&&row.search.includes(term))
+  $('found').textContent=matches.length?matches.length+' images':entries.length?'No matching images':'No images yet'
+  $('printSources').replaceChildren();shown=0;more()
+ }
+ $('sourceField').onchange=$('findSource').oninput=filter
+ $('moreSources').onclick=more
+ filter()
+}
 async function init(){
+ if(!q.get('image')&&!q.has('plate')&&!q.has('settings'))return startPrint()
+ $('closePrint').hidden=false
  config=await (await studioFetch('/api/print')).json()
- const input=q.get('image')||studies.seedplates?.[0]?.file||studies.starter?.[0]?.file||fallback
+ // A geometry-only print needs a studio record for its branch defaults.
+ const input=q.get('image')||catalogGroups()[0]?.[1][0].file
+ if(!input)throw Error('Choose a source image from the Print room to begin.')
  ref=await resolve(field(input))
  x=ref.image
  const j=ref.lineage.at(-1)
@@ -225,6 +272,7 @@ async function init(){
  range('angle','Rotation','move',-180,180,1)
  range('dx','Horizontal','move',-384,384,1)
  range('dy','Vertical','move',-384,384,1)
+ $('studyTools').hidden=$('printEditor').hidden=false
  update()
  if($('row').value==='source'){
   $('show').click()
