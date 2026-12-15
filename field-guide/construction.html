@@ -4,7 +4,7 @@
 <title>Constructions · Shadow Cauldron</title>
 <link rel="stylesheet" href="construction.css">
 <script defer src="spaces.js"></script><script defer src="construction.js"></script>
-</head><body>
+<link rel="stylesheet" href="palettes.css"><script src="palettes.js"></script></head><body>
 <header><a id="back" href="field.html">← Field</a><h1>Constructions</h1><button id="undo" disabled>↶ Undo</button></header>
 <main hidden>
 <section>
@@ -17,9 +17,10 @@
 <div class="tools" id="tools"><button data-kind="circle">◯<small>Circle</small></button><button data-kind="polygon">⬡<small>Polygon</small></button><button data-kind="star">☆<small>Star</small></button><button data-kind="path">〰<small>Freehand</small></button></div>
 <p id="hint"></p>
 <div id="sliders"></div>
-<div class="row" id="inks"><span>Ink</span></div>
+<div class="row" id="inks"><span>Ink</span><input id="ink" type="color" aria-label="Custom ink"></div>
+<details id="paletteLab"></details>
 <footer><h2>Field of eight</h2>
-<label>Vary <select id="axis"><option value="sides">Order</option><option value="turn">Rotation</option><option value="radius">Radius</option></select></label>
+<label>Vary <select id="axis"><option value="sides">Order</option><option value="turn">Rotation</option><option value="radius">Radius</option><option value="ink">Ink</option></select></label>
 <p id="scope"></p>
 <button id="create">Generate field ↗</button></footer>
 </aside></main>

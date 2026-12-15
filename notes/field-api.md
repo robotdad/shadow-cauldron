@@ -171,13 +171,13 @@ The resolve API returns the import in lineage with its story. Record the actual 
 
 ## Constructions
 
-POST `/api/construction` with a resolved studio image's `file` and `hash`, a zero-based layer `index`, an `axis` of `sides`, `turn` or `radius`, and one to six `layers`. For example, a single layer looks like this.
+POST `/api/construction` with a resolved studio image's `file` and `hash`, a zero-based layer `index`, an `axis` of `sides`, `turn`, `radius` or `ink`, and one to six `layers`. For example, a single layer looks like this.
 
 ```json
 {"kind":"polygon","x":0.5,"y":0.5,"radius":0.375,"turn":0,"sides":7,"weight":2,"opacity":0.9,"ink":"gold"}
 ```
 
-Center coordinates are fractions of width and height. Radius and stroke weight use the shorter edge as one unit and 768 units respectively. Rotation runs clockwise from the top in degrees. Circle supports radius only. Polygon and star support all three axes. Path adds `points` as local [x,y] offsets in radii and supports rotation and radius. Inks are gold, chalk, jade and carbon.
+Center coordinates are fractions of width and height. Radius and stroke weight use the shorter edge as one unit and 768 units respectively. Rotation runs clockwise from the top in degrees. Circle supports radius and ink. Polygon and star support all four axes. Path adds `points` as local [x,y] offsets in radii and supports rotation, radius and ink. Inks accept gold, chalk, jade, carbon or a six-digit hex color prefixed with #. An optional layer `palette` holds five hex colors. For an ink field supply a top-level `inks` array of eight distinct colors starting with the selected figure's ink.
 
 The response includes the completed eight-image field's `id` and `url`. Resolve a result to retrieve `image.construction`, then use the last lineage entry's parent image as the source when editing. Opening `construction.html?image=...` performs that lookup automatically.
 

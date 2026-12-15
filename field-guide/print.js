@@ -4,7 +4,7 @@ const q=new URLSearchParams(location.search)
 const fallback='../runs/fields/field-e3a0a9d6e83c/images/002.png'
 const field=(file,run)=>new URL('field.html?'+new URLSearchParams(file?{image:file}:{run}),location.href).href
 const geo=g=>'/api/geometry?'+new URLSearchParams({plate:JSON.stringify(g)})
-let sourceRows=[],x,ref,config,d,initial,custom,sample,timer,seq=0,version=0,urls=[],previewURL
+let lab,sourceRows=[],x,ref,config,d,initial,custom,sample,timer,seq=0,version=0,urls=[],previewURL
 function fail(e){$('error').textContent=e.message||String(e)}
 window.addEventListener('unhandledrejection',e=>fail(e.reason))
 async function api(name,body,png=false){
@@ -38,6 +38,7 @@ function setPalette(name){
 function swatches(){
  for(const b of $('pigments').children)b.setAttribute('aria-pressed',String(b.title===d.palette))
  const colors=d.colors||config.palettes[d.palette]
+ lab.preview(colors)
  for(const [i,c] of colors.entries())$('swatches').children[i].value=c
 }
 function update(){
@@ -121,24 +122,7 @@ $('show').onclick=async()=>{
  if(id===version)$('show').textContent='Refresh previews'
 }
 function extract(source,hash){
- const c=document.createElement('canvas');c.width=c.height=96
- const ctx=c.getContext('2d');ctx.drawImage(source,0,0,96,96)
- const data=ctx.getImageData(0,0,96,96).data
- const pixels=[]
- for(let i=0;i<data.length;i+=4)pixels.push([data[i],data[i+1],data[i+2]])
- const lum=([r,g,b])=>.2126*r+.7152*g+.0722*b
- pixels.sort((a,b)=>lum(a)-lum(b))
- let centers=[.03,.25,.5,.75,.97].map(v=>pixels[Math.floor(v*pixels.length)])
- for(let k=0;k<9;k++){
-  const sums=centers.map(()=>[0,0,0,0])
-  for(const [r,g,b] of pixels){
-   let best=Infinity,n=0
-   centers.forEach(([u,v,w],i)=>{const t=(r-u)**2+(g-v)**2+(b-w)**2;if(t<best){best=t;n=i}})
-   const z=sums[n];z[0]+=r;z[1]+=g;z[2]+=b;z[3]++
-  }
-  centers=sums.map(([r,g,b,n],i)=>n?[r/n,g/n,b/n]:centers[i])
- }
- custom=centers.sort((a,b)=>lum(a)-lum(b)).map(rgb=>'#'+rgb.map(c=>Math.round(c).toString(16).padStart(2,'0')).join(''))
+ custom=Palettes.sample(source).colors
  sample=hash;setPalette('Custom');update()
 }
 async function sampleImage(item){
@@ -190,6 +174,8 @@ async function init(){
  d={...config.defaults,plate:g,...JSON.parse(q.get('settings')||'{}')}
  if(q.has('plate'))d.plate=g
  if(!q.has('settings')&&q.has('plate'))d.region='plate'
+ lab=Palettes.mount({root:$('paletteLab'),image:()=>x,presets:config.palettes,startFree:d.region==='plate',
+  apply:(colors,hash)=>{custom=colors.slice();sample=hash;setPalette('Custom');update()}})
  initial=structuredClone(d)
  custom=(d.colors||config.palettes[d.palette]).slice();sample=d.sample
  $('base').src=x.file;$('back').href=field(x.file,x.k)+'&run='+encodeURIComponent(x.k)

@@ -32,6 +32,8 @@ include = [
   "/field-guide/pair.html",
   "/field-guide/print.html",
   "/field-guide/print.js",
+  "/field-guide/palettes.js",
+  "/field-guide/palettes.css",
   "/field-guide/shell.js",
   "/field-guide/signin.html",
   "/field-guide/spaces.js",

@@ -146,11 +146,19 @@ replayed the fourth image exactly. Field-82f03e7da21b evolved it from its pixels
 The draft round trip preserved the settings and strokes. These are mechanical
 checks. Artistic selection remains open.
 
+## Palettes
+
+Open [Palettes](http://127.0.0.1:8191/diffusion-experiments/field-guide/studio.html?palettes) from the studio to try five-color harmonies without a source image. Choose a starting hue or shuffle, then tap a strip to see it on a rosette. Edit individual stops, reverse the order or use the result in an incantation.
+
+In Constructions, Incantations and the Print room, **Explore palettes** samples the image locally or starts from a color. **Opposite** rotates the strongest sampled hue by 180 degrees. **Contrast along line** in Constructions compares candidate inks against the lightness of the original pixels along the selected path. This estimates contrast before any other ink or transparency is applied.
+
+Star a strip to reuse it in Library. The 32 most recent stars stay in this browser and studio, limited to the current session for hosted accounts. Saved artwork records its applied colors independently.
+
 ## Constructions
 
 Open an image in Fields and choose **Constructions**. Drag from a center to a vertex, or choose Freehand and draw a stroke. Add up to six figures and use Trace to watch the lines appear in sequence. Scrub the timeline to inspect a crossing.
 
-Generate field keeps the first drawing and makes seven variations of the selected figure. Order changes the number of sides or points, Rotation samples a turn between adjacent vertices, and Radius changes the scale. Open any result in Constructions to replay and edit its layers over the original. The browser animates the trace. The CPU saves still PNGs up to 1600 pixels on the long edge.
+Generate field keeps the first drawing and makes seven variations of the selected figure. Order changes the number of sides or points, Rotation samples a turn between adjacent vertices, and Radius changes the scale. Ink keeps the geometry fixed and varies the selected figure’s color. Open any result in Constructions to replay and edit its layers over the original. The browser animates the trace. The CPU saves still PNGs up to 1600 pixels on the long edge.
 
 ## Geometry
 

@@ -334,7 +334,7 @@ def construction_request(data):
     if sha256(path)!=x["hash"]:
         raise ValueError("Source has changed")
     index,axis=data["index"],data["axis"]
-    series=constructions.series(data["layers"],index,axis)
+    series=constructions.series(data["layers"],index,axis,data.get("inks"))
     receipt=dict(parent=x["file"],parentHash=x["hash"],version=1,index=index)
     defaults=x.get("branchDefaults",x["params"])
     defaults={k:defaults[k] for k in ("seed","steps","sampler_name","scheduler","cfg")}
@@ -436,7 +436,7 @@ def print_request(data):
 
 
 def allowed(path):
-    guide = {"workers.html","spaces.js","studio.html","studio.js","studio.css","shell.js","construction.html","construction.js","construction.css","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","field.css","guide.js","catalog.js","index.html"}
+    guide = {"workers.html","spaces.js","studio.html","studio.js","studio.css","shell.js","palettes.js","palettes.css","construction.html","construction.js","construction.css","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","field.css","guide.js","catalog.js","index.html"}
     if path.parent == HOME and path.name in guide:
         return True
     scene = ROOT.parent / "creative-intelligence/ancient-alive/scene-02"

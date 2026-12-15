@@ -23,7 +23,7 @@ summary{cursor:pointer;margin:12px 0}details,section{margin-top:16px;border-top:
 #grid button,#variants button{padding:2px;border-radius:2px;position:relative}#grid span{position:absolute;background:#111c;bottom:5px;left:6px;padding:2px 6px;font-size:12px;opacity:0}#grid button:is(:hover,:focus) span{opacity:1}
 #status{color:var(--c);font-size:13px}#error{background:#67281a;color:white;padding:10px}#error:empty,[hidden]{display:none!important}.bar select{width:auto}
 @media(max-width:850px){article{grid-template-columns:1fr}aside{border:0;padding:0}#grid{grid-template-columns:repeat(3,1fr)}.pair{gap:5px}header{gap:8px}}
-</style><link rel="stylesheet" href="studio.css"><script src="spaces.js"></script><script defer src="shell.js"></script>
+</style><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="palettes.css"><script src="palettes.js"></script><script src="spaces.js"></script><script defer src="shell.js"></script>
 <header><div class="pair"><h1>Print room</h1><small> / Shadow Cauldron</small></div><div class="bar"><a id="back" href="field.html">Image field</a><a id="geo">Change geometry</a><button id="copy">Copy study URL</button></div></header>
 <main><div id="error" role="alert"></div>
 <article><div>
@@ -35,7 +35,7 @@ summary{cursor:pointer;margin:12px 0}details,section{margin-top:16px;border-top:
 <div class="bar"><small>01 / Pigment</small><button id="reset">Reset</button></div>
 <label>Palette<select id="palette"></select></label><div id="pigments" role="group" aria-label="Palette presets"></div><div id="swatches"></div>
 <div class="pair"><button id="extract">Sample source</button><button id="sample">Sample image URL</button></div>
-<div id="tint"></div>
+<details id="paletteLab"></details><div id="tint"></div>
 <small>02 / Geometry</small><p id="desc"></p>
 <label id="partLabel">Pattern layer<select id="part"><option value="">Full relief</option><option value="inlay">Inlay</option><option value="seams">Seams</option><option value="nodes">Nodes</option><option value="lens">Lens</option><option value="crescents">Crescents</option></select></label>
 <label>Coverage<select id="region"><option value="shape">Through geometry</option><option value="edges">Edges only</option><option value="outside">Outside / inverse</option><option value="whole">Entire sheet</option><option value="plate">Geometry alone</option></select></label>

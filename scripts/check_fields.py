@@ -76,7 +76,7 @@ def verify():
         else:
             assert j['parentHash'] == by_file[j['parent']]['hash']
         if j.get("mode")=="construction":
-            expected=app.constructions.series(j["images"][0]["construction"],j["index"],j["axis"])
+            expected=app.constructions.series(j["images"][0]["construction"],j["index"],j["axis"],j["values"])
             assert [(x["params"][j["axis"]],x["construction"]) for x in j["images"]]==expected
             continue
         if j.get("mode")=="print":

@@ -1,6 +1,7 @@
 """Editable compass drawings. Coordinates are fractions of the source canvas."""
 import json
 import math
+import re
 
 from PIL import Image, ImageDraw, ImageFilter, PngImagePlugin
 
@@ -13,6 +14,10 @@ def number(value, low, high):
     return value
 
 
+def valid_ink(ink):
+    return isinstance(ink, str) and (ink in INKS or re.fullmatch("#[0-9a-fA-F]{6}", ink))
+
+
 def validate(layers):
     if not isinstance(layers, list) or not 1 <= len(layers) <= 6:
         raise ValueError("Choose one to six figures")
@@ -20,12 +25,18 @@ def validate(layers):
     for d in layers:
         if not isinstance(d, dict) or d["kind"] not in ("polygon", "star", "circle", "path"):
             raise ValueError("Unknown figure")
-        if d["ink"] not in INKS or type(d["sides"]) != int:
+        if not valid_ink(d["ink"]) or type(d["sides"]) != int:
             raise ValueError("Invalid ink or order")
         layer = dict(kind=d["kind"], ink=d["ink"], sides=number(d["sides"], 3, 24),
                      x=number(d["x"], 0, 1), y=number(d["y"], 0, 1),
                      radius=number(d["radius"], .04, 1), turn=number(d["turn"], -180, 180),
                      weight=number(d["weight"], .5, 6), opacity=number(d["opacity"], .1, 1))
+        if "palette" in d:
+            palette = d["palette"]
+            if (not isinstance(palette, list) or len(palette) != 5
+                    or not all(valid_ink(v) and v.startswith("#") for v in palette)):
+                raise ValueError("Expected five ink colors")
+            layer["palette"] = palette
         if d["kind"] == "path":
             points = d["points"]
             if not isinstance(points, list) or not 2 <= len(points) <= 256:
@@ -35,12 +46,17 @@ def validate(layers):
     return result
 
 
-def series(layers, index, axis):
+def series(layers, index, axis, inks=None):
     layers = validate(layers)
     if type(index) != int or not 0 <= index < len(layers):
         raise ValueError("Select a figure")
     d = layers[index]
-    if axis == "sides" and d["kind"] in ("polygon", "star"):
+    if axis == "ink":
+        if (not isinstance(inks, list) or len(inks) != 8 or not all(map(valid_ink, inks))
+                or inks[0] != d["ink"] or len({INKS.get(v, v).lower() for v in inks}) != 8):
+            raise ValueError("Choose eight distinct inks starting with the current ink")
+        values = inks
+    elif axis == "sides" and d["kind"] in ("polygon", "star"):
         values = [d["sides"]] + sorted(set(range(3, 25)) - {d["sides"]},
                                        key=lambda n: (abs(n-d["sides"]), -n))[:7]
     elif axis == "turn" and d["kind"] != "circle":
@@ -85,7 +101,7 @@ def render(source, layers):
         mask = mask.resize(image.size, Image.Resampling.LANCZOS)
         shadow = mask.filter(ImageFilter.GaussianBlur(max(.8, scale/550)))
         image.paste("#160e04", (0, 0, w, h), shadow)
-        image.paste(INKS[d["ink"]], (0, 0, w, h), mask)
+        image.paste(INKS.get(d["ink"], d["ink"]), (0, 0, w, h), mask)
     return image
 
 

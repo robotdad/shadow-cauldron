@@ -16,7 +16,7 @@ def verify():
         for src in (root / "scripts").glob("*.py"):
             shutil.copyfile(src, studio / "scripts" / src.name)
         for name in ("studio.html", "studio.js", "studio.css", "shell.js", "field.html", "field.js", "print.html", "print.js",
-                     "construction.html", "construction.css", "construction.js"):
+                     "construction.html", "construction.css", "construction.js", "palettes.js", "palettes.css"):
             shutil.copyfile(root / "field-guide" / name, studio / "field-guide" / name)
         env = dict(os.environ, SHADOW_COMFY=str(studio / "absent runtime"),
                    SHADOW_CHECKPOINTS=str(studio / "absent models"))
@@ -40,7 +40,8 @@ assert 'field_worker' not in sys.modules and 'round_two' not in sys.modules
 handler=object.__new__(app.Handler)
 handler.directory=str(app.ROOT.parent)
 for suffix in ['field-guide/studio.html','field-guide/studio.js','field-guide/studio.css','field-guide/shell.js','field-guide/field.html','field-guide/catalog.js',
-               'field-guide/construction.html','field-guide/construction.css','field-guide/construction.js','runs/fields/starter/images/000.png']:
+               'field-guide/construction.html','field-guide/construction.css','field-guide/construction.js',
+               'field-guide/palettes.js','field-guide/palettes.css','runs/fields/starter/images/000.png']:
     path=Path(handler.translate_path('/diffusion-experiments/'+suffix+'?a=b')).resolve()
     assert path.is_file() and app.allowed(path)
 x=next(iter(app.FILES.values()))
@@ -58,6 +59,18 @@ else:
 import json
 from urllib.parse import urlencode
 layer=dict(kind='star',x=.4,y=.6,radius=.4,turn=15,sides=5,weight=1,opacity=.7,ink='jade')
+inks=['#253422','#72858e','#bbc382','#332244','#221100','#bb1166','#176699','#66eebc']
+tinted=dict(layer,ink=inks[0],palette=inks[:5])
+variants=app.constructions.series([layer,tinted],1,'ink',inks)
+assert [v for v,_ in variants]==inks
+assert all(pair==[layer,dict(tinted,ink=v)] for v,pair in variants)
+for invalid in [inks[:7],inks[:-1]+['#253422'],inks[:-1]+['url(bad)'],inks[::-1]]:
+    try:
+        app.constructions.series([tinted],0,'ink',invalid)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Invalid ink field accepted')
 path=dict(layer,kind='path',points=[[-1,0],[0,1],[.5,.5]])
 for figure,axis in [(path,'turn'),(layer,'sides'),(dict(layer,kind='circle'),'radius')]:
     variants=app.constructions.series([figure],0,axis)

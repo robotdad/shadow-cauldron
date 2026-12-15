@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 const inks={gold:'#ffe39b',chalk:'#fffaf0',jade:'#97ffd1',carbon:'#211e18'}
 const fresh=()=>({kind:'polygon',x:.5,y:.5,radius:.37,sides:6,turn:0,weight:2,opacity:.9,ink:'gold'})
 const svg=$('drawing'), photo=$('photo'), undo=[], controls={}
-let source,layers,index=0,w,h,unit,drag,frame,busy=false
+let lab,source,layers,index=0,w,h,unit,drag,frame,busy=false
 const selected=()=>layers[index]
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
 const round=v=>Math.round(v*10000)/10000
@@ -43,7 +43,7 @@ let paths=[]
 function draw(handles=true){
  svg.replaceChildren()
  paths=layers.map(d=>{
-  const path=element('path',{d:pathData(d),stroke:inks[d.ink],fill:'none',opacity:d.opacity,
+  const path=element('path',{d:pathData(d),stroke:inks[d.ink]||d.ink,fill:'none',opacity:d.opacity,
    'stroke-width':d.weight*unit/768,'stroke-linejoin':'round'})
   path.style.filter='drop-shadow(0 0 1px #160e04)'
   return path
@@ -103,7 +103,7 @@ function button(parent,text,click){
 }
 function pressed(b,on){b.setAttribute('aria-pressed',on)}
 for(const [ink,color] of Object.entries(inks)){
- const b=button('inks','',()=>{checkpoint();selected().ink=ink;refresh()})
+ const b=button('inks','',()=>{checkpoint();selected().ink=ink;delete selected().palette;refresh()})
  b.style.background=color;b.title=ink;b.setAttribute('aria-label',ink)
 }
 for(const [key,name,min,max,step,scale,suffix] of [
@@ -128,6 +128,36 @@ for(const [key,name,min,max,step,scale,suffix] of [
   out.value=round(d[key]*scale)+suffix
  }
 }
+function pathSamples(){
+ const p=paths[index],length=p.getTotalLength(),samples=[]
+ for(let i=0;i<160;i++){
+  const {x,y}=p.getPointAtLength(i*length/160)
+  if(x>=0&&x<w&&y>=0&&y<h)samples.push([x/w,y/h])
+ }
+ return samples
+}
+function inkField(){
+ const current=selected().ink,base=inks[current]||current
+ const palette=selected().palette||sampled.colors
+ const schemes=Palettes.harmonies(selected().palette?base:sampled.anchor)
+ const options=[...palette,schemes[2][1][2],schemes[3][1][1],schemes[4][1][3],...schemes.flatMap(([,colors])=>colors)]
+ const colors=new Set([base.toLowerCase(),...options.map(c=>c.toLowerCase())])
+ return [current,...Array.from(colors).slice(1,8)]
+}
+let sampled
+function showInks(){
+ const colors=inkField()
+ lab.preview(colors.map(c=>inks[c]||c))
+ $('scope').textContent=$('axis').value==='ink'?'Current ink + seven colors from the palette and its harmonies. Only figure '+(index+1)+' changes.':'Your drawing + seven variations of figure '+(index+1)+'.'+(layers.length>1?' Other figures stay fixed.':'')
+}
+$('axis').onchange=showInks
+$('ink').oninput=e=>{
+ if(!e.target.dirty){checkpoint();e.target.dirty=true}
+ selected().ink=e.target.value
+ delete selected().palette
+ refresh()
+}
+$('ink').onchange=e=>e.target.dirty=false
 function refresh(){
  const d=selected()
  $('create').disabled=!!space.readonly||layers.some(l=>l.kind==='path'&&l.placeholder)
@@ -136,13 +166,15 @@ function refresh(){
  $('add').disabled=layers.length>=6
  $('remove').disabled=layers.length===1
  for(const b of $('tools').children)pressed(b,b.dataset.kind===d.kind)
+ $('ink').value=inks[d.ink]||d.ink
  for(const b of $('inks').querySelectorAll('button'))pressed(b,b.title===d.ink)
  $('hint').textContent=d.kind==='path'?'Drag to draw a stroke. Drag its center to move it.':'Drag from the center outward to draw. Move either handle to adjust the figure.'
  for(const update of Object.values(controls))update()
  for(const option of $('axis').options)option.disabled=controls[option.value]&&$(option.value).parentNode.hidden
  if($('axis').selectedOptions[0].disabled)$('axis').value='radius'
- $('scope').textContent='Your drawing + seven variations of figure '+(index+1)+'.'+(layers.length>1?' Other figures stay fixed.':'')
+ showInks()
  edit()
+ lab.render()
 }
 $('tools').onclick=e=>{
  const kind=e.target.closest('button')?.dataset.kind
@@ -211,7 +243,7 @@ $('create').onclick=async()=>{
  $('create').disabled=true
  $('message').textContent='Rendering eight drawings…'
  try{
-  const result=await post('construction',{file:source.file,hash:source.hash,layers,index,axis:$('axis').value})
+  const result=await post('construction',{file:source.file,hash:source.hash,layers,index,axis:$('axis').value,inks:inkField()})
   location.assign(result.url)
  }catch(e){
   $('message').textContent=e.message
@@ -233,6 +265,10 @@ async function openDrawing(){
  await photo.decode()
  w=photo.naturalWidth;h=photo.naturalHeight;unit=Math.min(w,h)
  svg.setAttribute('viewBox',[0,0,w,h].join(' '))
+ sampled=Palettes.sample(photo)
+ const config=await (await studioFetch('/api/print')).json()
+ lab=Palettes.mount({root:$('paletteLab'),presets:config.palettes,image:()=>source,ink:pathSamples,
+  apply:(color,colors)=>{checkpoint();selected().ink=color;selected().palette=colors;refresh()}})
  $('stage').style.width='calc('+w/h+' * max(300px, 100dvh - 175px))'
  $('message').textContent=''
  $('create').disabled=!!space.readonly
@@ -240,6 +276,10 @@ async function openDrawing(){
  $('back').textContent='← Field'
  document.querySelector('main').hidden=false
  refresh()
+ if(new URLSearchParams(location.search).has('palettes')){
+  $('paletteLab').open=true
+  $('paletteLab').scrollIntoView({block:'center'})
+ }
  if(ref.image.construction&&!matchMedia('(prefers-reduced-motion: reduce)').matches)trace(0,true)
 }
 openDrawing().catch(e=>{$('message').textContent=e.message})

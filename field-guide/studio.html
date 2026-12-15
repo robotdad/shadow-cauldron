@@ -7,7 +7,7 @@
 <script defer src="catalog.js"></script>
 <script src="spaces.js"></script><script defer src="shell.js"></script>
 <script defer src="studio.js"></script>
-</head>
+<link rel="stylesheet" href="palettes.css"><script src="palettes.js"></script></head>
 <body>
 <main id="home" hidden>
  <section id="table" aria-label="Light table">
@@ -32,7 +32,7 @@
  <div class="shelf" id="ledger">
   <section id="recent"><div class="section-head"><h2>Recent fields</h2><a href="field.html">All images ↗</a></div><div id="studies"></div></section>
   <section id="recipes">
-   <div class="section-head"><h2><a href="?library">Incantations</a></h2><a id="createRecipe" href="?edit=new">＋ New incantation</a></div>
+   <div class="section-head"><h2><a href="?library">Incantations</a></h2><a href="?palettes">Palettes</a><a id="createRecipe" href="?edit=new">＋ New incantation</a></div>
    <p id="libraryIntro" hidden>Open a sequence to preview it, change its ingredients, or run it on another image. Saved versions stay in this browser.</p>
    <div id="spells"></div>
    <a id="libraryLink" href="?library">All incantations ↗</a>
@@ -40,6 +40,15 @@
  </div>
  <details id="storage"><summary>Storage on this computer</summary>
  <dl id="locations"></dl><p>Set destinations in shadow.local.json on the studio host. Existing fields keep their links.</p></details>
+</main>
+<main id="colorDesk" hidden>
+ <section>
+  <div class="section-head"><h2>Palettes</h2><button id="reverseColors">Reverse</button></div>
+  <div id="tile"></div>
+  <div id="stops"></div>
+  <div class="actions"><button id="keepColors">☆ Save palette</button><a id="useColors" class="primary">Use in incantation ↗</a></div>
+ </section>
+ <details open id="deskLab"></details>
 </main>
 <main id="editor" class="shelf" hidden>
  <div class="section-head"><a href="?library">← &nbsp; Incantations</a><div class="actions"><button id="copy">Copy recipe URL</button><button id="saveRecipe">Save incantation</button></div></div>
@@ -56,7 +65,7 @@
   <div class="choices"><label>Coverage<select id="region"></select></label><label>Palette<select id="palette"></select></label><label>Finish<select id="finish"></select></label>
   <label>Blend<select id="blend"></select></label><label>Opacity %<input type="number" min="0" max="100" id="opacity"></label>
   <label>Variation<select id="variation"><option value="save">One print</option><option value="field">6 hues × 4 finishes</option></select></label></div>
-  <p id="coverage"></p></div>
+  <details id="paletteLab"></details><p id="coverage"></p></div>
   <div class="step"><h3>03 &nbsp; Interpret</h3>
   <label><input type="checkbox" id="evolve"> Prepare an SDXL field from the selected print</label>
   <div id="model"><label>Prompt<textarea rows="3" id="prompt" maxlength="4000"></textarea></label>

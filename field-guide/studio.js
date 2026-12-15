@@ -61,7 +61,7 @@ async function home(){
   a.href=url('studio',{recipe:JSON.stringify(r)})
   a.innerHTML=ornament(g.family)
   const dots=node('div','','inks')
-  for(const ink of config.palettes[r.settings.palette]||[]){
+  for(const ink of r.settings.colors||config.palettes[r.settings.palette]||[]){
    const dot=node('i');dot.style.backgroundColor=ink;dots.append(dot)
   }
   const copy=node('div')
@@ -94,7 +94,7 @@ function recentFields(){
   }
   const settings=j.images[0]?.printSettings
   const single=settings&&n===1?[settings.palette,settings.finish,settings.region==='plate'?'plate':'overlay'].join(' '):''
-  const names={sides:'Construction · Order',radius:'Construction · Radius',turn:'Construction · Rotation',sampler_name:'Sampler',cfg:'Guidance',mix:'Noise mix'}
+  const names={ink:'Construction · Ink',sides:'Construction · Order',radius:'Construction · Radius',turn:'Construction · Rotation',sampler_name:'Sampler',cfg:'Guidance',mix:'Noise mix'}
   const title=j.mode==='snapshot'?'Shared by '+j.author:JSON.parse(studioStorage.getItem('shadow.run.'+j.id)||'null')?.name||j.story?.title||(j.mode==="prompt"?j.prompt.slice(0,42):"")||single||[j.rowAxis,j.axis].filter(Boolean).map(k=>names[k]||k).join(' × ').replaceAll('_',' ')
   const desc=node('div')
   const date=j.created?new Date(j.created).toLocaleDateString(undefined,{month:'short',day:'numeric'}):''
@@ -110,7 +110,48 @@ function recentFields(){
   el('studies').append(a)
  }
 }
+async function paletteDesk(){
+ document.title='Palettes · Shadow Cauldron'
+ const config=await (await studioFetch('/api/print')).json()
+ el('colorDesk').hidden=false
+ let colors=config.palettes.Verdigris.slice()
+ const lab=Palettes.mount({root:el('deskLab'),presets:config.palettes,startFree:true,
+  apply:values=>{colors=values.slice();paint()}})
+ const stops=colors.map((_,i)=>{
+  const label=node('label'),picker=node('input'),code=node('span')
+  picker.type='color';picker.setAttribute('aria-label','Color '+(i+1))
+  picker.oninput=()=>{colors[i]=picker.value;paint()}
+  label.append(picker,code);el('stops').append(label)
+  return {picker,code}
+ })
+ function paint(){
+  lab.preview(colors)
+  stops.forEach(({picker,code},i)=>picker.value=code.textContent=colors[i])
+  const chart=el('tile')
+  chart.style.backgroundColor=colors[0]
+  chart.innerHTML=ornament('rosette')
+  const svg=chart.firstChild
+  svg.style.color=colors[4]
+  const rings=svg.querySelectorAll('circle')
+  rings[0].style.fill=colors[1]
+  rings[1].style.fill=colors[2]
+  for(const c of svg.querySelectorAll('g circle')){
+   c.style.fill=colors[3];c.style.fillOpacity='.55'
+  }
+  for(const path of svg.querySelectorAll('path[fill="none"],path:not([fill])'))path.style.stroke=colors[0]
+  const recipe=structuredClone(presets[2])
+  Object.assign(recipe.settings,{palette:'Custom',colors})
+  el('useColors').href=url('studio',{edit:'new',recipe:JSON.stringify(recipe)})
+ }
+ el('reverseColors').onclick=()=>{colors.reverse();paint()}
+ el('keepColors').onclick=()=>{
+  lab.keep('My palette',colors)
+  tell(space.provider==='host'?'Saved for this session':'Saved in this browser')
+ }
+ paint()
+}
 async function init(){
+ if(query.has('palettes'))return paletteDesk()
  jobs=await (await studioFetch('/api/fields')).json()
  images=[...jobs.flatMap(j=>j.images.map(x=>({...x,k:j.id}))),...Object.entries(studies).flatMap(([k,v])=>Array.isArray(v)?v.map(x=>({...x,k})):[])]
  if(query.has('recipe')||query.has('edit'))await editor()
@@ -143,6 +184,11 @@ async function editor(){
  for(const [key,val] of Object.entries({recipeName:r.name,phase:g.phase,weight:g.weight,opacity:Math.round(d.opacity*100),notes:r.notes,prompt:r.prompt,variation:r.variation}))el(key).value=val??''
  for(const key of ['evolve','seams'])el(key).checked=!!r[key]
  const byFile=new Map(images.map(x=>[x.file,x]))
+ let custom=d.colors||config.palettes[d.palette],sample=d.sample,previous
+ el('palette').add(new Option('Custom','Custom',false,d.palette==='Custom'))
+ const lab=Palettes.mount({root:el('paletteLab'),image:()=>byFile.get(el('source').value),
+  presets:config.palettes,startFree:!original||d.region==='plate',
+  apply:(colors,hash)=>{custom=colors;sample=hash;el('palette').value='Custom';update()}})
  images.forEach((x,i)=>el('source').add(new Option((i+1)+' · '+x.k+' / '+x.file.split('/').pop(),x.file,false,x===source)))
  el('editor').hidden=false
  const value=id=>el(id).value
@@ -150,7 +196,8 @@ async function editor(){
   const plate={family:value('family'),ratio:value('ratio'),phase:+value('phase'),weight:+value('weight'),depth:+value('depth')}
   if(panels.includes(plate.family)&&value('layer'))plate.layer=value('layer')
   return {name:value('recipeName').trim()||'Untitled incantation',image:value('source'),notes:value('notes'),prompt:value('prompt'),variation:value('variation'),evolve:el('evolve').checked,seams:el('seams').checked&&panels.includes(plate.family),
-   settings:{plate,region:value('region'),palette:value('palette'),finish:value('finish'),blend:value('blend'),opacity:+value('opacity')/100,tone:0}}
+   settings:{plate,region:value('region'),palette:value('palette'),
+    ...(value('palette')==='Custom'?{colors:custom,...(sample?{sample}:{})}:{}),finish:value('finish'),blend:value('blend'),opacity:+value('opacity')/100,tone:0}}
  }
  function print(action,recipe){
   const x=byFile.get(recipe.image)
@@ -161,6 +208,10 @@ async function editor(){
   for(const o of el('layer').options)if(['lens','crescents'].includes(o.value))o.hidden=value('family')!=='vesica'
   if(el('layer').selectedOptions[0]?.hidden)el('layer').value=''
   const recipe=read(),s=recipe.settings,x=byFile.get(recipe.image)
+  lab.preview(s.colors||config.palettes[s.palette])
+  if(previous!==x.file){previous=x.file;lab.render()}
+  const count=config.axes.palette.length+Number(s.palette==='Custom')
+  el('variation').options[1].textContent=count+' palettes × 4 finishes'
   const single=recipe.variation==='save',alone=s.region==='plate',panel=panels.includes(s.plate.family)
   el('sourceThumb').src=x.thumb||x.file
   el('layer').disabled=el('seams').disabled=!panel
@@ -169,7 +220,7 @@ async function editor(){
   el('coverage').textContent=(alone?'Only the drawing and pigment appear. The source supplies generation settings.':'The colored drawing blends with the selected source pixels.')+(single?'':' The preview shows one combination. The field varies both palette and finish.')
   el('fineTune').href=url('print',{image:x.file,settings:JSON.stringify(s)})
   el('summary').textContent='This computer · CPU'+(recipe.evolve?'  /  Choose a print next to prepare SDXL.':'  /  Saves to Fields.')
-  el('run').textContent=single?'Make one print':'Make 24 prints'
+  el('run').textContent=single?'Make one print':'Make '+count*4+' prints'
   el('results').hidden=true
   const revision=++version
   clearTimeout(timer)
