@@ -27,6 +27,14 @@ def verify():
                 assert app.printroom.render(Image.new("RGB",img.size),record["settings"]).tobytes()==img.tobytes()
             graphs[x["file"]]=None
             continue
+        if x.get("construction"):
+            record=json.loads(app.STORE.media(x["meta"]).read_text(encoding="utf8"))
+            assert record.pop("asset")==x and record["layers"]==x["construction"]
+            with Image.open(path) as img, Image.open(app.STORE.media(record["parent"])) as source:
+                assert json.loads(img.info["construction"])==record
+                assert app.constructions.render(source,record["layers"]).tobytes()==img.tobytes()
+            graphs[x["file"]]=None
+            continue
         if x.get("printSettings"):
             record=json.loads((app.STORE.media(x["meta"])).read_text(encoding="utf8"))
             assert record.pop("asset")==x
@@ -67,6 +75,10 @@ def verify():
             assert j['parent'] is j['parentRun'] is j['parentHash'] is None
         else:
             assert j['parentHash'] == by_file[j['parent']]['hash']
+        if j.get("mode")=="construction":
+            expected=app.constructions.series(j["images"][0]["construction"],j["index"],j["axis"])
+            assert [(x["params"][j["axis"]],x["construction"]) for x in j["images"]]==expected
+            continue
         if j.get("mode")=="print":
             assert len(j["images"])==len(list(app.cells(j)))
             for changes,x in zip(app.cells(j),j["images"]):

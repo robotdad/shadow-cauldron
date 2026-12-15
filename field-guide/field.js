@@ -104,6 +104,7 @@ function technique(x){
  if(jobs.get(x.k)?.mode==='prompt')return 'Text to image · empty latent · negative prompt '+(x.negative||'none')
  if(x.snapshot)return 'Shared copy · private metadata removed'
  if(x.starter)return 'Procedural geometry · '+JSON.stringify(x.plate)
+ if(x.construction)return 'Construction · '+JSON.stringify(x.construction)
  if(x.printSettings)return 'Print room · '+JSON.stringify(x.printSettings)
  if(x.imported)return 'Reference edit · original file retained. Suggested SDXL prompt follows.'
  const p=x.params

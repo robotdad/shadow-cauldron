@@ -19,6 +19,7 @@
  const rotate=(n,part)=>Array.from({length:n},(_,i)=>'<g transform="rotate('+i*360/n+')">'+part+'</g>').join('')
  const circle=r=>'<circle r="'+r+'"/>'
  const glyphs={
+  construction:circle(18)+'<path d="M0 -18L17 5.6L-10.6 14.6L10.6 14.6L-17 5.6Z"/>'+circle(4),
   field:rotate(4,'<path d="M1 1H15V15H1Z"/><circle cx="8" cy="8" r="5"/><path d="M8 1V15M1 8H15"/>')+circle(19),
   recipe:rotate(3,'<path d="M0 -19L16.5 9.5H-16.5Z"/><ellipse rx="8" ry="16"/>')+circle(16)+circle(4),
   compass:rotate(6,'<circle cy="-9" r="9"/>')+circle(9)+circle(18),
@@ -34,6 +35,7 @@
  }
  register('#branch','field','#f2c77f')
  register('#recipeLink,#toRecipe','recipe','#e7a797')
+ register('#constructLink','construction','#efc087')
  register('#geometryLink','compass','#8cccb4')
  register('#printLink,#printRoom','print','#aebee6')
  for(const [i,type] of ['replay','evolve','compose','seed'].entries())

@@ -11,6 +11,7 @@
 !scripts/composition.py
 !scripts/geometry.py
 !scripts/printroom.py
+!scripts/constructions.py
 !scripts/sweep.py
 !scripts/storage.py
 !scripts/init_studio.py
@@ -25,6 +26,9 @@
 !field-guide/pair.html
 !field-guide/print.html
 !field-guide/print.js
+!field-guide/construction.html
+!field-guide/construction.css
+!field-guide/construction.js
 !field-guide/shell.js
 !field-guide/spaces.js
 !field-guide/studio.css

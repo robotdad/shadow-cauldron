@@ -15,7 +15,8 @@ def verify():
         (studio / "scripts").mkdir()
         for src in (root / "scripts").glob("*.py"):
             shutil.copyfile(src, studio / "scripts" / src.name)
-        for name in ("studio.html", "studio.js", "studio.css", "shell.js", "field.html", "field.js", "print.html", "print.js"):
+        for name in ("studio.html", "studio.js", "studio.css", "shell.js", "field.html", "field.js", "print.html", "print.js",
+                     "construction.html", "construction.css", "construction.js"):
             shutil.copyfile(root / "field-guide" / name, studio / "field-guide" / name)
         env = dict(os.environ, SHADOW_COMFY=str(studio / "absent runtime"),
                    SHADOW_CHECKPOINTS=str(studio / "absent models"))
@@ -38,7 +39,8 @@ assert len(app.FILES)==6 and not app.JOBS
 assert 'field_worker' not in sys.modules and 'round_two' not in sys.modules
 handler=object.__new__(app.Handler)
 handler.directory=str(app.ROOT.parent)
-for suffix in ['field-guide/studio.html','field-guide/studio.js','field-guide/studio.css','field-guide/shell.js','field-guide/field.html','field-guide/catalog.js','runs/fields/starter/images/000.png']:
+for suffix in ['field-guide/studio.html','field-guide/studio.js','field-guide/studio.css','field-guide/shell.js','field-guide/field.html','field-guide/catalog.js',
+               'field-guide/construction.html','field-guide/construction.css','field-guide/construction.js','runs/fields/starter/images/000.png']:
     path=Path(handler.translate_path('/diffusion-experiments/'+suffix+'?a=b')).resolve()
     assert path.is_file() and app.allowed(path)
 x=next(iter(app.FILES.values()))
@@ -55,6 +57,16 @@ else:
     raise AssertionError('Missing model should stop submission')
 import json
 from urllib.parse import urlencode
+layer=dict(kind='star',x=.4,y=.6,radius=.4,turn=15,sides=5,weight=1,opacity=.7,ink='jade')
+path=dict(layer,kind='path',points=[[-1,0],[0,1],[.5,.5]])
+for figure,axis in [(path,'turn'),(layer,'sides'),(dict(layer,kind='circle'),'radius')]:
+    variants=app.constructions.series([figure],0,axis)
+    assert len({v for v,_ in variants})==8 and variants[0][1]==[figure]
+url=app.construction_request(dict(file=y['file'],hash=y['hash'],layers=[layer,path],index=1,axis='turn'))['url']
+drawings=app.resolve(url)['images']
+assert len(drawings)==8
+z=drawings[0]
+assert app.spec(dict(file=z['file'],hash=z['hash'],mode='evolve',axis='denoise',values=[.5]))[0]==z
 for family in ('vesica','rosette'):
     settings=dict(plate=dict(family=family,ratio='1:1',phase=90,depth=2),palette='Garnet',region='plate')
     recipe=dict(image=x['file'],settings=settings)

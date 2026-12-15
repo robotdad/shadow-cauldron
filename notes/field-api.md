@@ -169,6 +169,18 @@ Registration checks the SHA-256 of the selected parent and the edited file. The 
 
 The resolve API returns the import in lineage with its story. Record the actual provider, date, creative request, decision and edit prompt. Include the thread ID for the conversation link. Keep branchPrompt separate for future local work. Evolve and Compose use the edited pixels at 768 × 768. Seed uses generation settings for a fresh geometry study. Replay requires a local workflow and is unavailable on the imported edit. The full-size PNG and receipt remain available in the field's images and metadata directories.
 
+## Constructions
+
+POST `/api/construction` with a resolved studio image's `file` and `hash`, a zero-based layer `index`, an `axis` of `sides`, `turn` or `radius`, and one to six `layers`. For example, a single layer looks like this.
+
+```json
+{"kind":"polygon","x":0.5,"y":0.5,"radius":0.375,"turn":0,"sides":7,"weight":2,"opacity":0.9,"ink":"gold"}
+```
+
+Center coordinates are fractions of width and height. Radius and stroke weight use the shorter edge as one unit and 768 units respectively. Rotation runs clockwise from the top in degrees. Circle supports radius only. Polygon and star support all three axes. Path adds `points` as local [x,y] offsets in radii and supports rotation and radius. Inks are gold, chalk, jade and carbon.
+
+The response includes the completed eight-image field's `id` and `url`. Resolve a result to retrieve `image.construction`, then use the last lineage entry's parent image as the source when editing. Opening `construction.html?image=...` performs that lookup automatically.
+
 ## Print room
 
 Open print.html with image set to a catalog file. The UI writes the current settings and row into its URL. Use /api/resolve on this local URL to recover the image, ancestors and printSettings. GET /api/print lists the defaults, palettes and sweep axes.

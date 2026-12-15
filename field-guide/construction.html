@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constructions · Shadow Cauldron</title>
+<link rel="stylesheet" href="construction.css">
+<script defer src="spaces.js"></script><script defer src="construction.js"></script>
+</head><body>
+<header><a id="back" href="field.html">← Field</a><h1>Constructions</h1><button id="undo" disabled>↶ Undo</button></header>
+<main hidden>
+<section>
+<div id="stage"><img id="photo" alt="Source artwork" draggable="false"><svg id="drawing" aria-label="Draw on the image" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div class="transport"><button id="play">▷ Trace</button><input type="range" id="time" min="0" max="1000" value="1000" aria-label="Trace progress"><select aria-label="Trace duration" id="speed"><option>4s</option><option selected>8s</option><option>16s</option></select></div>
+</section>
+<aside>
+<div class="row"><h2>Figures</h2><button id="add">＋ Add</button><button id="remove">Remove</button></div>
+<div id="layers"></div>
+<div class="tools" id="tools"><button data-kind="circle">◯<small>Circle</small></button><button data-kind="polygon">⬡<small>Polygon</small></button><button data-kind="star">☆<small>Star</small></button><button data-kind="path">〰<small>Freehand</small></button></div>
+<p id="hint"></p>
+<div id="sliders"></div>
+<div class="row" id="inks"><span>Ink</span></div>
+<footer><h2>Field of eight</h2>
+<label>Vary <select id="axis"><option value="sides">Order</option><option value="turn">Rotation</option><option value="radius">Radius</option></select></label>
+<p id="scope"></p>
+<button id="create">Generate field ↗</button></footer>
+</aside></main>
+<div role="status" id="message">Opening image…</div>
+</body></html>

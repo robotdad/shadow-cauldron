@@ -146,6 +146,12 @@ replayed the fourth image exactly. Field-82f03e7da21b evolved it from its pixels
 The draft round trip preserved the settings and strokes. These are mechanical
 checks. Artistic selection remains open.
 
+## Constructions
+
+Open an image in Fields and choose **Constructions**. Drag from a center to a vertex, or choose Freehand and draw a stroke. Add up to six figures and use Trace to watch the lines appear in sequence. Scrub the timeline to inspect a crossing.
+
+Generate field keeps the first drawing and makes seven variations of the selected figure. Order changes the number of sides or points, Rotation samples a turn between adjacent vertices, and Radius changes the scale. Open any result in Constructions to replay and edit its layers over the original. The browser animates the trace. The CPU saves still PNGs up to 1600 pixels on the long edge.
+
 ## Geometry
 
 [Open Geometry](http://127.0.0.1:8191/diffusion-experiments/field-guide/geometry.html)

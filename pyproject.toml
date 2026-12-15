@@ -19,6 +19,9 @@ shadow-cauldron = "shadow_cauldron.cli:main"
 include = [
   "/src/shadow_cauldron/*.py",
   "/field-guide/compose.js",
+  "/field-guide/construction.css",
+  "/field-guide/construction.html",
+  "/field-guide/construction.js",
   "/field-guide/field.html",
   "/field-guide/field.js",
   "/field-guide/geometry.html",
@@ -37,6 +40,7 @@ include = [
   "/field-guide/studio.js",
   "/scripts/collect_art.py",
   "/scripts/composition.py",
+  "/scripts/constructions.py",
   "/scripts/dev_studio.py",
   "/scripts/field_client.py",
   "/scripts/field_queue.py",

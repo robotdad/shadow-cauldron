@@ -125,10 +125,18 @@ def run():
             sample=dict(item,action="thumb",settings=dict(plate=dict(family="orbit"),palette="Orchid"))
             assert call("/api/print",sample,preview,view)[0].startswith(b"\x89PNG")
             call("/api/print",dict(sample,action="save"),preview,view,403)
-            for op in ["start","stop","draft","share","collect","print"]:
+            for op in ["start","stop","draft","share","collect","print","construction"]:
                 call("/api/"+op,{},preview,view,403)
             call("/shared/api/logout",{},preview,view,204)
             call("/api/fields",None,preview,view,401)
+            layer=dict(kind="polygon",x=.5,y=.5,radius=.37,turn=0,sides=7,weight=2,opacity=.9,ink="gold")
+            drawing=dict(item,layers=[dict(layer,kind="circle"),layer],index=1,axis="sides")
+            call("/api/construction",dict(drawing,index=0),session,nonce,400)
+            url=json.loads(call("/api/construction",drawing,session,nonce)[0])["url"]
+            drawings=json.loads(call("/api/resolve",dict(url=url),session,nonce)[0])["images"]
+            assert len({x["hash"] for x in drawings})==8
+            assert all(x["construction"][0]==drawing["layers"][0] for x in drawings)
+            assert drawings[0]["construction"][1]==layer
             cli("revoke")
             call("/api/fields",None,session,nonce,401)
             p.terminate()
@@ -140,7 +148,7 @@ def run():
             p=launch()
             call("/api/fields",None,session,nonce,401)
             session,nonce=login("studio")
-            assert len(json.loads(call("/api/fields",None,session,nonce)[0]))==1
+            assert len(json.loads(call("/api/fields",None,session,nonce)[0]))==2
             assert len(json.loads(call("/shared/api/fields",None,session,nonce)[0]))==1
             call("/shared"+media,None,session,nonce,404)
             from render_pool import DIGEST

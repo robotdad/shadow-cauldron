@@ -16,6 +16,7 @@ from field_spec import CHOICES, RANGES, PLATE_AXES, cells, prompt_source
 import composition as comp
 import geometry
 import printroom
+import constructions
 import collect_art
 import sharing
 import studios
@@ -121,6 +122,13 @@ def resolve(url):
         recipe["settings"]=printroom.validate(recipe["settings"])
         ref=resolve(page_url()+"?"+urlencode({"image":recipe["image"]})) if recipe.get("image") else {}
         return dict(ref,incantation=recipe)
+    if u.path==URL.replace("field.html","construction.html"):
+        from urllib.parse import urlencode
+        q=parse_qs(u.query)
+        ref=resolve(page_url()+"?"+urlencode({"image":q["image"][0]}))
+        if "layers" in q:
+            ref["construction"]=constructions.validate(json.loads(q["layers"][0]))
+        return ref
     if u.scheme=="http" and u.netloc==HOST and u.path==URL.replace("field.html","print.html"):
         from urllib.parse import urlencode
         q=parse_qs(u.query)
@@ -316,6 +324,50 @@ def stop(j,queued_only=False):
 PRINT_LOCK = threading.BoundedSemaphore(3)
 
 
+def construction_request(data):
+    from urllib.parse import urlencode
+    with LOCK:
+        x=image_for(data["file"])
+        if not x or x["hash"]!=data["hash"]:
+            raise ValueError("Unknown source")
+    path=STORE.media(x["file"])
+    if sha256(path)!=x["hash"]:
+        raise ValueError("Source has changed")
+    index,axis=data["index"],data["axis"]
+    series=constructions.series(data["layers"],index,axis)
+    receipt=dict(parent=x["file"],parentHash=x["hash"],version=1,index=index)
+    defaults=x.get("branchDefaults",x["params"])
+    defaults={k:defaults[k] for k in ("seed","steps","sampler_name","scheduler","cfg")}
+    with Image.open(path) as im:
+        source=im.convert("RGB")
+    key="field-"+uuid.uuid4().hex[:12]
+    folder=STORE.create(key)
+    for sub in ("images","metadata"):
+        (folder/sub).mkdir(parents=True)
+    j=dict(**current.get().stamp(),id=key,parentRun=x["k"],mode="construction",axis=axis,
+           values=[v for v,_ in series],rowAxis=None,rowValues=[],created=datetime.now(timezone.utc).isoformat(),
+           status="complete",images=[],**receipt)
+    for i,(value,layers) in enumerate(series):
+        image=constructions.render(source,layers)
+        name=f"{i:03d}"
+        record=dict(receipt,layers=layers)
+        target=folder/f"images/{name}.png"
+        constructions.save(image,target,record)
+        base=f"../runs/fields/{key}"
+        entry=dict(k=key,file=f"{base}/images/{name}.png",thumb=f"{base}/images/{name}.jpg",
+                   meta=f"{base}/metadata/{name}.json",hash=sha256(target),model="Constructions · CPU",
+                   imported=True,branchDefaults=defaults,prompt=x["prompt"],construction=layers,
+                   params=dict(width=image.width,height=image.height,**{axis:value}))
+        image.thumbnail((320,320),Image.Resampling.LANCZOS)
+        image.save(target.with_suffix(".jpg"),quality=94)
+        save_json(folder/f"metadata/{name}.json",dict(record,asset=entry))
+        j["images"].append(entry)
+    with LOCK:
+        persist(j)
+        remember(j)
+    return dict(id=key,url=page_url()+"?"+urlencode(dict(run=key)))
+
+
 def print_request(data):
     from urllib.parse import urlencode
     action=data.get("action","preview")
@@ -384,7 +436,7 @@ def print_request(data):
 
 
 def allowed(path):
-    guide = {"workers.html","spaces.js","studio.html","studio.js","studio.css","shell.js","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","field.css","guide.js","catalog.js","index.html"}
+    guide = {"workers.html","spaces.js","studio.html","studio.js","studio.css","shell.js","construction.html","construction.js","construction.css","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","field.css","guide.js","catalog.js","index.html"}
     if path.parent == HOME and path.name in guide:
         return True
     scene = ROOT.parent / "creative-intelligence/ancient-alive/scene-02"
@@ -526,6 +578,9 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(dict(collection=collection,technique=technique,problem=problem))
                 return self.reply(collect_art.save(config,STORE,item,technique,
                     d.get("collection",collection),d.get("observation","")))
+            if self.path == "/api/construction":
+                with PRINT_LOCK:
+                    return self.reply(construction_request(d))
             if self.path == "/api/print":
                 if current.get().readonly and d.get("action") not in ("preview","thumb","download"):
                     return self.reply(dict(error="Read-only session."),403)
