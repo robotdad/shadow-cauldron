@@ -79,6 +79,12 @@ def verify():
             expected=app.constructions.series(j["images"][0]["construction"],j["index"],j["axis"],j["values"])
             assert [(x["params"][j["axis"]],x["construction"]) for x in j["images"]]==expected
             continue
+        if j.get("mode")=="color":
+            variants=app.printroom.color_series(j["images"][0]["printSettings"],j["axis"])
+            assert j["values"]==[v["value"] for v in variants]
+            assert [x["printSettings"] for x in j["images"]]==[v["settings"] for v in variants]
+            assert [x["params"][j["axis"]] for x in j["images"]]==j["values"]
+            continue
         if j.get("mode")=="print":
             assert len(j["images"])==len(list(app.cells(j)))
             for changes,x in zip(app.cells(j),j["images"]):

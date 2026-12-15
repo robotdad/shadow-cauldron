@@ -43,10 +43,19 @@
 </main>
 <main id="colorDesk" hidden>
  <section>
-  <div class="section-head"><h2>Palettes</h2><button id="reverseColors">Reverse</button></div>
-  <div id="tile"></div>
+  <div class="section-head"><h2>Color field</h2><button id="reverseColors">Reverse palette</button></div>
+  <div id="colorTools">
+   <label>Vary<select id="colorAxis"><option value="hue">Hue</option><option value="temperature">Temperature</option><option value="saturation">Saturation</option><option value="balance">Pigment balance</option></select></label>
+   <label>Apply to<select id="colorTarget"><option value="image">Image</option><option value="plate">Geometry</option></select></label>
+   <label id="patternChoice">Pattern<select id="colorPattern"></select></label>
+   <button id="colorChoose"><img id="colorSource" alt="">Change image</button>
+  </div>
+  <p id="axisHelp"></p>
+  <div id="proofs" role="group" aria-label="Eight color variations"></div>
+  <div class="actions"><span id="proofLabel" aria-live="polite"></span><button id="promote">Use as base</button></div>
   <div id="stops"></div>
-  <div class="actions"><button id="keepColors">☆ Save palette</button><a id="useColors" class="primary">Use in incantation ↗</a></div>
+  <div class="actions"><button id="keepColors">☆ Save palette</button><a id="useColors">Use in incantation ↗</a><button class="primary" id="saveColors" disabled>Generate field of 8 ↗</button></div>
+  <p id="colorStatus" role="status"></p>
  </section>
  <details open id="deskLab"></details>
 </main>

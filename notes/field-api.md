@@ -181,6 +181,12 @@ Center coordinates are fractions of width and height. Radius and stroke weight u
 
 The response includes the completed eight-image field's `id` and `url`. Resolve a result to retrieve `image.construction`, then use the last lineage entry's parent image as the source when editing. Opening `construction.html?image=...` performs that lookup automatically.
 
+## Color fields
+
+POST `/api/print` with a visible source `file` and `hash`, validated print `settings`, and an `axis` of `hue`, `temperature`, `saturation` or `balance`. Use `action: "variations"` to get eight `variants` with numeric values, settings and base64 PNG proofs. Use `action: "color"` with the same input to persist a field. The first tile retains the starting colors. Saving requires eight distinct palettes.
+
+For image tinting, set `region` to `image` and `tone` to the desired fraction. This mode preserves aspect ratio and ignores plate, blend and finish during rendering. For geometry only use `plate`. For layered prints retain the current print settings. The PNG records the source, base colors, axis, value and applied settings. Resolve a color workspace URL with `/api/resolve` to recover the current base settings and axis.
+
 ## Print room
 
 Open print.html with image set to a catalog file. The UI writes the current settings and row into its URL. Use /api/resolve on this local URL to recover the image, ancestors and printSettings. GET /api/print lists the defaults, palettes and sweep axes.

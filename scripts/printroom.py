@@ -1,4 +1,5 @@
 """Geometry as pigment, relief and a registered layer on a catalog image."""
+import colorsys
 import json
 import re
 from functools import lru_cache
@@ -36,7 +37,7 @@ def validate(raw):
     for k in ("finish","blend"):
         if d[k] not in AXES[k]:
             raise ValueError("Unknown "+k)
-    if d["region"] not in ["shape","edges","outside","whole","plate"]:
+    if d["region"] not in ["shape","edges","outside","whole","plate","image"]:
         raise ValueError("Unknown coverage")
     if d["palette"]=="Custom":
         colors=d.get("colors")
@@ -52,12 +53,58 @@ def validate(raw):
     return d
 
 
+COLOR_STEPS = {
+    "hue": [0, 45, 90, 135, 180, 225, 270, 315],
+    "temperature": [0, -75, -50, -25, 20, 40, 60, 80],
+    "saturation": [0, -100, -70, -35, 20, 40, 65, 90],
+    "balance": [0, -75, -50, -25, 20, 40, 60, 80],
+}
+
+
+def color_series(settings, axis):
+    """Apply the same operation to all five stops, or redistribute their positions."""
+    if axis not in COLOR_STEPS:
+        raise ValueError("Unknown color axis")
+    base = np.array([list(bytes.fromhex(c[1:])) for c in settings["colors"]], dtype=float)/255
+    hls = [colorsys.rgb_to_hls(*c) for c in base]
+    result = []
+    for value in COLOR_STEPS[axis]:
+        t = value/100
+        if not value:
+            colors = settings["colors"]
+        else:
+            if axis == "balance":
+                # Move the middle stops toward the shadows or highlights.
+                positions = 4*np.linspace(0, 1, 5)**(2**(2*t))
+                shifted = np.stack([np.interp(positions, range(5), ch) for ch in base.T], axis=1)
+            elif axis == "temperature":
+                wash = [1, .54, .12] if t > 0 else [.1, .48, 1]
+                shifted = base + abs(t)*.62*(wash-base)
+            elif axis == "hue":
+                shifted = [colorsys.hls_to_rgb((h+value/360)%1, l, s) for h,l,s in hls]
+            else:
+                shifted = [colorsys.hls_to_rgb(h, l, s+t*(1-s if t>0 else s)) for h,l,s in hls]
+            colors = ["#"+bytes(row).hex() for row in np.rint(np.array(shifted)*255).astype(np.uint8)]
+        result.append(dict(value=value, settings=dict(settings, palette="Custom", colors=colors)))
+    return result
+
+
 @lru_cache(32)
 def raster(key,size):
     return geometry.render(json.loads(key),size)
 
 
+def colorize(gray, stops):
+    colors=np.array([list(bytes.fromhex(c[1:])) for c in stops])
+    lut=[round(v) for channel in colors.T for v in np.interp(np.arange(256),[0,70,128,181,255],channel)]
+    return gray.convert("RGB").point(lut)
+
+
 def render(source,d,size=768):
+    if d["region"]=="image":
+        base=source.convert("RGB")
+        base.thumbnail((size,size),Image.Resampling.LANCZOS)
+        return Image.blend(base, colorize(base.convert("L"), d["colors"]), d["tone"])
     base=source.convert("RGB").resize((size,size),Image.Resampling.LANCZOS)
     ink=raster(json.dumps(d["plate"],sort_keys=True),size)
     s=size/768
@@ -67,10 +114,8 @@ def render(source,d,size=768):
         r=size/2
         x,y=r+s*d["dx"],r+s*d["dy"]
         ink=ink.transform(ink.size,Image.Transform.AFFINE,(a,b,r-a*x-b*y,-b,a,r+b*x-a*y),Image.Resampling.BICUBIC)
-    colors=np.array([list(bytes.fromhex(c[1:])) for c in d["colors"]])
-    lut=[round(v) for channel in colors.T for v in np.interp(np.arange(256),[0,70,128,181,255],channel)]
     def tint(gray):
-        return gray.convert("RGB").point(lut)
+        return colorize(gray, d["colors"])
     if d["tone"]:
         base=Image.blend(base,tint(base.convert("L")),d["tone"])
     edges=ImageChops.subtract(ink.filter(ImageFilter.MaxFilter(3)),ink.filter(ImageFilter.MinFilter(3)))

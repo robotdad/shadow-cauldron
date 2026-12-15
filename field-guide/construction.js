@@ -39,13 +39,14 @@ function element(tag,attrs){
  svg.append(el)
  return el
 }
-let paths=[]
+let paths=[],solo=false,lastTap=null
 function draw(handles=true){
  svg.replaceChildren()
- paths=layers.map(d=>{
+ paths=layers.map((d,i)=>{
   const path=element('path',{d:pathData(d),stroke:inks[d.ink]||d.ink,fill:'none',opacity:d.opacity,
    'stroke-width':d.weight*unit/768,'stroke-linejoin':'round'})
   path.style.filter='drop-shadow(0 0 1px #160e04)'
+  if(solo&&index!==i)path.style.display='none'
   return path
  })
  const d=selected()
@@ -67,7 +68,7 @@ function edit(){
 function trace(start,play){
  stop()
  draw(false)
- const lengths=paths.map(p=>p.getTotalLength()),total=lengths.reduce((a,b)=>a+b,0)
+ const lengths=paths.map((p,i)=>solo&&i!==index?0:p.getTotalLength()),total=lengths.reduce((a,b)=>a+b,0)
  const dot=element('circle',{r:unit*.005,fill:'#fffbe7'})
  dot.style.filter='drop-shadow(0 0 4px #ffc34e) drop-shadow(0 0 2px #ffc34e)'
  const begin=performance.now()
@@ -77,6 +78,7 @@ function trace(start,play){
   let remaining=total*t
   paths.forEach((p,i)=>{
    const n=lengths[i]
+   if(!n)return
    p.style.visibility=remaining>0?'visible':'hidden'
    p.style.strokeDasharray=n+' '+(n+1)
    p.style.strokeDashoffset=Math.max(0,n-remaining)
@@ -148,6 +150,8 @@ let sampled
 function showInks(){
  const colors=inkField()
  lab.preview(colors.map(c=>inks[c]||c))
+ const settings={palette:'Custom',colors:selected().palette||sampled.colors,region:'image',tone:.86,finish:'flat',plate:{family:'rosette'}}
+ $('varyPalette').href='studio.html?'+new URLSearchParams({palettes:1,image:source.file,settings:JSON.stringify(settings)})
  $('scope').textContent=$('axis').value==='ink'?'Current ink + seven colors from the palette and its harmonies. Only figure '+(index+1)+' changes.':'Your drawing + seven variations of figure '+(index+1)+'.'+(layers.length>1?' Other figures stay fixed.':'')
 }
 $('axis').onchange=showInks
@@ -162,13 +166,22 @@ function refresh(){
  const d=selected()
  $('create').disabled=!!space.readonly||layers.some(l=>l.kind==='path'&&l.placeholder)
  $('layers').replaceChildren()
- layers.forEach((l,i)=>pressed(button('layers',(i+1)+' · '+l.kind,()=>{index=i;refresh()}),i===index))
+ layers.forEach((l,i)=>{
+  const b=button('layers',(i+1)+' · '+l.kind,()=>selectFigure(i))
+  b.style.setProperty('--ink',inks[l.ink]||l.ink)
+  pressed(b,i===index)
+ })
+ if(layers.length===1)solo=false
+ $('selection').hidden=layers.length===1
+ $('activeFigure').textContent=(solo?'Isolated ':'Selected ')+(index+1)+' · '+d.kind
+ pressed($('solo'),solo)
+ $('solo').textContent=solo?'Show all':'Isolate'
  $('add').disabled=layers.length>=6
  $('remove').disabled=layers.length===1
  for(const b of $('tools').children)pressed(b,b.dataset.kind===d.kind)
  $('ink').value=inks[d.ink]||d.ink
  for(const b of $('inks').querySelectorAll('button'))pressed(b,b.title===d.ink)
- $('hint').textContent=d.kind==='path'?'Drag to draw a stroke. Drag its center to move it.':'Drag from the center outward to draw. Move either handle to adjust the figure.'
+ $('hint').textContent=solo?'Only this figure is visible. Saved variations still include all figures.':(layers.length>1?'Tap a line to select it. Tap again at crossings to switch. ':'')+(d.kind==='path'?'Drag in open space to draw a stroke.':'Drag a line to move it, or draw from a new center in open space.')
  for(const update of Object.values(controls))update()
  for(const option of $('axis').options)option.disabled=controls[option.value]&&$(option.value).parentNode.hidden
  if($('axis').selectedOptions[0].disabled)$('axis').value='radius'
@@ -204,19 +217,62 @@ function coords(e){
  const rect=svg.getBoundingClientRect()
  return [w*clamp((e.clientX-rect.left)/rect.width,0,1),h*clamp((e.clientY-rect.top)/rect.height,0,1)]
 }
+function selectFigure(i){
+ index=i
+ refresh()
+ paths[i].animate([{stroke:'#fff','strokeWidth':unit*.009},{stroke:inks[selected().ink]||selected().ink,strokeWidth:selected().weight*unit/768}],{duration:420})
+}
+$('solo').onclick=()=>{solo=!solo;refresh()}
+function candidates(x,y,pixel,tolerance){
+ // Test the complete paths even while the visible trace is only partly drawn.
+ const probe=document.createElementNS(svg.namespaceURI,'path')
+ probe.setAttribute('stroke','black')
+ probe.setAttribute('stroke-linejoin','round')
+ probe.style.opacity=0
+ svg.append(probe)
+ const hits=[]
+ for(let i=layers.length-1;i>=0;i--){
+  if(solo&&index!==i)continue
+  probe.setAttribute('d',paths[i].getAttribute('d'))
+  for(let r=1;r<=tolerance;r++){
+   probe.setAttribute('stroke-width',2*r*pixel+layers[i].weight*unit/768)
+   if(probe.isPointInStroke(new DOMPoint(x,y))){hits.push({i,r});break}
+  }
+ }
+ probe.remove()
+ return hits.sort((a,b)=>a.r-b.r).map(h=>h.i)
+}
 svg.onpointerdown=e=>{
  if(drag||e.button!==0)return
  const [x,y]=coords(e),d=selected()
- const hit=([a,b])=>Math.hypot(a-x,b-y)<15*w/svg.clientWidth
+ const pixel=w/svg.clientWidth
+ const hits=candidates(x,y,pixel,e.pointerType==='touch'?18:10)
+ const hit=([a,b])=>Math.hypot(a-x,b-y)<12*pixel
  const mode=hit(point(d,0,-1))?'resize':d.kind==='path'&&d.placeholder?'path':hit(point(d,0,0))?'move':d.kind==='path'?'path':'new'
- checkpoint();svg.setPointerCapture(e.pointerId)
- drag={id:e.pointerId,mode,x,y,points:[[x,y]]}
- edit()
+ svg.setPointerCapture(e.pointerId)
+ drag={id:e.pointerId,mode,x,y,pixel,hits,points:[[x,y]]}
+ stop()
 }
 svg.onpointermove=e=>{
  if(!drag||drag.id!==e.pointerId)return
- const d=selected(),[x,y]=coords(e)
- if(drag.mode==='move'){
+ const [x,y]=coords(e)
+ if(!drag.started){
+  if(Math.hypot(x-drag.x,y-drag.y)<4*drag.pixel)return
+  drag.started=true
+  lastTap=null
+  if(drag.hits.length&&!['move','resize'].includes(drag.mode)&&!selected().placeholder){
+   index=drag.hits[0]
+   drag.mode='line'
+   drag.cx=selected().x;drag.cy=selected().y
+  }
+  checkpoint()
+  $('time').value=1000
+ }
+ const d=selected()
+ if(drag.mode==='line'){
+  d.x=round(clamp(drag.cx+(x-drag.x)/w,0,1))
+  d.y=round(clamp(drag.cy+(y-drag.y)/h,0,1))
+ }else if(drag.mode==='move'){
   d.x=round(x/w);d.y=round(y/h)
  }else if(drag.mode==='path'){
   const pts=drag.points,[a,b]=pts.at(-1)
@@ -235,6 +291,24 @@ svg.onpointermove=e=>{
   d.turn=round(Math.atan2(dx,-dy)*180/Math.PI)
  }
  draw();controls.radius();controls.turn()
+}
+svg.onpointerup=e=>{
+ if(drag?.id!==e.pointerId||drag.started)return
+ const {x,y,pixel,hits}=drag
+ drag=null
+ if(!hits.length){lastTap=null;edit();return}
+ const again=lastTap&&Math.hypot(x-lastTap.x,y-lastTap.y)<12*pixel&&hits.includes(index)
+ lastTap={x,y}
+ selectFigure(again?hits[(hits.indexOf(index)+1)%hits.length]:hits[0])
+}
+svg.onpointercancel=e=>{
+ if(drag?.id!==e.pointerId)return
+ if(drag.started){
+  const before=undo.pop()
+  layers=before.layers;index=before.index
+  $('undo').disabled=!undo.length
+ }
+ drag=null;refresh()
 }
 svg.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;refresh()}}
 $('create').onclick=async()=>{

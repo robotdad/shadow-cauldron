@@ -61,6 +61,7 @@ function update(){
  $('geo').href='geometry.html?'+new URLSearchParams({run:x.k,image:x.file,family:g.family,plate:JSON.stringify(g),print:JSON.stringify(d)})
  if($('platePic').getAttribute('src')!==geo(g))$('platePic').src=geo(g)
  swatches()
+ $('colorField').href='studio.html?'+new URLSearchParams({palettes:'1',image:x.file,settings:JSON.stringify(d)})
  history.replaceState(null,'','?'+new URLSearchParams({image:x.file,settings:JSON.stringify(d),row:$('row').value}))
  clearGrid()
  const n=++seq

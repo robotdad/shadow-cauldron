@@ -13,12 +13,14 @@
 </section>
 <aside>
 <div class="row"><h2>Figures</h2><button id="add">＋ Add</button><button id="remove">Remove</button></div>
-<div id="layers"></div>
+<div id="layers" role="group" aria-label="Select a figure"></div>
+<div class="row" id="selection"><span id="activeFigure" aria-live="polite"></span><button id="solo" aria-pressed="false">Isolate</button></div>
 <div class="tools" id="tools"><button data-kind="circle">◯<small>Circle</small></button><button data-kind="polygon">⬡<small>Polygon</small></button><button data-kind="star">☆<small>Star</small></button><button data-kind="path">〰<small>Freehand</small></button></div>
 <p id="hint"></p>
 <div id="sliders"></div>
 <div class="row" id="inks"><span>Ink</span><input id="ink" type="color" aria-label="Custom ink"></div>
 <details id="paletteLab"></details>
+<a id="varyPalette" target="_blank" rel="noopener">Try palette on source image ↗</a>
 <footer><h2>Field of eight</h2>
 <label>Vary <select id="axis"><option value="sides">Order</option><option value="turn">Rotation</option><option value="radius">Radius</option><option value="ink">Ink</option></select></label>
 <p id="scope"></p>

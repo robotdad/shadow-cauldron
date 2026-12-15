@@ -89,6 +89,20 @@ for family in ('vesica','rosette'):
         mask=app.geometry.panel(app.geometry.recipe(dict(settings['plate'],layer=layer)),256)
         assert mask.getextrema()==(0,255)
     assert app.print_request(dict(request,action='thumb',settings=settings))
+from PIL import Image
+for axis in app.printroom.COLOR_STEPS:
+    variants=app.printroom.color_series(app.printroom.validate(settings),axis)
+    assert len({tuple(v['settings']['colors']) for v in variants})==8
+    assert variants[0]['settings']['colors']==app.printroom.PALETTES['Garnet']
+photo=dict(settings,region='image',tone=.86,finish='flat')
+assert app.printroom.render(Image.new('RGB',(400,600)),app.printroom.validate(photo),220).size==(147,220)
+for treatment in [settings,photo]:
+    packet=dict(request,action='variations',settings=treatment,axis='temperature')
+    previews=app.print_request(packet)['variants']
+    saved=app.resolve(app.print_request(dict(packet,action='color'))['url'])['images']
+    assert len(previews)==len(saved)==8
+    assert [v['settings'] for v in previews]==[x['printSettings'] for x in saved]
+    assert all(item['plate']==saved[0]['plate'] for item in saved)
 matrix=app.print_request(dict(request,action='field',row='finish',settings=settings))
 rows=app.resolve(matrix['url'])['images']
 assert len(rows)==24

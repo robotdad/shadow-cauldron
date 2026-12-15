@@ -94,7 +94,7 @@ function recentFields(){
   }
   const settings=j.images[0]?.printSettings
   const single=settings&&n===1?[settings.palette,settings.finish,settings.region==='plate'?'plate':'overlay'].join(' '):''
-  const names={ink:'Construction · Ink',sides:'Construction · Order',radius:'Construction · Radius',turn:'Construction · Rotation',sampler_name:'Sampler',cfg:'Guidance',mix:'Noise mix'}
+  const names={hue:'Color · Hue',temperature:'Color · Temperature',saturation:'Color · Saturation',balance:'Color · Pigment balance',ink:'Construction · Ink',sides:'Construction · Order',radius:'Construction · Radius',turn:'Construction · Rotation',sampler_name:'Sampler',cfg:'Guidance',mix:'Noise mix'}
   const title=j.mode==='snapshot'?'Shared by '+j.author:JSON.parse(studioStorage.getItem('shadow.run.'+j.id)||'null')?.name||j.story?.title||(j.mode==="prompt"?j.prompt.slice(0,42):"")||single||[j.rowAxis,j.axis].filter(Boolean).map(k=>names[k]||k).join(' × ').replaceAll('_',' ')
   const desc=node('div')
   const date=j.created?new Date(j.created).toLocaleDateString(undefined,{month:'short',day:'numeric'}):''
@@ -110,50 +110,162 @@ function recentFields(){
   el('studies').append(a)
  }
 }
+function setupPicker(trigger,onPick){
+ function chooseSource(){
+  const key=el('search').value.trim().toLowerCase()
+  el('sources').replaceChildren()
+  for(const x of images){
+   const caption=[x.k,x.prompt,x.printSettings?.palette,x.printSettings?.finish].join(' ')
+   if(!caption.toLowerCase().includes(key))continue
+   const b=node('button'),img=new Image()
+   img.loading='lazy';img.src=x.thumb||x.file;img.alt=caption.slice(0,110)
+   b.title=img.alt;b.append(img)
+   b.onclick=()=>{
+    el('picker').close()
+    onPick(x)
+   }
+   el('sources').append(b)
+  }
+  if(!el('sources').childElementCount)el('sources').textContent='No matches'
+ }
+ trigger.onclick=()=>{el('picker').showModal();chooseSource()}
+ el('closePicker').onclick=()=>el('picker').close()
+ el('search').oninput=chooseSource
+}
+
 async function paletteDesk(){
- document.title='Palettes · Shadow Cauldron'
+ document.title='Color field · Shadow Cauldron'
  const config=await (await studioFetch('/api/print')).json()
- el('colorDesk').hidden=false
- let colors=config.palettes.Verdigris.slice()
- const lab=Palettes.mount({root:el('deskLab'),presets:config.palettes,startFree:true,
-  apply:values=>{colors=values.slice();paint()}})
+ const inherited=JSON.parse(query.get('settings')||'null')
+ const requested=query.get('image')
+ let source=requested?images.find(x=>x.file===requested):images.find(x=>x.starter)||images.find(x=>!x.k.startsWith("field-"))||images[0]
+ if(!source){tell('Open a source in this studio first.');return}
+ const axis=el('colorAxis'),target=el('colorTarget'),pattern=el('colorPattern')
+ const save=el('saveColors'),status=el('colorStatus'),proofs=el('proofs')
+ const explanations={
+  hue:'Rotate all five hues together around the color wheel.',
+  temperature:'Compare cool blue and warm amber washes.',
+  saturation:'Move from muted pigments to intense color.',
+  balance:'Shift the middle colors toward the shadows or highlights.'
+ }
+ let plate=inherited?.plate||(requested&&source.plate)||presets[2].settings.plate
+ let colors=(inherited?.colors||config.palettes[inherited?.palette]||config.palettes.Verdigris).slice()
+ let sample=inherited?.sample,variants=[],selected=0,revision=0,timer
+ if(inherited&&!['image','plate'].includes(inherited.region))target.add(new Option('Current print','print'))
+ target.value=inherited?(inherited.region==='image'||inherited.region==='plate'?inherited.region:'print'):requested?'image':'plate'
+ if(Object.hasOwn(explanations,query.get('axis')))axis.value=query.get('axis')
+ for(const [id,name] of Object.entries(families))pattern.add(new Option(name,id))
+ pattern.value=plate.family
+ const lab=Palettes.mount({root:el('deskLab'),image:()=>source,presets:config.palettes,startFree:!requested||target.value==='plate',
+  apply:(values,hash)=>{colors=values.slice();sample=hash;paint()}})
  const stops=colors.map((_,i)=>{
   const label=node('label'),picker=node('input'),code=node('span')
   picker.type='color';picker.setAttribute('aria-label','Color '+(i+1))
-  picker.oninput=()=>{colors[i]=picker.value;paint()}
+  picker.oninput=()=>{
+   colors=active().slice();colors[i]=picker.value;sample=null;paint()
+  }
   label.append(picker,code);el('stops').append(label)
   return {picker,code}
  })
- function paint(){
-  lab.preview(colors)
-  stops.forEach(({picker,code},i)=>picker.value=code.textContent=colors[i])
-  const chart=el('tile')
-  chart.style.backgroundColor=colors[0]
-  chart.innerHTML=ornament('rosette')
-  const svg=chart.firstChild
-  svg.style.color=colors[4]
-  const rings=svg.querySelectorAll('circle')
-  rings[0].style.fill=colors[1]
-  rings[1].style.fill=colors[2]
-  for(const c of svg.querySelectorAll('g circle')){
-   c.style.fill=colors[3];c.style.fillOpacity='.55'
-  }
-  for(const path of svg.querySelectorAll('path[fill="none"],path:not([fill])'))path.style.stroke=colors[0]
-  const recipe=structuredClone(presets[2])
-  Object.assign(recipe.settings,{palette:'Custom',colors})
-  el('useColors').href=url('studio',{edit:'new',recipe:JSON.stringify(recipe)})
+ function active(){return variants[selected]?.settings.colors||colors}
+ function settings(){
+  const input=target.value==='print'?inherited:target.value==='image'?
+   {region:'image',tone:inherited?.region==='image'?inherited.tone:.86,finish:'flat'}:
+   {region:'plate',finish:inherited?.finish||'relief'}
+  const result={...input,plate,palette:'Custom',colors}
+  if(sample)result.sample=sample
+  else delete result.sample
+  return result
  }
- el('reverseColors').onclick=()=>{colors.reverse();paint()}
+ function payload(action){
+  return {action,axis:axis.value,file:source.file,hash:source.hash,settings:settings()}
+ }
+ function select(i){
+  selected=i
+  const current=active()
+  lab.preview(current)
+  stops.forEach(({picker,code},k)=>picker.value=code.textContent=current[k])
+  for(const [j,b] of [...proofs.children].entries())b.setAttribute('aria-pressed',i===j)
+  el('proofLabel').textContent=i?'Selected · '+proofs.children[i].title:'Base palette'
+  el('promote').disabled=i===0
+  const recipe=structuredClone(presets[2])
+  Object.assign(recipe.settings,{plate,palette:'Custom',colors:current})
+  recipe.image=source.file
+  el('useColors').href=url('studio',{recipe:JSON.stringify(recipe)})
+ }
+ function paint(){
+  const id=++revision
+  clearTimeout(timer)
+  save.disabled=true
+  variants=[]
+  proofs.replaceChildren()
+  select(0)
+  const geometry=target.value==='plate'
+  el('patternChoice').hidden=!geometry
+  el('colorChoose').hidden=geometry
+  el('colorSource').src=source.thumb||source.file
+  el('axisHelp').textContent=explanations[axis.value]+' The first tile is the base.'
+  status.textContent='Mixing eight previews…'
+  const data=payload('variations')
+  history.replaceState(null,'',url('studio',{palettes:1,image:source.file,axis:data.axis,settings:JSON.stringify(data.settings)}))
+  timer=setTimeout(async()=>{
+   try{
+    const result=await post('print',data)
+    if(id!==revision)return
+    variants=result.variants
+    for(const [i,v] of variants.entries()){
+     const b=node('button'),img=new Image(),strip=node('span')
+     const label=i?(v.value>0?'+':'')+v.value+(axis.value==='hue'?'°':'%'):'Base'
+     b.title=axis.selectedOptions[0].text+' · '+label
+     img.src='data:image/png;base64,'+v.proof;img.alt=b.title
+     for(const c of v.settings.colors){
+      const color=node('i');color.style.backgroundColor=c;strip.append(color)
+     }
+     b.append(img,strip,node('small',label))
+     b.onclick=()=>select(i)
+     proofs.append(b)
+    }
+    select(0)
+    const distinct=new Set(variants.map(v=>v.settings.colors.join().toLowerCase())).size===8
+    save.disabled=!!space.readonly||!distinct
+    status.textContent=space.readonly?'Read-only studio.':!distinct?'Some palettes repeat. Choose another axis or add color.':'Tap a tile to inspect its palette. Generate saves all eight to Fields.'
+   }catch(e){if(id===revision)status.textContent=e.message}
+  },200)
+ }
+ setupPicker(el('colorChoose'),x=>{source=x;lab.render();paint()})
+ axis.onchange=target.onchange=paint
+ pattern.onchange=()=>{plate={...plate,family:pattern.value};delete plate.layer;paint()}
+ el('promote').onclick=()=>{colors=active().slice();paint()}
+ el('reverseColors').onclick=()=>{colors=active().slice().reverse();paint()}
  el('keepColors').onclick=()=>{
-  lab.keep('My palette',colors)
+  lab.keep('My palette',active())
   tell(space.provider==='host'?'Saved for this session':'Saved in this browser')
  }
+ save.onclick=async()=>{
+  save.disabled=true
+  el('colorDesk').inert=true
+  status.textContent='Rendering eight colors…'
+  try{
+   const result=await post('print',payload('color'))
+   location.assign(result.url)
+  }catch(e){
+   el('colorDesk').inert=false;save.disabled=false;status.textContent=e.message
+  }
+ }
+ if(requested&&!inherited){
+  const im=new Image()
+  im.src=source.file
+  await im.decode()
+  colors=Palettes.sample(im).colors
+  sample=source.hash
+ }
+ el('colorDesk').hidden=false
  paint()
 }
 async function init(){
- if(query.has('palettes'))return paletteDesk()
  jobs=await (await studioFetch('/api/fields')).json()
  images=[...jobs.flatMap(j=>j.images.map(x=>({...x,k:j.id}))),...Object.entries(studies).flatMap(([k,v])=>Array.isArray(v)?v.map(x=>({...x,k})):[])]
+ if(query.has('palettes'))return paletteDesk()
  if(query.has('recipe')||query.has('edit'))await editor()
  else await home()
 }
@@ -233,27 +345,7 @@ async function editor(){
    el('run').disabled=false
   },230)
  }
- function chooseSource(){
-  const key=el('search').value.trim().toLowerCase()
-  el('sources').replaceChildren()
-  for(const x of images){
-   const caption=[x.k,x.prompt,x.printSettings?.palette,x.printSettings?.finish].join(' ')
-   if(!caption.toLowerCase().includes(key))continue
-   const b=node('button'),img=new Image()
-   img.loading='lazy';img.src=x.thumb||x.file;img.alt=caption.slice(0,110)
-   b.title=img.alt;b.append(img)
-   b.onclick=()=>{
-    el('source').value=x.file
-    el('picker').close()
-    update()
-   }
-   el('sources').append(b)
-  }
-  if(!el('sources').childElementCount)el('sources').textContent='No matches'
- }
- el('choose').onclick=()=>{el('picker').showModal();chooseSource()}
- el('closePicker').onclick=()=>el('picker').close()
- el('search').oninput=chooseSource
+ setupPicker(el('choose'),x=>{el('source').value=x.file;update()})
  el('editor').oninput=e=>{if(!['recipeName','notes','prompt'].includes(e.target.id))update()}
  el('saveRecipe').onclick=()=>{
   const recipe=read(),items=library()

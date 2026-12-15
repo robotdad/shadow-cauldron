@@ -118,7 +118,12 @@ def resolve(url):
     u=u._replace(scheme="http",netloc=HOST,path=u.path.removeprefix(sc.prefix))
     if u.scheme=="http" and u.netloc==HOST and u.path==URL.replace("field.html","studio.html"):
         from urllib.parse import urlencode
-        recipe=json.loads(parse_qs(u.query)["recipe"][0])
+        args=parse_qs(u.query,keep_blank_values=True)
+        if "palettes" in args:
+            ref=resolve(page_url()+"?"+urlencode({"image":args["image"][0]})) if args.get("image") else {}
+            settings=printroom.validate(json.loads(args["settings"][0])) if "settings" in args else None
+            return dict(ref,colorSettings=settings,axis=args.get("axis",["hue"])[0])
+        recipe=json.loads(args["recipe"][0])
         recipe["settings"]=printroom.validate(recipe["settings"])
         ref=resolve(page_url()+"?"+urlencode({"image":recipe["image"]})) if recipe.get("image") else {}
         return dict(ref,incantation=recipe)
@@ -386,12 +391,25 @@ def print_request(data):
         size=220 if action=="thumb" else 768
         result=printroom.render(source,settings,size)
         return printroom.encode(result,dict(receipt,settings=settings,size=size))
-    if action not in ("save","field"):
+    if action=="variations":
+        variants=printroom.color_series(settings,data["axis"])
+        for variant in variants:
+            proof=printroom.render(source,variant["settings"],220)
+            packet=printroom.encode(proof,dict(receipt,settings=variant["settings"],size=220))
+            variant["proof"]=base64.b64encode(packet).decode("ascii")
+        return dict(variants=variants)
+    if action not in ("save","field","color"):
         raise ValueError("Unknown action")
     axis="palette"
     row=None
     values=[settings["palette"]]
     rows=[]
+    if action=="color":
+        axis=data["axis"]
+        variants=printroom.color_series(settings,axis)
+        values=[variant["value"] for variant in variants]
+        if len({tuple(v["settings"]["colors"]) for v in variants})<8:
+            raise ValueError("Some palettes are identical. Choose a different axis or add more color.")
     if action=="field":
         row=data["row"]
         if row not in ("opacity","blend","finish") or (settings["region"]=="plate" and row!="finish"):
@@ -404,16 +422,19 @@ def print_request(data):
     folder=STORE.create(key)
     for sub in ("images","metadata"):
         (folder/sub).mkdir(parents=True)
-    j=dict(**current.get().stamp(),id=key,parentRun=x["k"],mode="print",axis=axis,values=values,rowAxis=row,rowValues=rows,
+    j=dict(**current.get().stamp(),id=key,parentRun=x["k"],mode="color" if action=="color" else "print",axis=axis,values=values,rowAxis=row,rowValues=rows,
            created=datetime.now(timezone.utc).isoformat(),status="complete",images=[],**receipt)
     defaults=x.get("branchDefaults",x["params"])
     defaults={k:defaults[k] for k in ("seed","steps","sampler_name","scheduler","cfg")}
     for i,changes in enumerate(cells(j)):
-        d=printroom.validate({**settings,**changes})
+        d=variants[i]["settings"] if action=="color" else printroom.validate({**settings,**changes})
         image=printroom.render(source,d)
         name=f"{i:03d}"
         record=dict(receipt,settings=d,size=768)
         target=folder/f"images/{name}.png"
+        if action=="color":
+            record.update(axis=axis,value=values[i],baseColors=settings["colors"])
+        width,height=image.size
         target.write_bytes(printroom.encode(image,record))
         image.thumbnail((320,320),Image.Resampling.LANCZOS)
         image.save(target.with_suffix(".jpg"),quality=94)
@@ -421,7 +442,9 @@ def print_request(data):
         entry=dict(k=key,file=f"{base}/images/{name}.png",thumb=f"{base}/images/{name}.jpg",
                    meta=f"{base}/metadata/{name}.json",hash=sha256(target),model="Print room · CPU",
                    imported=True,branchDefaults=defaults,prompt=x["prompt"],plate=d["plate"],printSettings=d,
-                   params=dict(width=768,height=768,**{k:d[k] for k in ("palette","blend","finish","opacity")}))
+                   params=dict(width=width,height=height,**{k:d[k] for k in ("palette","blend","finish","opacity")}))
+        if action=="color":
+            entry["params"][axis]=values[i]
         save_json(folder/f"metadata/{name}.json",dict(record,asset=entry))
         j["images"].append(entry)
     with LOCK:
@@ -582,7 +605,7 @@ class Handler(SimpleHTTPRequestHandler):
                 with PRINT_LOCK:
                     return self.reply(construction_request(d))
             if self.path == "/api/print":
-                if current.get().readonly and d.get("action") not in ("preview","thumb","download"):
+                if current.get().readonly and d.get("action") not in ("preview","thumb","download","variations"):
                     return self.reply(dict(error="Read-only session."),403)
                 with PRINT_LOCK:
                     result=print_request(d)

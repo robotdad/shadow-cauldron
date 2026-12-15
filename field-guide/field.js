@@ -118,8 +118,10 @@ const settings=x=>Object.entries(x.params).filter(([k])=>k!=='sampler').map(([k,
 function recipe(x){return [title(x.k),imageURL(x),lineage(x),technique(x),x.model,settings(x).map(([k,v])=>k+' = '+v).join(', '),x.source&&'Source prompt: '+x.source,'Prompt: '+x.prompt,abs(x.file),abs(x.meta),x.aux&&abs(x.aux),'SHA-256: '+x.hash].filter(Boolean).join('\n')}
 function describePlate(x){
  const p=x.params,g=x.plate,d=x.printSettings
- $('medium').textContent=d?'Pigment print':x.snapshot?'Shared by '+jobs.get(x.k).author:x.starter?'Geometry':x.imported?'Reference edit':'SDXL study'
- const details=d?[['Palette',d.palette],['Finish',d.finish],['Layer',d.region==='plate'?'Plate':d.blend]]:
+ const color=jobs.get(x.k)?.mode==='color'?jobs.get(x.k):null
+ $('medium').textContent=color?'Color field':d?'Pigment print':x.snapshot?'Shared by '+jobs.get(x.k).author:x.starter?'Geometry':x.imported?'Reference edit':'SDXL study'
+ const details=color?[[axes[color.axis],p[color.axis]+(color.axis==='hue'?'°':'%')],['Surface',d.region==='image'?'Image':d.region==='plate'?g.family:'Print'],['Palette',p[color.axis]===0?'Base':'Variation']]:
+ d?[['Palette',d.palette],['Finish',d.finish],['Layer',d.region==='plate'?'Plate':d.blend]]:
  (x.starter&&g)?[['Shape',g.family],['Ratio',g.ratio],['Depth',g.depth]]:
  x.imported?[['Width',p.width],['Height',p.height]]:[['Steps',p.steps],['Guidance',p.cfg],['Seed',p.seed]]
  $('measures').replaceChildren()

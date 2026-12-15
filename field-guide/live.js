@@ -1,7 +1,7 @@
 const live=!!space.member||space.provider==="development"||location.origin==='http://127.0.0.1:8191'
 const liveURL=live?new URL('field.html',location.href).href:'http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html'
 const jobs=new Map()
-const axes={ink:'Ink',sides:"Order",turn:"Rotation",radius:"Radius",position:'Image',palette:'Palette',finish:'Finish',opacity:'Opacity',blend:'Blend',...geometryLabels,plateDepth:"Pattern depth",plateRatio:"Pattern ratio",platePhase:"Pattern phase",plateWeight:"Line width",steps:'Steps',sampler_name:'Sampler',seed:'Seed',cfg:'Guidance',scheduler:'Schedule',mix:'Noise mix',threshold:'Threshold',denoise:'Denoise'}
+const axes={hue:'Hue',temperature:'Temperature',saturation:'Saturation',balance:'Pigment balance',ink:'Ink',sides:"Order",turn:"Rotation",radius:"Radius",position:'Image',palette:'Palette',finish:'Finish',opacity:'Opacity',blend:'Blend',...geometryLabels,plateDepth:"Pattern depth",plateRatio:"Pattern ratio",platePhase:"Pattern phase",plateWeight:"Line width",steps:'Steps',sampler_name:'Sampler',seed:'Seed',cfg:'Guidance',scheduler:'Schedule',mix:'Noise mix',threshold:'Threshold',denoise:'Denoise'}
 const choices={plateRatio:["1:1","2:1","3:2","4:3","5:4","5:3","7:4","8:5","9:8","7:5","9:5","11:6","11:8","13:8","13:9","15:8"],sampler_name:['euler','euler_ancestral','heun','dpmpp_2m','dpm_2','dpmpp_sde','lms','ddim'],scheduler:['normal','karras','exponential','simple']}
 const active=j=>j&&['queued','running','stopping'].includes(j.status)
 const total=j=>j.values.length*(j.rowValues?.length||1)
@@ -37,7 +37,7 @@ function storyText(j){
 }
 function showAncestry(x){
  const box=$('ancestry'),chain=ancestors(x.k),edits=chain.filter(j=>j.story)
- box.replaceChildren();box.hidden=!edits.length&&!chain.some(j=>['print','construction'].includes(j.mode))
+ box.replaceChildren();box.hidden=!edits.length&&!chain.some(j=>['print','construction','color'].includes(j.mode))
  if(box.hidden)return
  function add(tag,text,container=box){
  const el=document.createElement(tag);el.textContent=text;container.append(el);return el
@@ -100,6 +100,9 @@ function trail(){
  }
  return
  }
+ if(j.mode==='color'&&j.images[0])action(el,'Compare colors',()=>{
+  location.href='studio.html?'+new URLSearchParams({palettes:'1',axis:j.axis,image:j.parent,settings:JSON.stringify(j.images[0].printSettings)})
+ })
  const chain=ancestors(exact)
  action(el,'All images',()=>enter(''))
  const root=chain[0].parentRun
@@ -179,7 +182,13 @@ function detailLinks(x){
  $('constructLink').href='construction.html?'+new URLSearchParams({image:x.file})
  const print=$('printLink');print.title=x.printSettings?'Add another layer':'Print room'
  print.href='print.html?'+new URLSearchParams({image:x.file})
- if(x.printSettings){
+ const color=document.createElement('a')
+ color.textContent='Color field'
+ const input=x.printSettings?{image:jobs.get(x.k).parent,settings:JSON.stringify(x.printSettings)}:{image:x.file}
+ if(jobs.get(x.k)?.mode==='color')input.axis=jobs.get(x.k).axis
+ color.href='studio.html?'+new URLSearchParams({palettes:'1',...input})
+ box.append(color)
+ if(x.printSettings&&x.printSettings.region!=='image'){
  const edit=document.createElement('a');edit.textContent='Edit print'
  edit.href='print.html?'+new URLSearchParams({image:jobs.get(x.k).parent,settings:JSON.stringify(x.printSettings)});box.append(edit)
  }
