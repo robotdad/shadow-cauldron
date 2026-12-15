@@ -173,6 +173,11 @@ to explore harmonic ratios, nested polygons and recursive partitions without
 running SDXL. Click a pattern to dive into one ratio, download its PNG, use it
 as a mask or add it to starting noise. From the image inspector, Geometry keeps
 the selected reference. Copy field, pattern and draft URLs work on Ducasse.
+Use **Tile size** to compare one, two or four patterns across, or **Fit row**
+to see every ratio. Open a pattern and tap **Enlarge** to hide the controls.
+**Lotus mandala** varies petal count, breadth and ring rotation. Try the inlay,
+seams and nodes separately. **Explore palettes** colors the whole field. Pick a
+pattern to compare eight color variations or download a palette PNG.
 See [geometry recipes and controls](notes/field-api.md#geometry-fields).
 
 ### Cross-model experiments

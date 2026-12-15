@@ -39,6 +39,10 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
 .sc-geometry header{padding-inline:2%;gap:10px}
 .sc-geometry header button{padding:8px 10px}
 .sc-geometry header h1{font-size:23px}
+.sc-geometry main{grid-template-columns:clamp(280px,23vw,345px) minmax(0,1fr)}
+.sc-geometry aside{padding:16px}
+.sc-geometry aside .paletteLab .plModes button{font-size:12px}
+.sc-geometry #varyColors{display:inline-block;padding:7px 0;border:0;color:var(--brass);background:none}
 .sc-geometry main aside,.sc-print main aside{background:#171a16}
 .sc-studio h1,.sc-studio h2,.sc-studio h3{margin:0;line-height:1.1}
 .eyebrow,.sc label.eyebrow{color:var(--brass);font:600 11px 'Segoe UI',sans-serif;letter-spacing:2.6px;text-transform:uppercase;display:flex;align-items:center;gap:12px}

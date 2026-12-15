@@ -1,8 +1,8 @@
 'use strict'
 const el=id=>document.getElementById(id)
 const query=new URLSearchParams(location.search)
-const families={rosette:'Compass rose',vesica:'Vesica piscis',orbit:'Tangent circles',crown:'Radial inlay',harmonic:'Harmonic curves',polygon:'Nested polygons',partition:'Recursive partitions'}
-const panels=['rosette','vesica','orbit','crown']
+const families={mandala:'Lotus mandala',rosette:'Compass rose',vesica:'Vesica piscis',orbit:'Tangent circles',crown:'Radial inlay',harmonic:'Harmonic curves',polygon:'Nested polygons',partition:'Recursive partitions'}
+const panels=['mandala','rosette','vesica','orbit','crown']
 const storage='shadow.incantations.1'
 const library=()=>JSON.parse(studioStorage.getItem(storage)||'[]')
 const url=(page,args)=>page+'.html?'+new URLSearchParams(args)

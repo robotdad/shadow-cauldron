@@ -690,7 +690,12 @@ class Handler(SimpleHTTPRequestHandler):
         if route == "/api/geometry":
             try:
                 q=parse_qs(urlsplit(self.path).query)
-                plate=geometry.plate(json.loads(q["plate"][0]), 256 if q.get("thumb")==["1"] else 768, material=q.get("material")==["1"])
+                g=json.loads(q["plate"][0])
+                colors=None
+                if "colors" in q:
+                    colors=printroom.validate(dict(plate=g,palette="Custom",colors=json.loads(q["colors"][0])))["colors"]
+                plate=geometry.plate(g,256 if q.get("thumb")==["1"] else 768,
+                                     material=q.get("material")==["1"],colors=colors)
             except (ValueError,TypeError,KeyError) as e:
                 return self.reply({"error":str(e)},400)
             self.send_response(200)

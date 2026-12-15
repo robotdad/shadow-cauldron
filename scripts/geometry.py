@@ -5,7 +5,7 @@ import json
 from PIL import Image, ImageDraw
 from PIL.PngImagePlugin import PngInfo
 
-PANELS = ("crown","orbit","vesica","rosette")
+PANELS = ("crown","orbit","vesica","rosette","mandala")
 FAMILIES = ("harmonic","polygon","partition")+PANELS
 DEFAULTS = dict(family="harmonic", ratio="3:2", depth=4, phase=15, weight=6)
 LIMITS = {"depth":(1,10),"phase":(0,360),"weight":(1,36)}
@@ -88,6 +88,42 @@ def panel(g,size):
         h=1j*ray(phi)*math.sqrt(r*r-abs(offset)**2)
         for c in (-h,h):
             node(c,8)
+    elif g["family"]=="mandala":
+        # Build each pointed petal from two mirrored arcs in a radial frame.
+        count=min(24,4+a+b)
+        disc(0,361,25,195,.44)
+        disc(0,349,90,195,.35)
+        disc(0,329,25,195,.45)
+        for j in range(2*count):
+            axis=ray(phi+math.pi*j/count)
+            node(339*axis,6 if j%2 else 9)
+        for i in range(n):
+            outer=321-282*i/n
+            step=282/n
+            inner=max(23,outer-step*1.52)
+            petals=max(5,round(count*(.6+.4*outer/321)))
+            rotation=phi*(i+1)+i*math.pi/petals
+            breadth=min(.97*outer*math.sin(math.pi/petals),step*(.58+.48*frac))
+            arc=[]
+            for k in range(19):
+                t=k/18
+                side=math.sin(math.pi*t)**(.55+frac)*(.75+.4*t)
+                arc.append(complex(inner+(outer-inner)*t,breadth*side))
+            outline=arc+[p.conjugate() for p in arc[-2:0:-1]]
+            mid=(outer+inner)/2
+            for j in range(petals):
+                axis=ray(rotation+math.tau*j/petals)
+                for scale,value in ((1,145 if i%2==0 else 90),(.69,25),(.48,90 if i%2==0 else 145)):
+                    pts=[xy(axis*(mid+(p-mid)*scale)) for p in outline]
+                    draw.polygon(pts,value,195,width(.39 if scale==1 else .18))
+                seam(axis*(mid-step*.25),axis*(mid+step*.25),.22)
+                node(axis*mid,min(breadth*.22,step*.11,10))
+                node(ray(rotation+math.tau*(j+.5)/petals)*(outer-.32*step),min(8,step*.12))
+            disc(0,outer-step,25,195,.42)
+        disc(0,32,145,195,.35)
+        for j in range(8):
+            node(23*ray(phi+math.pi*j/4),4)
+        node(0,15)
     elif g["family"]=="rosette":
         # Walk a compass around a circle and repeat the construction inward.
         count=min(24,4+a+b)
@@ -231,13 +267,17 @@ def render(raw,size=768):
     return im.resize((size,size),Image.Resampling.LANCZOS)
 
 
-def plate(raw,size,material=False):
+def plate(raw,size,material=False,colors=None):
     g=recipe(raw)
     buf=BytesIO()
     info=PngInfo()
     info.add_text("geometry",json.dumps(g,sort_keys=True))
     im=render(g,size)
-    if material:
+    if colors is not None:
+        from printroom import colorize
+        im=colorize(im,colors)
+        info.add_text("palette",json.dumps(colors))
+    elif material:
         im=finish(im)
         info.add_text("preview","material")
     im.save(buf,format="PNG",pnginfo=info)

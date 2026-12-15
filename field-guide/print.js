@@ -53,7 +53,7 @@ function update(){
  if(alone)$('row').value='finish'
  $('row').disabled=alone
  $('help').textContent=(alone?'Only the colored pattern is printed. The source supplies suggested settings. ':'')+'Evolve saves a print and opens SDXL settings. Generation waits for you to launch it.'
- $('partLabel').hidden=!['orbit','crown','vesica','rosette'].includes(g.family)
+ $('partLabel').hidden=!['orbit','crown','vesica','rosette','mandala'].includes(g.family)
  for(const o of $('part').options)if(['lens','crescents'].includes(o.value))o.hidden=g.family!=='vesica'
  $('part').value=g.layer||''
  $('desc').textContent=g.family+' · '+g.ratio+' · depth '+g.depth+' · '+g.phase+'° · '+g.weight+' px'

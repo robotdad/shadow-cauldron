@@ -4,6 +4,7 @@
  document.body.classList.add('sc','sc-'+page)
  // Draw each tool from the construction it represents.
  const forms={
+  mandala:'<circle r="11"/><circle r="2"/>'+Array.from({length:8},(_,i)=>'<path transform="rotate('+45*i+')" d="M0 -2Q-5 -5 0 -10Q5 -5 0 -2Z"/>').join(''),
   rosette:Array.from({length:6},(_,i)=>'<circle cy="-5" r="5" transform="rotate('+60*i+')"/>').join(''),
   vesica:'<circle cx="-3.5" r="7"/><circle cx="3.5" r="7"/>',
   crown:'<circle r="10"/><path d="M0 -10 3 -3 10 0 3 3 0 10 -3 3 -10 0 -3 -3Z"/>',

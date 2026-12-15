@@ -102,9 +102,14 @@ blending, remote sharing, audio and LTX submission are outside this interface.
 
 Open [Geometry](http://127.0.0.1:8191/diffusion-experiments/field-guide/geometry.html).
 The gallery renders on the CPU. A pattern URL records a recipe and a field URL
-records the controls. Resolve either with the field client. The preview uses a
-smaller raster. Downloads are 768 px grayscale PNGs with a geometry text chunk.
-Use the numeric recipe for reproducibility rather than a screenshot.
+records the controls. Resolve either with the field client. Tiles switch from
+256 to 768 pixels as their display size increases. Both PNG downloads contain
+the geometry recipe. Palette PNGs also contain the five colors. Masks and noise
+use the scalar pattern independently of the preview colors.
+
+- Lotus mandala uses up to 24 outer petals, starting from a+b+4. Depth sets
+  the ring count and phase accumulates on successive rings. The ratio controls
+  petal breadth. Inlay, seams and nodes are available as separate inputs.
 
 - Harmonic curves trace x = sin(a t + phase), y = sin(b t). Depth adds nested
   trajectories at 82 percent of the preceding radius with another phase offset.
@@ -115,7 +120,9 @@ Use the numeric recipe for reproducibility rather than a screenshot.
   ordering in alternate branches. Depth d produces 2^d terminal rectangles.
 
 GET /api/geometry?plate=URL_ENCODED_JSON returns a monochrome PNG. Add &thumb=1
-for 256 px. A plate has family harmonic, polygon or partition, a reduced ratio
+for 256 px. Add &colors=URL_ENCODED_JSON with five hex colors for a palette
+PNG. Plate families include mandala, rosette, crown, orbit, vesica, harmonic,
+polygon and partition. Each plate uses a reduced ratio
 with integer terms 1 through 24, depth 1 through 10, phase 0 through 360 degrees,
 and weight 1 through 36 pixels. Pattern URLs carry all five.
 

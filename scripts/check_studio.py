@@ -80,7 +80,7 @@ drawings=app.resolve(url)['images']
 assert len(drawings)==8
 z=drawings[0]
 assert app.spec(dict(file=z['file'],hash=z['hash'],mode='evolve',axis='denoise',values=[.5]))[0]==z
-for family in ('vesica','rosette'):
+for family in ('vesica','rosette','mandala'):
     settings=dict(plate=dict(family=family,ratio='1:1',phase=90,depth=2),palette='Garnet',region='plate')
     recipe=dict(image=x['file'],settings=settings)
     url='http://'+app.HOST+app.URL.replace('field.html','studio.html')+'?'+urlencode(dict(recipe=json.dumps(recipe)))
@@ -103,6 +103,16 @@ for treatment in [settings,photo]:
     assert len(previews)==len(saved)==8
     assert [v['settings'] for v in previews]==[x['printSettings'] for x in saved]
     assert all(item['plate']==saved[0]['plate'] for item in saved)
+from io import BytesIO
+lotus=app.geometry.recipe(dict(family='mandala',ratio='3:2',phase=15,depth=4,weight=9))
+pigments=app.printroom.PALETTES['Verdigris']
+with Image.open(BytesIO(app.geometry.plate(lotus,256,colors=pigments))) as preview:
+    assert json.loads(preview.info['palette'])==pigments
+    assert json.loads(preview.info['geometry'])==lotus
+    flat=app.printroom.validate(dict(plate=lotus,palette='Verdigris',region='plate',finish='flat'))
+    assert app.printroom.render(Image.new('RGB',(256,256)),flat,256).tobytes()==preview.tobytes()
+with Image.open(BytesIO(app.geometry.plate(lotus,256))) as mask:
+    assert mask.mode=='L' and 'palette' not in mask.info
 matrix=app.print_request(dict(request,action='field',row='finish',settings=settings))
 rows=app.resolve(matrix['url'])['images']
 assert len(rows)==24
