@@ -9,7 +9,8 @@ const samplerGrids=[
  [4,2],[4,4],[8,4],[8,8],[8,16],[8,'classic']
 ].map(([count,key])=>{
  const steps=comparisonSteps[key]
- return {label:(key==='classic'?'Ghoul · ':'')+count+' × '+steps.length,steps,samplers:samplerNames.slice(0,count)}
+ const label=count+' × '+steps.length+' · '+steps[0]+'–'+steps.at(-1)+' steps'+(key==='classic'?' (Ghoul)':'')
+ return {label,steps,samplers:samplerNames.slice(0,count)}
 })
 // The server injects identity into the page. Relative media URLs retain /shared/.
 const space=window.shadowStudio||{}

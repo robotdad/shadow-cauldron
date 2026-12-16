@@ -410,6 +410,7 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
 #newPrompt .choices{row-gap:0}
 #newPrompt .actions{justify-content:flex-end}
 #newPrompt #textError{color:#ffb69a}
+#newPrompt #varyHint{margin:8px 0 14px;color:var(--fade);font-size:14px;line-height:1.45}
 #newPrompt #estimate{margin-bottom:5px}
 #queueStatus,#queuePanel small{color:var(--brass)}
 #queuePanel{width:93.2%;max-width:1920px;margin:auto}

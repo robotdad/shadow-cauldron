@@ -336,7 +336,7 @@ function changeAxis(){
  if(a==='steps'){
  const classic=comparisonSteps.classic
  preset('Ghoul · 10–300',a,classic)
- preset('Ghoul · 8 × 8',a,classic,'sampler_name',choices.sampler_name)
+ preset(samplerGrids.find(g=>g.steps===classic).label,a,classic,'sampler_name',choices.sampler_name)
  }
  if(a==='cfg')preset('Ghoul · 2–19',a,linear(18,2,19))
  preset('8 samplers × 16 steps','steps',series('steps',16),'sampler_name',choices.sampler_name)

@@ -690,6 +690,15 @@ function promptField(){
   label.append(input,name);el('samplerList').append(label)
  }
  for(const s of ['normal','karras','exponential','simple'])el('schedule').add(new Option(s,s))
+ const varyHints={
+  seed:'Explore different interpretations of your prompt by changing the starting seed for each image.',
+  steps:'Keep the same starting seed and see how more steps change the shapes and details.',
+  cfg:'See how the image changes as you give the words in your prompt more weight.',
+  samplerSteps:'Compare samplers down the rows and step counts across the columns, all from the same seed.',
+  sampler_name:'Compare sampling methods while keeping the starting seed and step count fixed.',
+  scheduler:'See how spending more steps on broad shapes or fine details changes the result.',
+  seedSteps:'Each column starts from a different seed. Read down to see what more steps do to each version.'
+ }
  const compare=()=>el('sweepAxis').value==='samplerSteps'
  const boxes=()=>[...el('samplerList').querySelectorAll('input')]
  function chooseGrid(){
@@ -752,6 +761,9 @@ function promptField(){
    else if(steps.length<2||steps.length>32||steps.some(v=>!Number.isInteger(v)||v<1||v>300)||new Set(steps).size!==steps.length)
     error='Enter 2–32 distinct step counts, each a whole number from 1 to 300.'
   }
+  const classic=compare()&&samplerGrids[el('amount').value]?.steps===comparisonSteps.classic
+  const explanation=classic?'Doctor Ghoul tests eight samplers at eight step counts. The 200- and 300-step columns use two-thirds of all sampling steps.':varyHints[el('sweepAxis').value]
+  if(el('varyHint').textContent!==explanation)el('varyHint').textContent=explanation
   const label=compare()?methods.length+' samplers × '+steps.length+' step counts':
    p.axis==='sampler_name'?p.values.join(', '):p.axis==='seed'?p.values.length+' image'+(p.values.length===1?'':'s')+(seed?' ('+span(p.values)+')':''):p.axis+' '+span(p.values)
   el('estimate').textContent=error||label+(p.rowAxis==='steps'?' × steps '+span(p.rowValues):'')+' · roughly '+(seconds<60?Math.ceil(seconds)+' seconds':Math.ceil(seconds/60)+' minutes')+' of rendering'

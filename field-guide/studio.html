@@ -109,9 +109,10 @@
  <label>What do you imagine?<textarea id="idea" placeholder="A stone doorway in the woods, opening onto a different forest…" required maxlength="4000" rows="4" autofocus></textarea></label>
  <label>Negative prompt (optional)<input id="avoid" maxlength="4000" placeholder="What should the model avoid?"></label>
  <div class="choices">
-  <label>Vary<select id="sweepAxis"><option value="seed">New takes</option><option value="steps">Steps</option><option value="cfg">Prompt influence</option><option value="samplerSteps">Samplers × steps</option><option value="sampler_name">Samplers · fixed steps</option><option value="scheduler">Noise schedule</option><option value="seedSteps">Seeds × steps</option></select></label>
-  <label>Field size<select id="amount"></select></label>
+  <label>Vary<select id="sweepAxis" aria-describedby="varyHint"><option value="seed">Variations</option><option value="steps">Steps</option><option value="cfg">Prompt influence</option><option value="samplerSteps">Samplers × steps</option><option value="sampler_name">Samplers · fixed steps</option><option value="scheduler">Noise schedule</option><option value="seedSteps">Seeds × steps</option></select></label>
+  <label>Field size<select id="amount" aria-describedby="varyHint"></select></label>
  </div>
+ <p id="varyHint" aria-live="polite"></p>
  <details id="fineSettings"><summary>Fine-tune generation · SDXL</summary><div class="choices">
   <label><span id="seedTitle">First seed</span><input type="number" id="firstSeed" min="0" max="9007199254740736" placeholder="Random" aria-describedby="seedHint"></label>
   <label>Steps<input type="number" id="steps" min="1" max="300" value="24" required></label>
