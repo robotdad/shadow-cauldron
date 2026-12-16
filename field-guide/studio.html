@@ -26,7 +26,7 @@
    <button id="newField" class="primary">＋ From a prompt</button>
   </div>
   <div id="exposures"></div>
-  <div id="startHere"><span>Open an image to transform it, or explore</span>
+  <div id="startHere"><span>Explore</span>
    <a href="geometry.html">Patterns</a><a href="?palettes">Color</a><a href="print.html">Layers &amp; drawing</a>
   </div>
   <div id="rule" aria-hidden="true"></div>
@@ -52,7 +52,7 @@
 <main id="colorDesk" hidden>
  <section>
   <div class="section-head"><h2>Color field</h2><button id="reverseColors">Reverse palette</button></div>
-  <p>Try one palette eight ways. Pick a tile to explore its colors further.</p>
+
   <div id="colorTools">
    <label>Vary<select id="colorAxis"><option value="hue">Hue</option><option value="temperature">Temperature</option><option value="saturation">Saturation</option><option value="balance">Pigment balance</option></select></label>
    <label>Apply to<select id="colorTarget"><option value="image">Image</option><option value="plate">Geometry</option></select></label>
@@ -109,7 +109,7 @@
  <label>What do you imagine?<textarea id="idea" placeholder="A stone doorway in the woods, opening onto a different forest…" required maxlength="4000" rows="4" autofocus></textarea></label>
  <label>Negative prompt (optional)<input id="avoid" maxlength="4000" placeholder="What should the model avoid?"></label>
  <div class="choices">
-  <label>Vary<select id="sweepAxis"><option value="seed">New takes</option><option value="steps">Steps</option><option value="cfg">Prompt influence</option><option value="samplerSteps">Samplers × steps</option><option value="sampler_name">Samplers · fixed steps</option><option value="seedSteps">Seeds × steps</option></select></label>
+  <label>Vary<select id="sweepAxis"><option value="seed">New takes</option><option value="steps">Steps</option><option value="cfg">Prompt influence</option><option value="samplerSteps">Samplers × steps</option><option value="sampler_name">Samplers · fixed steps</option><option value="scheduler">Noise schedule</option><option value="seedSteps">Seeds × steps</option></select></label>
   <label>Field size<select id="amount"></select></label>
  </div>
  <details id="fineSettings"><summary>Fine-tune generation · SDXL</summary><div class="choices">

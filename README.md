@@ -72,9 +72,17 @@ Shadow Cauldron is the current working name. Publication remains undecided.
 
 ## Reviewing and collecting
 
-Open [the interactive field guide](field-guide/index.html) locally. It uses recorded
-SDXL comparisons and the Ancient Alive LTX scene 02 pair. Rebuild its catalog with
-`node field-guide/build.cjs` from this project. The guide only drafts notes.
+Choose **Quick guide** in a workspace for help without leaving the editor. The book
+opens the searchable [Field guide](field-guide/index.html). With the studio running,
+lessons use completed fields from the current studio, excluding the recycle bin.
+In [Sampler](field-guide/index.html#sampler), hold steps fixed and switch fields.
+In [Lotus mandala](field-guide/index.html#mandala), switch between ratio, depth and
+phase. These pattern previews run on the CPU. Practice links open editable settings
+and leave submission to you.
+
+The original research library also offers recorded SDXL comparisons and the Ancient
+Alive LTX scene 02 pair. Rebuild that catalog only with the original records present
+using `node field-guide/build.cjs`. The recorded comparisons only draft notes.
 
 For an explicit save to Curiosities, collect the selected original with the user's
 reason and notes on the generation technique. Include the model, prompt, seed,

@@ -591,3 +591,69 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
 #workCards input{width:100%;min-height:40px}
 .sc #fieldPlace .binAction{color:#cfbca7;background:transparent;border:none}
 @media(max-width:520px){.sc #fieldPlace:has(.binAction) a{display:none}.sc #fieldPlace .binAction{margin-left:auto}}
+
+/* One orientation line per workspace, with help that keeps the editor open. */
+.sc .deskIntro{display:flex;align-items:center;gap:12px;padding:6px 3.4%;min-height:48px;border-bottom:1px solid var(--edge);color:var(--fade);font-size:14px}
+.sc .deskIntro span{flex:1}
+.sc .deskIntro a,.sc button.lessonLink{display:inline-flex;align-items:center;gap:7px;color:var(--brass);background:none;border:none;padding:6px 0;font:14px 'Segoe UI',sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer;margin:0}
+.sc button.lessonLink:before{content:'?';border:1px solid;border-radius:50%;width:17px;height:17px;font:italic 15px/17px var(--serif)}
+.sc button.lessonLink:hover,.sc .deskIntro a:hover{color:var(--paper);text-decoration:underline}
+.sc-print header .pair:has(h1),.sc-print header:has(#studyTools[hidden]),.sc-geometry:has(.sc-nav) #patternHint,.sc-construction:has(.sc-nav) #studioHome{display:none}
+body.sc-construction:has(.sc-nav){padding:0;max-width:none}
+.sc-construction:has(.sc-nav)>:is(main,header){margin-inline:3.4%}
+.sc .guidePanel{width:min(690px,95vw);max-height:90dvh;padding:0 4px 20px;margin:auto;overflow:auto;overscroll-behavior:contain;border:1px solid #74634b;border-radius:15px;background:var(--panel);color:var(--paper)}
+.sc .guidePanel::backdrop{background:#050605bf}
+.sc .guidePanel .lesson{padding:6px 4%}
+.sc .lesson{max-width:940px;margin:auto;font:16px/1.55 'Segoe UI',sans-serif;text-align:left;white-space:normal}
+.sc .lesson :is(h1,h2){font:normal clamp(29px,3.3vw,47px)/1.12 var(--serif);margin:6px 0 14px;color:var(--paper)}
+.sc .guidePanel h2{font-size:32px}
+.sc .lesson small{color:var(--brass);text-transform:uppercase;font:12px 'Segoe UI',sans-serif;letter-spacing:.13em}
+.sc .lesson p{margin:10px 0 18px;max-width:75ch;color:var(--paper);font:inherit}
+.sc .lesson .lookFor{border-left:2px solid var(--brass);padding-left:14px;color:var(--fade)}
+.sc .lesson .lessonEmpty{font-size:14px;color:var(--fade)}
+.sc .lessonLine,.sc .lessonRelated{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin:14px 0;font-size:14px;color:var(--fade)}
+.sc .lessonLine{justify-content:space-between}
+.sc .lessonBar{position:sticky;top:0;z-index:1;background:var(--panel);padding:9px 4%;border-bottom:1px solid var(--edge);margin-top:0}
+.sc .lessonLine :is(select,label){width:auto;max-width:100%;min-width:0;margin:0;text-overflow:ellipsis}
+.sc .lessonRelated{margin-top:22px;border-top:1px solid var(--edge);padding-top:16px;gap:8px}
+.sc .lessonRelated button{font-size:14px;padding:7px 12px}
+.sc .lessonSamples{display:flex;gap:8px;margin:12px 0}
+.sc.sc .studyLink{color:var(--brass);background:none;border:none;padding:0;text-decoration:underline;text-underline-offset:4px;font:15px 'Segoe UI',sans-serif}
+.sc.sc .lessonSamples .studyLink{display:block;flex:1;min-width:0;max-width:50%;text-align:center;text-decoration:none;overflow-wrap:anywhere;font-size:14px}
+.sc.sc .lessonSamples img{display:block;aspect-ratio:1;width:100%;height:auto;max-height:none;object-fit:contain;margin:0 0 6px;background:#10120f;border-radius:5px}
+.sc .lessonSamples a:hover img{outline:1px solid var(--brass)}
+.sc.sc .studyLink:hover{color:var(--paper)}
+.sc-index .guideName{font:26px var(--serif);margin-bottom:14px}
+.sc-index .wrap{grid-template-columns:260px minmax(0,1fr)}
+.sc-index nav button.on{color:var(--brass);background:#e5c38c14;border-color:#e5c38c66}
+.sc-index #guideTopics{display:none}
+@media(max-width:850px){
+ .sc-index aside nav{display:none}
+ .sc-index #guideTopics{display:block;width:100%;margin-top:6px}
+}
+@media(min-width:851px){
+ .sc-index aside{position:sticky;top:0;max-height:100dvh;display:flex;flex-direction:column}
+ .sc-index nav{overflow-y:auto;scrollbar-width:thin}
+}
+@media(max-width:640px){
+ .sc .deskIntro{font-size:13px;line-height:1.4;flex-wrap:wrap;gap:5px 12px;padding:10px 4%}
+ .sc .deskIntro .backToArt{width:100%}
+ .sc-index .guideName{display:none}
+ .sc .lesson{font-size:15px}
+ .sc .lessonSamples{gap:4px}
+ .sc.sc .lessonSamples .studyLink{font-size:12px}
+}
+
+.sc .sc-end a[aria-current]{color:var(--brass)}
+.sc-print header #studyTools{justify-content:flex-start}
+@media(min-width:1000px){
+ .sc-print header #studyTools .workActions{flex-basis:auto;margin:0}
+}
+.sc-index nav button.on{box-shadow:inset 2px 0 var(--brass)}
+.sc-index #guideTopics option[value=""]{display:none}
+@media(max-width:850px){
+ .sc-index #search:not(:placeholder-shown)~nav{display:grid;gap:2px;max-height:30vh;overflow:auto}
+ .sc-index #search:not(:placeholder-shown)~nav button{white-space:normal;text-align:left}
+ .sc-index #search:not(:placeholder-shown)~#guideTopics{display:none}
+}
+.sc .lessonLine .studyLink img{display:inline-block;vertical-align:middle;width:48px;height:48px;object-fit:cover;border-radius:4px;margin-right:10px}

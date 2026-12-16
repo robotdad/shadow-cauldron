@@ -84,7 +84,7 @@ function beginStudio(initialMode){
  for(const [k,v] of Object.entries(geoDefaults))setGeo(k,v)
  under.onload=draw;under.src=selected.file
  document.querySelector('[data-mode=replay]').hidden=!!selected.imported
- setTool('brush');setMode(pendingPlate?(params.get('use')==='seed'?'seed':'compose'):selected.imported?'evolve':initialMode)
+ setTool('brush');setMode(pendingPlate?(params.get('use')==='seed'?'seed':'compose'):selected.imported&&initialMode==='replay'?'evolve':initialMode)
 }
 function setMode(value){
  mode=value

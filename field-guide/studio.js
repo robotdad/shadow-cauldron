@@ -52,7 +52,8 @@ async function home(){
  const full=query.has('library')
  el('home').hidden=false;el('table').hidden=el('recent').hidden=el('libraryLink').hidden=full
  el('ledger').classList.toggle('library',full)
- el('libraryIntro').hidden=false
+ el('libraryIntro').hidden=full
+ el('recipes').querySelector('h2').hidden=full
  if(full)document.title='Incantations · Shadow Cauldron'
  const saved=library()
  const recipes=[...saved,...presets]
@@ -701,7 +702,7 @@ function promptField(){
  }
  function choices(){
   const axis=el('sweepAxis').value
-  const sizes={seed:[1,4,8,16,32,64,256],seedSteps:[4,8,16,32],steps:[4,8,16,32],cfg:[4,8,16],sampler_name:[4,8]}[axis]
+  const sizes={seed:[1,4,8,16,32,64,256],seedSteps:[4,8,16,32],steps:[4,8,16,32],cfg:[4,8,16],sampler_name:[4,8],scheduler:[4]}[axis]
   el('amount').replaceChildren()
   if(compare()){
    for(const [i,g] of samplerGrids.entries())el('amount').add(new Option(g.label,i))
@@ -716,6 +717,7 @@ function promptField(){
    el(k).disabled=axis===k||(k==='steps'&&axis==='seedSteps')||(compare()&&k!=='cfg')
    el(k).parentElement.hidden=el(k).disabled
   }
+  el('schedule').parentElement.hidden=axis==='scheduler'
   el('seedTitle').textContent=['seed','seedSteps'].includes(axis)?'First seed':'Shared seed'
   chooseGrid()
  }
@@ -730,7 +732,7 @@ function promptField(){
   }
   const row=axis==='seedSteps'
   const steps=Array.from({length:n},(_,i)=>Math.round(8+i*40/(n-1||1)))
-  const values=Array.from({length:n},(_,i)=>axis==='steps'?steps[i]:axis==='cfg'?+(2+i*10/(n-1)).toFixed(2):axis==='sampler_name'?samplerNames[i]:seed+i)
+  const values=Array.from({length:n},(_,i)=>axis==='steps'?steps[i]:axis==='cfg'?+(2+i*10/(n-1)).toFixed(2):axis==='sampler_name'?samplerNames[i]:axis==='scheduler'?el('schedule').options[i].value:seed+i)
   return {...source,axis:row?'seed':axis,values,...(row?{rowAxis:'steps',rowValues:steps}:{})}
  }
  function update(){
@@ -780,6 +782,12 @@ function promptField(){
   if(e.target.closest('#fineSettings'))el('fineSettings').open=true
  },true)
  if(query.has('new')){
+  const lesson=query.get('lesson')
+  const practice={seed:'seed',steps:'steps',sampler:'samplerSteps',schedule:'scheduler',guidance:'cfg'}
+  if(Object.hasOwn(practice,lesson)){
+   el('idea').value='An ancient stone doorway in a mossy forest, opening into a sunlit grove, soft mist and slanting light'
+   el('sweepAxis').value=practice[lesson];choices()
+  }
   if(workEntry?.tool==='prompt'){
    const {fields,methods,fine}=workEntry.state
    el('sweepAxis').value=fields.sweepAxis;choices()

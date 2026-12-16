@@ -52,9 +52,11 @@
  const nav=document.createElement('div')
  nav.className='sc-nav'
  const links=[['studio','Studio'],['field','Fields'],['studio.html?library','Incantations'],['geometry','Geometry'],['print','Print room']]
- const library=page==='studio'&&['library','edit','recipe','resume'].some(k=>new URLSearchParams(location.search).has(k))
+ const library=page==='studio'&&['library','edit','recipe','resume','editWork'].some(k=>new URLSearchParams(location.search).has(k))
  nav.innerHTML='<a href="studio.html" class="sc-brand" aria-label="Shadow Cauldron home">'+logo+'Shadow Cauldron</a><div class="sc-links">'+links.map(([url,name])=>'<a href="'+(url.includes('?')?url:url+'.html')+'" '+((library?url.includes('?'):page===url)?'aria-current="page"':'')+'>'+name+'</a>').join('')+'</div><div class="sc-end"><span>Local studio</span><a href="index.html" title="Field guide" aria-label="Field guide"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg></a></div>'
- if(typeof studies!=='undefined'&&(studies.starter||studies.seedplates))nav.querySelector('.sc-end a').remove()
+ const book=nav.querySelector('.sc-end a')
+ book.title='Browse the full field guide'
+ if(page==='index')book.setAttribute('aria-current','page')
  studioMenu(nav)
  const marks=[
   '<circle cx="12" cy="12" r="9"/><path d="m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/>',
@@ -65,13 +67,73 @@
  ]
  nav.querySelectorAll('.sc-links a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35">'+marks[i]+'</svg>'))
  document.body.prepend(nav)
- const image=new URLSearchParams(location.search).get('image')
+ const query=new URLSearchParams(location.search)
+ const image=query.get('image')
+ const view=page==='studio'?(query.has('palettes')?'colors':library?'recipes':'studio'):page
+ const desks={
+  studio:['fields','Start with a prompt or open an image to explore variations.'],
+  field:['fields','Open an image to draw, recolor or branch into a new field.'],
+  recipes:['recipes','An incantation is a reusable recipe for combining a pattern, color and an optional AI interpretation.'],
+  colors:['color','Try one palette eight ways, then pick a result to use as your new base.'],
+  geometry:['geometry','Choose a pattern to see it up close, layer it on an image or use it as a mask.'],
+  print:['layers','Build a print in layers. Vary one while the others stay fixed.'],
+  construction:['drawing','Draw over the image, play the trace and vary one figure at a time.'],
+  index:['fields','Explore a technique through your own fields or start a new study.']
+ }
+ function helpButton(label,getTopic,host){
+  if(!host)return
+  const b=document.createElement('button')
+  b.type='button';b.className='lessonLink';b.textContent=label
+  b.setAttribute('aria-haspopup','dialog')
+  b.onclick=async()=>{
+   b.disabled=true
+   try{
+    await import('./guide.js')
+    b.disabled=false
+    window.openFieldLesson(getTopic(),new URLSearchParams(location.search))
+   }catch(e){
+    b.disabled=false
+    console.error(e)
+    window.open('index.html','_blank','noopener')
+   }
+  }
+  host.append(b)
+ }
+ const axisTopic=k=>({samplerSteps:'sampler',sampler_name:'sampler',seedSteps:'seed',cfg:'guidance',scheduler:'schedule',mix:'noise',threshold:'threshold',steps:'steps',seed:'seed',denoise:'denoise',hue:'color',balance:'color',temperature:'color',saturation:'color',plateRatio:'ratio',plateDepth:'depth',platePhase:'phase'})[k]
+ if(desks[view]){
+  const [topic,summary]=desks[view]
+  const strip=document.createElement('div'),text=document.createElement('span')
+  strip.className='deskIntro';text.textContent=summary;strip.append(text)
+  nav.after(strip)
+  if(view!=='index')helpButton('Quick guide',()=>view==='geometry'?document.querySelector('[data-family][aria-pressed=true]')?.dataset.family||topic:
+    view==='field'?document.getElementById('fieldPlace').dataset.lesson||topic:topic,strip)
+  else if(typeof studies!=='undefined'&&studies.reveal){
+   const archive=document.createElement('a')
+   archive.href='../runs/round-02-main/index.html';archive.textContent='Research gallery ↗';archive.target='_blank'
+   strip.append(archive)
+  }
+ }
+ const byId=id=>document.getElementById(id)
+ if(page==='studio'){
+  helpButton('What changes?',()=>axisTopic(byId('sweepAxis').value)||'seed',byId('promptWork'))
+  helpButton('About this pattern',()=>byId('family').value||'ratio',byId('editor')?.querySelector('.step'))
+ }
+ if(page==='geometry')helpButton('How is this drawn?',()=>document.querySelector('[data-family][aria-pressed=true]')?.dataset.family||'geometry',byId('info')?.parentElement)
+ if(page==='geometry')byId('info').after(byId('info').parentElement.querySelector('.lessonLink'))
+ if(page==='print')helpButton('About this layer',()=>({pigment:'color',construction:'drawing',finish:'finish',geometry:'geometry'})[byId('layerTitle').textContent.split(' ')[0].toLowerCase()]||'layers',byId('controls')?.querySelector('.bar'))
+ if(page==='field'){
+  helpButton('How does this work?',()=>{
+   const mode=document.querySelector('#modes .active')?.dataset.mode
+   return mode==='compose'?'mask':mode==='seed'?'noise':axisTopic(byId('axis').value)||'fields'
+  },byId('branchWork'))
+  helpButton('About this field',()=>byId('fieldPlace').dataset.lesson||'fields',byId('parameters'))
+ }
  if(page==='studio'&&image){
   const back=document.createElement('a')
   back.className='backToArt'
   back.href='field.html?'+new URLSearchParams({image})
   back.textContent='← Source image'
-  nav.after(back)
+  document.querySelector('.deskIntro').prepend(back)
  }
  if(page!=='field')return
  const zoom=document.getElementById('zoom')

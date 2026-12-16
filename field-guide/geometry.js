@@ -17,7 +17,7 @@ const origin=q.get('image')
 if(origin&&origin.startsWith('../runs/')&&origin.endsWith('.png')){
  $('pin').hidden=false;$('pin').src=origin;$('origin').textContent='Selected image'
  $('back').textContent='← Source image'
- $('back').href='field.html?'+new URLSearchParams({run:q.get('run'),image:origin})
+ $('back').href='field.html?'+new URLSearchParams({...(q.get('run')?{run:q.get('run')}:{}),image:origin})
 }
 for(const [key,[title,min,max,value]] of Object.entries(ranges)){
  const label=document.createElement('label'),out=document.createElement('output'),input=document.createElement('input')
@@ -115,7 +115,7 @@ function address(g){
  if(sample)u.searchParams.set('sample',sample)
  if(panel()&&$('layer').value)u.searchParams.set('layer',$('layer').value)
  if(locked)u.searchParams.set('lock',locked)
- if(origin){u.searchParams.set('image',origin);u.searchParams.set('run',q.get('run'))}
+ if(origin){u.searchParams.set('image',origin);if(q.get('run'))u.searchParams.set('run',q.get('run'))}
  if(q.has('print'))u.searchParams.set('print',q.get('print'))
  if(g)u.searchParams.set('plate',JSON.stringify(g))
  history.replaceState(null,'',u)
@@ -210,7 +210,7 @@ if(parent!==window)$('back').onclick=e=>{e.preventDefault();parent.postMessage({
 function use(mode){
  if(parent!==window){parent.postMessage({plate:current,mode},location.origin);return}
  const p=new URLSearchParams({plate:JSON.stringify(current),use:mode})
- if(origin){p.set('image',origin);p.set('run',q.get('run'))}
+ if(origin){p.set('image',origin);if(q.get('run'))p.set('run',q.get('run'))}
  location.href='field.html?'+p
 }
 $('mask').onclick=()=>use('compose');$('noise').onclick=()=>use('seed')

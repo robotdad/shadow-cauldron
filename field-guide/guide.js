@@ -20,17 +20,7 @@ const groups=['Sampling','Starting noise','Local edits','Motion & video']
 const group=i=>groups[+(i>=5)+ +(i>=8)+ +(i>=10)]
 let i,t,subject,pair,mode,items,fields,folder
 const button=(name,action,on=false)=>`<button class="${on?'on':''}" onclick="${action}">${name}</button>`
-function menu(){
- const q=$('#search').value.toLowerCase().trim()
- nav.innerHTML=topics.map((a,j)=>a.slice(0,2).join(' ').toLowerCase().includes(q)||a[5].toLowerCase().includes(q)?((!q&&group(j)!==group(j-1)||!j)?'<small>'+group(j)+'</small>':'')+button('<span>'+String(j+1).padStart(2,'0')+'</span>'+a[0],'go('+j+')',i===j):'').join('')||'No matching terms'
-}
-$('#search').oninput=menu
 function go(j){location.hash=topics[j][1]+'-'+j}
-function start(){
- i=topics.findIndex((a,j)=>location.hash==='#'+a[1]+'-'+j);if(i<0)i=0
- t=topics[i];$('#search').value='';menu();load(t[2]);window.scrollTo(0,0)
- nav.querySelector('.on')?.scrollIntoView({block:'nearest',inline:'nearest'})
-}
 function load(s){main.querySelectorAll("video").forEach(v=>v.pause());
  subject=s;mode='Result';pair=t.slice(3,5)
  folder=t[1]+'-'+s+(t[1]==='convergence'?'-20261115':'')
@@ -46,7 +36,7 @@ function pick(side,k,index){
  pair[side]=items.findIndex(x=>fields.every(f=>x.params[f]===next[f]))
  draw()
 }
-const heading=()=>`<small>${group(i)} &nbsp; / &nbsp; ${String(i+1).padStart(2,'0')} of 13</small><h1>${t[0]}</h1><p>${t[5]}</p>`
+const heading=()=>`<a class="studyLink" href="#${ids[i]}">← ${t[0]} in the guide</a><br><small>${group(i)} &nbsp; / &nbsp; ${String(i+1).padStart(2,'0')} of 13</small><h1>${t[0]}</h1><p>${t[5]}</p>`
 const bottom=()=>`<div class="tip"><b>Look closer</b> &nbsp; ${t[6]}</div><footer>${i?button('← '+topics[i-1][0],'go('+(i-1)+')'):''}${button(i===12?'Back to steps ↗':topics[i+1][0]+' →','go('+((i+1)%13)+')')}</footer>`
 const select=(title,arr,v,action)=>`<label>${title}<select aria-label="${title}" onchange="${action}">${arr.map(x=>`<option ${x===v?'selected':''} value="${x}">${fmt(x)}</option>`).join('')}</select></label>`
 function draw(){
@@ -89,8 +79,324 @@ function note(side){
  $('#download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content()],{type:'text/plain'}));a.download=x.file.split('/').slice(-3).join('-')+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
  $('#notes').showModal()
 }
-if((studies.starter||studies.seedplates)){
- $('#search').hidden=true
- document.querySelector('a[href*="round-02-main"]').hidden=true
- main.innerHTML='<h1>Start with geometry</h1><p>The historical field guide needs the original research library. You can explore the included geometry studies, choose a plate and make prints locally.</p><a class="link" href="field.html">Open the starter field</a>'
-}else{window.onhashchange=start;start()}
+
+// The same lessons power the full guide and the compact help inside an editor.
+// Only the historical comparisons depend on the research catalog.
+const lessons=new Map()
+function lesson(id,section,title,body,look,related,axes=[]){
+ lessons.set(id,{id,section,title,body,look,related:related.split(' '),axes})
+}
+lesson('fields','In the studio','Fields & branches',
+ 'A field puts variations side by side. Open one image and make another field from it. Each branch remembers its source, so you can follow a promising detail without losing the other possibilities.',
+ 'Follow the outline of a single object across the images. Open a favorite, then use Source image to trace it back.',
+ 'seed layers recipes recovery')
+lesson('recovery','In the studio','Keeping your work',
+ 'In progress holds editable drafts, including brush strokes. A star marks a favorite in this browser. Collect saves an image and technique notes to a configured Curiosities library.',
+ 'Wait for Saved to Studio before closing a draft. Save a copy to try a different direction. Restore a discarded field from the recycle bin in Studio.',
+ 'fields layers')
+lesson('recipes','In the studio','Incantations',
+ 'An incantation is a recipe you can apply to different images. It combines a geometric pattern, a way of printing it, and an optional prompt for a new interpretation.',
+ 'Change the source while keeping the pattern. Notice how a line that vanishes against a bright sky reappears in shadow. Save incantation keeps the recipe in this browser.',
+ 'geometry layers color')
+lesson('layers','Image & ink','Printing in layers',
+ 'The original sits at the bottom. Pigment maps its light and dark areas to a palette. Geometry adds a pattern, Construction adds your own lines, and Finish changes the surface.',
+ 'Move a paper finish above a drawing to give the ink a grain. Move it below for a cleaner line. Vary this layer keeps every other layer fixed.',
+ 'drawing color finish geometry')
+lesson('finish','Image & ink','Surface & finish',
+ 'A finish acts on everything below it. Paper adds grain, relief suggests height and etched emphasizes edges. Layer opacity mixes that surface with the image underneath.',
+ 'Compare the quiet areas first. Then look at the edges where light meets shadow.',
+ 'layers color',['finish'])
+lesson('drawing','Image & ink','Constructions',
+ 'Build a drawing from circles, polygons, stars and freehand strokes. Select a figure by its name or tap a line. At a crossing, tap again to cycle through the figures.',
+ 'Trace reveals the order of the strokes. Vary the number of points in one star and watch where its lines meet the fixed figures.',
+ 'layers phase geometry')
+lesson('color','Image & ink','Palette & color',
+ 'A five-color palette maps shadows to the first stop and highlights to the last. Hue rotates the colors together. Temperature warms or cools them. Saturation changes their intensity. Balance shifts which tones get the most space.',
+ 'Compare the same dark and bright areas in each version. To borrow a color, sample the source or try its opposite on the color wheel.',
+ 'layers finish drawing',['hue','temperature','saturation','balance','palette','ink'])
+lesson('geometry','Drawing with ratios','Geometric fields',
+ 'Read across a row to compare proportions and down a column to compare depth, rotation or line width. A pattern can become visible ink, a mask that limits an edit, or a starting structure for a new image.',
+ 'Choose a pattern, then use Explore this ratio to keep its proportions fixed. Try the same pattern in the Print room and in Compose.',
+ 'ratio depth phase mandala mask')
+lesson('ratio','Drawing with ratios','Harmonic ratios',
+ 'A ratio such as 3:2 sets two counts in relation to one another. In harmonic curves those counts set horizontal and vertical rhythms. Other families use the numbers to place petals or divide space.',
+ 'Compare 1:1 and 3:2. Count where the curve changes direction and where it crosses itself.',
+ 'harmonic depth phase',['plateRatio'])
+lesson('depth','Drawing with ratios','Depth & subdivision',
+ 'Depth counts how many times a rule repeats. A partition divides each cell in two at every level, so depth four produces sixteen cells. A lotus adds a ring at each level instead.',
+ 'Keep the ratio unchanged and watch the largest shapes persist as smaller ones appear.',
+ 'partition mandala ratio',['plateDepth'])
+lesson('phase','Drawing with ratios','Phase & rotation',
+ 'Phase offsets a repeating pattern. Depending on the family, this turns successive rings against each other or shifts one rhythm against another. Rotating a whole print turns every mark together.',
+ 'Watch the gap between two neighboring rings. A small offset can make a straight line of petals look like a spiral.',
+ 'mandala harmonic drawing',['phase','platePhase','rotation','turn'])
+const families={
+ rosette:['Compass rose','Circles step around a common center. At 1:1 the six surrounding circles form a seed of life. Increasing depth nests smaller roses.'],
+ mandala:['Lotus mandala','A ring of petals repeats around a center. Ratio changes the count and breadth of the petals. Each level adds another ring, and phase offsets one ring from the next.'],
+ vesica:['Vesica piscis','Two equal circles form a lens. At 1:1 each center sits on the other circle. A larger ratio narrows their overlap. Try the lens alone as a mask.'],
+ crown:['Radial inlay','The two ratio terms add up to the number of points, with a minimum of three. Their balance shapes the cuts between the points.'],
+ orbit:['Tangent circles','Each circle touches the previous one. Ratio controls how the chain shrinks and turns. Phase adds a twist at each step.'],
+ harmonic:['Harmonic curves','Imagine a point swinging left and right while it swings up and down. The ratio sets how many trips it makes in each direction before its path repeats.'],
+ polygon:['Nested polygons','Each new outline joins points along the previous outline. The ratio sets the number of sides and how far to move along each edge.'],
+ partition:['Recursive partitions','Each rectangle splits into two smaller ones. The cut alternates between horizontal and vertical. The ratio decides how much space each side receives.']
+}
+for(const [key,[title,body]] of Object.entries(families)){
+ lesson(key,'Pattern families',title,body,'Follow a single edge or petal as the rule changes. Try a different ratio, then compare the same shape at two depths.','ratio depth phase layers')
+}
+const ids=['steps','sampler','schedule','seed','guidance','perlin','noise','threshold','mask','denoise','moving','layout','conditioning']
+const dimensions=['steps','sampler_name','scheduler','seed','cfg','mix','noise_kind','threshold','mask','denoise','position','','']
+const hints=[
+ 'Check the silhouette first, then the texture. At what point do more steps stop changing the image noticeably?',
+ 'Keep the number of steps fixed. Compare edges, lighting and the way small details break up.',
+ 'Keep the sampler fixed and look for differences in soft transitions and reflections.',
+ 'Compare the overall composition. Leave the seed blank or use zero to choose a random starting seed for a new prompt field.',
+ 'Watch how stronger guidance changes contrast and whether extra detail still serves the prompt.',
+ 'Look for places where an underlying flow starts to steer the subject.',
+ 'Try the same geometry as a starting influence and as a visible print. Look for the shape in the composition.',
+ 'Compare sharp edges and bright highlights at different limits.',
+ 'In Compose, green marks the editable region. Paint a small opening and feather its edges. Invert to protect the opening instead.',
+ 'Watch when the original silhouette starts to disappear. A strength of 0.9 does not mean 90% of pixels change.',
+ 'Compare the first and last positions of an edit. Follow what remains stationary.',
+ 'Compare the rough silhouette with the rendered scene. This is a recorded video technique.',
+ 'Follow one feature of the starting image as the camera moves. This is a recorded video technique.'
+]
+const related=['sampler schedule seed','steps schedule seed','sampler steps noise','steps guidance fields','seed denoise steps','noise threshold','geometry seed perlin','perlin guidance','denoise geometry layers','mask guidance seed','mask layout','conditioning moving','layout guidance']
+topics.forEach((topic,n)=>{
+ lesson(ids[n],group(n),topic[0],topic[5],hints[n],related[n],[dimensions[n]].filter(Boolean))
+ lessons.get(ids[n]).archive=n
+})
+const ui=(tag,text,cls)=>{
+ const e=document.createElement(tag)
+ if(text!=null)e.textContent=text
+ if(cls)e.className=cls
+ return e
+}
+const archiveAvailable=()=>typeof studies!=='undefined'&&!!studies['convergence-forest-20261115']
+const axisLabel=k=>({plateRatio:'Ratio',plateDepth:'Depth',platePhase:'Phase',plateWeight:'Line width',centerX:'Center X',centerY:'Center Y',sampler_name:'Sampler',cfg:'Guidance',scheduler:'Schedule',printLayer:'Layer',sides:'Points',turn:'Rotation',ink:'Ink'})[k]||fmt(k)
+function matchField(j,d){
+ if(j.binned||j.status!=='complete'||!j.images.length)return false
+ const v=j.variation||j.axis
+ const first=j.images[0]
+ const pattern=first.plate||first.print?.plate||first.printLayers?.find(l=>l.kind==='geometry')?.settings?.plate
+ if(Object.hasOwn(families,d.id))return pattern?.family===d.id
+ switch(d.id){
+  case 'recipes':return !!studioStorage.getItem('shadow.run.'+j.id)
+  case 'fields':return j.images.length>1&&j.mode!=='snapshot'
+  case 'layers':return ['print','layers'].includes(j.mode)
+  case 'drawing':return j.mode==='construction'||j.images[0]?.printLayers?.[j.index]?.kind==='construction'
+  case 'mask':return j.mode==='compose'
+  case 'noise':return j.mode==='seed'||j.axis==='noise_kind'
+  case 'perlin':return j.images[0].params?.noise_kind==='perlin'&&[v,j.rowAxis].includes('mix')
+  case 'moving':return j.mode==='compose'&&[v,j.rowAxis].some(k=>['centerX','centerY','position'].includes(k))
+  case 'geometry':return !!pattern
+  default:return [v,j.rowAxis].some(k=>d.axes.includes(k))
+ }
+}
+function link(label,href,popup){
+ const a=ui('a',label+(popup?' ↗':''),'studyLink')
+ a.href=href
+ if(popup){a.target='_blank';a.rel='noopener'}
+ return a
+}
+function topicButton(id,choose){
+ const b=ui('button',lessons.get(id).title)
+ b.type='button';b.onclick=()=>choose(id)
+ return b
+}
+const studyFamily=id=>Object.hasOwn(families,id)?id:({ratio:'harmonic',depth:'partition'})[id]||'mandala'
+function sampleStrip(d,box,query,popup){
+ const family=studyFamily(d.id)
+ const group=ui('div',null,'lessonSamples')
+ const picker=ui('select')
+ picker.setAttribute('aria-label','Compare pattern settings')
+ for(const [key,name] of [['ratio','Ratio'],['depth','Depth'],['phase','Phase']])picker.add(new Option(name,key))
+ picker.value=['ratio','depth','phase'].includes(d.id)?d.id:family==='partition'?'depth':'ratio'
+ const heading=ui('div',null,'lessonLine')
+ heading.append(ui('strong','Live pattern study'),picker)
+ function show(){
+  group.replaceChildren()
+  const key=picker.value
+  for(const value of {ratio:['1:1','3:2','5:3'],depth:[1,3,5],phase:[0,15,40]}[key]){
+   const plate={family,ratio:'3:2',phase:15,depth:4,weight:6,[key]:value}
+   const args=new URLSearchParams({family,plate:JSON.stringify(plate)})
+   if(query.get('image'))args.set('image',query.get('image'))
+   if(query.get('run'))args.set('run',query.get('run'))
+   const a=link('', 'geometry.html?'+args,popup),img=new Image()
+   img.alt=families[family][0]+' · '+key+' '+value
+   img.src=studioPath+'/api/geometry?'+new URLSearchParams({plate:JSON.stringify(plate),thumb:1,material:1})
+   a.replaceChildren(img,ui('span',axisLabel(key)+' '+value+(key==='phase'?'°':'')))
+   group.append(a)
+  }
+ }
+ picker.onchange=show;show()
+ box.append(heading,group)
+}
+
+function compareField(d,box,rows,query,popup,onSample){
+ const header=ui('div',null,'lessonLine'),select=ui('select')
+ header.append(ui('strong','From this studio'),select)
+ select.setAttribute('aria-label','Choose an example field')
+ const body=ui('div')
+ box.append(header,body)
+ for(const [n,j] of rows.entries()){
+  const label=j.prompt?.trim().slice(0,38)||axisLabel(j.variation||j.axis)
+  select.add(new Option(label+' · '+j.images.length+' images · '+j.id.slice(-4),n))
+ }
+ select.value=String(Math.max(0,rows.findIndex(j=>j.id===query.get('run'))))
+ function drawGroup(){
+  const j=rows[+select.value],row=d.axes.includes(j.rowAxis)
+  const axis=row?j.rowAxis:j.variation||j.axis
+  const other=row?j.axis:j.rowAxis
+  const field='field.html?run='+encodeURIComponent(j.id)
+  const samples=ui('div',null,'lessonSamples')
+  const bar=ui('div',null,'lessonLine')
+  body.replaceChildren()
+  const fixed=ui('select')
+  if(other){
+   for(const v of row?j.values:j.rowValues)fixed.add(new Option(fmt(v),String(v)))
+   const active=j.images.find(x=>x.file===query.get('image'))
+   if(active&&active.params[other]!=null)fixed.value=String(active.params[other])
+   const label=ui('label','Hold '+axisLabel(other).toLowerCase()+' at ')
+   label.append(fixed);bar.append(label)
+  }
+  const open=link('Open field',field,popup)
+  bar.append(open)
+  function update(){
+   const list=j.images.filter((x,n)=>!other||String(x.params[other]??(row?j.values[n%j.values.length]:j.rowValues[Math.floor(n/j.values.length)]))===fixed.value)
+   samples.replaceChildren()
+   onSample(list[0])
+   for(const n of new Set([0,Math.floor(list.length/2),list.length-1])){
+    const x=list[n]
+    if(!x)continue
+    const a=link('',field+'&image='+encodeURIComponent(x.file),popup)
+    const im=new Image()
+    const v=x.params[j.axis==='printLayer'?'printLayer':axis]??(row?j.rowValues:j.values)[n]
+    const label=j.axis==='printLayer'&&!j.variation?'Print':axisLabel(axis)+' '+fmt(v)
+    im.alt=label;im.src=x.thumb||x.file
+    a.replaceChildren(im,ui('span',label));samples.append(a)
+   }
+  }
+  fixed.onchange=update;update();body.append(samples,bar)
+ }
+ select.onchange=drawGroup;drawGroup()
+}
+function practice(d,query,sample,popup){
+ const source=query.get('image')||sample?.file
+ const image=source?'&image='+encodeURIComponent(source):''
+ const prompts={seed:'Compare seeds',steps:'Compare step counts',sampler:'Set up samplers × steps',schedule:'Compare noise schedules',guidance:'Compare prompt influence',fields:'Set up a prompt field'}
+ if(prompts[d.id])
+  return link(prompts[d.id],'studio.html?new&lesson='+d.id,popup)
+ if(d.id==='recipes')return link('Preview a recipe','studio.html?library',popup)
+ if(d.id==='recovery')return link('Open In progress','studio.html#workShelf',popup)
+ if(d.id==='color')return link('Preview eight colors','studio.html?palettes'+image,popup)
+ if(d.id==='layers'||d.id==='finish')return link('Start a layered print','print.html'+(source?'?image='+encodeURIComponent(source):''),popup)
+ if(!source&&['drawing','mask','noise','denoise','moving'].includes(d.id))return link('Choose a source image','field.html',popup)
+ if(d.id==='drawing'&&source)return link('Start a drawing','construction.html?image='+encodeURIComponent(source),popup)
+ if(['denoise','mask','moving','noise'].includes(d.id)&&source){
+  const mode=d.id==='noise'?'seed':d.id==='denoise'?'evolve':'compose'
+  return link(mode==='compose'?'Try painting a mask':mode==='seed'?'Choose a starting pattern':'Set up variations','field.html?branch=1&lesson='+mode+image,popup)
+ }
+ if(['layout','conditioning','threshold','perlin'].includes(d.id))return null
+ return link('Explore patterns','geometry.html?'+new URLSearchParams({family:studyFamily(d.id),...(query.get('image')?{image:query.get('image')}:{})}),popup)
+}
+async function renderLesson(host,id,query,choose,popup){
+ const d=lessons.get(id)||lessons.get('fields')
+ const article=ui('div',null,'lesson'),area=ui('div',null,'lessonArea')
+ host.replaceChildren(article)
+ article.append(ui('small',d.section),ui(popup?'h2':'h1',d.title),ui('p',d.body))
+ const geometric=['Drawing with ratios','Pattern families'].includes(d.section)
+ if(geometric)sampleStrip(d,article,query,popup)
+ article.append(ui('p',d.look,'lookFor'),area)
+ const related=ui('div',null,'lessonRelated')
+ related.append(ui('span','Explore next'))
+ for(const key of d.related)related.append(topicButton(key,choose))
+ article.append(related)
+ area.textContent='Looking for examples…'
+ let rows=[],offline=false
+ try{
+  const response=await studioFetch('/api/fields')
+  if(!response.ok)throw Error()
+  rows=await response.json()
+ }catch{offline=true}
+ if(!article.isConnected)return
+ area.replaceChildren()
+ const matches=rows.filter(j=>matchField(j,d)).sort((a,b)=>(a.images.length===1)-(b.images.length===1))
+ const archive=d.archive!=null&&archiveAvailable()
+ const actions=ui('div',null,'lessonLine')
+ function offerStudy(sample){
+  actions.replaceChildren()
+  const run=!space.readonly&&practice(d,query,sample,popup)
+  if(run){
+   if(!query.has('image')&&sample&&new URL(run.href).searchParams.has('image')){
+    const preview=new Image()
+    preview.alt='Starting image';preview.src=sample.thumb||sample.file
+    run.prepend(preview)
+   }
+   actions.append(run)
+  }
+  if(archive)actions.append(link('Recorded comparison','index.html#'+topics[d.archive][1]+'-'+d.archive,popup))
+  if(popup)actions.append(link('Full guide','index.html#'+d.id,true))
+ }
+ if(matches.length)compareField(d,area,matches,query,popup,offerStudy)
+ else if(!geometric&&!['recipes','recovery'].includes(d.id)){
+  const historical=['layout','conditioning','threshold','perlin'].includes(d.id)
+  area.append(ui('p',offline?'Studio examples could not load. Reopen the lesson to retry.':historical?'This study uses the original research library.':'No matching field here yet. Completed studies appear here automatically.','lessonEmpty'))
+ }
+ if(!matches.length)offerStudy(rows.find(j=>!j.binned&&j.status==='complete'&&j.images.length)?.images[0]||
+   (typeof studies!=='undefined'&&(studies.starter||studies.seedplates)?.[0]))
+ area.append(actions)
+}
+window.openFieldLesson=(id,query)=>{
+ const panel=ui('dialog',null,'guidePanel'),content=ui('div')
+ panel.setAttribute('aria-label','Field guide')
+ const close=ui('button','Close ×')
+ close.type='button';close.onclick=()=>panel.close()
+ const bar=ui('div',null,'lessonLine lessonBar')
+ bar.append(ui('strong','Field guide'),close)
+ panel.append(bar,content);document.body.append(panel)
+ panel.onclose=()=>panel.remove()
+ function show(key){renderLesson(content,key,query,show,true);panel.scrollTop=0}
+ panel.showModal();show(id)
+}
+if(document.querySelector('.wrap #search')&&main&&nav){
+ const search=$('#search'),picker=$('#guideTopics')
+ picker.onchange=()=>choose(picker.value)
+ function choose(id){if(location.hash==='#'+id)start();else location.hash=id}
+ function menu(active){
+  const q=search.value.toLowerCase().trim()
+  nav.replaceChildren();picker.replaceChildren(new Option('Browse all topics…',''))
+  let last,section
+  for(const d of lessons.values()){
+   if(q&&![d.title,d.body,d.section,...d.axes].join(' ').toLowerCase().includes(q))continue
+   if(last!==d.section){
+    nav.append(ui('small',d.section));last=d.section
+    section=ui('optgroup');section.label=last;picker.append(section)
+   }
+   section.append(new Option((active===d.id?'✓ ':'')+d.title,d.id))
+   const b=topicButton(d.id,choose)
+   if(active===d.id){b.className='on';b.setAttribute('aria-current','page')}
+   nav.append(b)
+  }
+  picker.disabled=!nav.children.length
+  if(picker.disabled){nav.append('No matching terms');picker.options[0].text='No matching terms'}
+ }
+ function start(){
+  main.querySelectorAll('video').forEach(v=>v.pause())
+  const key=location.hash.slice(1)
+  i=topics.findIndex((a,n)=>key===a[1]+'-'+n)
+  const id=i>=0?ids[i]:lessons.has(key)?key:'fields'
+  document.title=lessons.get(id).title+' · Field guide · Shadow Cauldron'
+  search.value='';search.oninput=()=>menu(id);menu(id)
+  if(i>=0&&archiveAvailable()){
+   t=topics[i];load(t[2])
+  }else renderLesson(main,id,new URLSearchParams(location.search),choose,false)
+  window.scrollTo(0,0)
+  const selected=nav.querySelector('.on')
+  if(selected)requestAnimationFrame(()=>{
+   const bounds=nav.getBoundingClientRect(),item=selected.getBoundingClientRect()
+   if(item.top<bounds.top||item.bottom>bounds.bottom)nav.scrollTop+=item.top-bounds.top-48
+  })
+ }
+ window.addEventListener('hashchange',start)
+ start()
+}

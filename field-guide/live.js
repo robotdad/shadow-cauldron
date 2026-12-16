@@ -97,6 +97,9 @@ function trail(){
  const el=$('trail');el.replaceChildren()
  const place=$('fieldPlace'),current=jobs.get(exact)
  place.replaceChildren()
+ const key=current?.rowAxis==='sampler_name'?current.rowAxis:current?.axis
+ place.dataset.lesson=({layers:'layers',construction:'drawing',color:'color',print:'layers',compose:'mask'})[current?.mode]||
+  ({sampler_name:'sampler',scheduler:'schedule',steps:'steps',seed:'seed',cfg:'guidance',denoise:'denoise',mix:'noise',threshold:'threshold'})[key]||'fields'
  if(exact){
   const name=document.createElement('strong')
   name.textContent=current?(current.mode==='prompt'?current.prompt.slice(0,65):axisTitle(current)):title(exact)
@@ -104,7 +107,7 @@ function trail(){
   if(current?.parent)action(place,'← Source image',()=>{enter(current.parentRun);inspect(view.findIndex(x=>x.file===current.parent))})
   if(current?.binned)place.append('In recycle bin')
   else if(current?.canBin)action(place,'Move field to bin',()=>binField(current)).className='binAction'
- }else place.append(page==='saved'?'Starred in this browser':'Open an image to draw, recolor or make variations.')
+ }else if(page==='saved')place.append('Starred in this browser')
  const promptLink=document.createElement('a')
  promptLink.href='studio.html?new';promptLink.textContent='＋ From a prompt'
  if(!space.readonly&&live)place.append(promptLink)
@@ -482,7 +485,7 @@ async function boot(){
  const ref=await request('resolve',{url:liveURL+'?'+params.toString()})
  branchFrom(n);restoreDraft(ref.draft)
  }catch(e){notify(e.message)}
- }else if(pendingPlate||params.get('branch')==='1')branchFrom(n)}
+ }else if(pendingPlate||params.get('branch')==='1')branchFrom(n,['seed','compose'].includes(params.get('lesson'))?params.get('lesson'):'evolve')}
 }
 boot()
 

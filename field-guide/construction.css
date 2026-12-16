@@ -14,7 +14,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 344px;gap:3vw;margin:22px 
 section{grid-template-columns:minmax(0,1fr);position:sticky;top:12px;display:grid;justify-items:center;gap:12px}
 #stage{position:relative;box-shadow:0 10px 40px #0007;max-width:100%}
 img{display:block;width:100%;user-select:none}
-svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;overflow:hidden}
+#drawing{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;overflow:hidden}
 .transport{width:min(100%,650px)}
 #play{min-width:99px;color:var(--gold)}
 #layers{margin:10px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:5px}

@@ -89,3 +89,22 @@ For the next test give an artist an uncaptioned field and ask them to find the s
 ## Follow-up on this review
 
 The subsequent local changes adopt the working name, label print opacity and geometry-only coverage, restore focus on close, and add an isolated six-study starter library. A browser retest of Enter on tile 3, Right, Escape restored tile 4 in both the five-image denoise field and All images. The private library's Print room completed a 768 px preview. A clean source export with only Pillow and NumPy passed the starter checks. This does not cover a fresh GPU install or a collaborator session. The compact mobile layout, suggested creation flow, shared access and incantation editor are still design proposals.
+
+## Contextual guide review
+
+Use one sentence below the workspace navigation to explain what the visitor can do.
+Keep the current destination visible in navigation. Reserve a second heading for an
+actual section or artwork. Quick guide opens over the editor. The book opens the
+whole searchable guide.
+
+Check a fresh studio and one with completed work at phone and desktop widths.
+
+- Open Incantations. Check the recipe explanation and the single active navigation label.
+- In Geometry choose Lotus mandala, open Quick guide and change Ratio to Phase.
+  Close it and check that the original pattern selection is intact.
+- In Sampler choose a grid, change the fixed step count and follow an example back
+  to its field. Check Steps in the other direction. Recycled fields should be absent.
+- With no matching field, try setting up a study. Inspect the editable settings before
+  submitting. A starting thumbnail identifies an automatically suggested source.
+- Open help inside a prompt, a layer and a mask. Escape should close just the guide.
+  In a fresh library, historical topics still explain the concept without broken media.
