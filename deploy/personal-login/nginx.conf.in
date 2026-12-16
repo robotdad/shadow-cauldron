@@ -26,10 +26,6 @@ http {
         default "";
         "~(?:^|;[ ]*)__Host-sc-device=([A-Za-z0-9_-]{43})(?:;|$)" $1;
     }
-    map $http_cookie $sc_flow {
-        default "";
-        "~(?:^|;[ ]*)__Host-sc-flow=([A-Za-z0-9_-]{43})(?:;|$)" $1;
-    }
     server {
         listen @IP@:@PORT@ ssl;
         server_name @NAME@;
@@ -45,7 +41,7 @@ http {
         add_header Referrer-Policy no-referrer always;
         proxy_set_header Host $http_host;
         proxy_set_header Connection close;
-        proxy_set_header Cookie "__Host-sc=$sc_session; __Host-sc-device=$sc_device; __Host-sc-flow=$sc_flow";
+        proxy_set_header Cookie "__Host-sc=$sc_session; __Host-sc-device=$sc_device";
         proxy_buffering off;
         proxy_redirect off;
         proxy_read_timeout 180s;
@@ -63,18 +59,19 @@ http {
         location = / { return 302 /login; }
         location = /api/logout { proxy_pass http://unix:/run/shadow-auth.sock:/auth/logout; }
         location = /shared/api/logout { proxy_pass http://unix:/run/shadow-auth.sock:/auth/logout; }
-        location ~ ^/auth/(password|code|options|passkey)$ {
+        location ~ ^/auth/(password|code)$ {
             limit_req zone=signin burst=8 nodelay;
             client_max_body_size 64k;
             client_body_buffer_size 64k;
             proxy_pass http://unix:/run/shadow-auth.sock:;
         }
-        location /auth/ {
+        location ~ ^/auth/(resume|logout|status|forget|admin|updates)$ {
             limit_req zone=devices burst=24 nodelay;
             client_max_body_size 64k;
             client_body_buffer_size 64k;
             proxy_pass http://unix:/run/shadow-auth.sock:;
         }
+        location /auth/ { return 404; }
         location = /render/v1 {
             limit_req zone=studio burst=10 nodelay;
             proxy_set_header Host $http_host;

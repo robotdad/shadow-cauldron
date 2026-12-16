@@ -42,7 +42,7 @@ From a signed-in host account run `python3 scripts/studio_access.py studio --soc
 
 ## Browser access through a personal share
 
-The [LAN sign-in pilot](../deploy/personal-login/README.md) adds UGOS password verification, passkeys, remembered devices and personal-folder recovery. It uses the existing account issuer and does not require giving browser users shell access. Verify home-directory isolation and TLS trust before rollout.
+The [LAN sign-in pilot](../deploy/personal-login/README.md) adds UGOS password verification, remembered devices and personal-folder recovery. It uses the existing account issuer and does not require giving browser users shell access. Verify home-directory isolation and TLS trust before rollout.
 
 ## NAS and mobile milestone
 

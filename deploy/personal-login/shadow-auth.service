@@ -1,5 +1,5 @@
 [Unit]
-Description=Shadow Cauldron passkeys and device sessions
+Description=Shadow Cauldron sign-in and device sessions
 
 [Service]
 ExecStart=/usr/bin/setpriv --reuid=20193 --regid=20193 --clear-groups --no-new-privs /usr/bin/python3 -I -B /etc/shadow-cauldron/auth.py

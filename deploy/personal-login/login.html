@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Open your studio · Shadow Cauldron</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#223a32,#101313 68%);min-height:100svh;display:grid;place-items:center;color:#efeadb;font:16px/1.5 system-ui}main{width:min(390px,88vw);padding:36px 0}small{color:#a5d7c2;letter-spacing:.18em}h1{font:36px Georgia;margin:15px 0}p,span{color:#c8c7bd}input,button{display:block;width:100%;border-radius:7px;padding:13px;font:inherit;margin:6px 0 16px;color:inherit;background:#111b19;border:1px solid #676653}input:focus,button:focus-visible{outline:2px solid #a5d7c2}input[type=checkbox]{display:inline;width:auto;accent-color:#edc485;margin-right:8px}button{background:#edc485;color:#221914;cursor:pointer;font-weight:600}button:disabled{opacity:.6}button.alt{background:transparent;color:#f2ddb0}button.text{color:#a5d7c2;background:none;border:0;text-align:left;font-weight:400;padding:4px 0;margin-bottom:6px}svg{display:block;margin-bottom:16px;color:#d9ad6f}#status{color:#efc99d}#keys p{border-top:1px solid #49534d;padding-top:14px}#keys button{width:auto;font-size:14px}label,span{font-size:15px}code{color:#edc485}[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#223a32,#101313 68%);min-height:100svh;display:grid;place-items:center;color:#efeadb;font:16px/1.5 system-ui}main{width:min(390px,88vw);padding:36px 0}small{color:#a5d7c2;letter-spacing:.18em}h1{font:36px Georgia;margin:15px 0}p,span{color:#c8c7bd}input,button{display:block;width:100%;border-radius:7px;padding:13px;font:inherit;margin:6px 0 16px;color:inherit;background:#111b19;border:1px solid #676653}input:focus,button:focus-visible{outline:2px solid #a5d7c2}input[type=checkbox]{display:inline;width:auto;accent-color:#edc485;margin-right:8px}button{background:#edc485;color:#221914;cursor:pointer;font-weight:600}button:disabled{opacity:.6}button.alt{background:transparent;color:#f2ddb0}button.text{color:#a5d7c2;background:none;border:0;text-align:left;font-weight:400;padding:4px 0;margin-bottom:6px}svg{display:block;margin-bottom:16px;color:#d9ad6f}#status{color:#efc99d}label,span{font-size:15px}code{color:#edc485}[hidden]{display:none!important}
 input{color-scheme:dark;color:#efeadb}
 input:autofill{background:#23352e;color:#fff;-webkit-text-fill-color:#fff}
 input:-webkit-autofill{-webkit-text-fill-color:#fff;box-shadow:0 0 0 80px #23352e inset}
@@ -10,7 +10,6 @@ input:-webkit-autofill{-webkit-text-fill-color:#fff;box-shadow:0 0 0 80px #23352
 #submit:disabled:before{content:'';display:inline-block;vertical-align:-2px;margin-right:10px;width:14px;height:14px;border:2px solid #48361466;border-top-color:currentColor;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#submit:disabled:before{animation:none}}
-summary{cursor:pointer;color:#a5d7c2;margin:12px 0}
 #status:empty,#hint:empty{display:none}
 #status{margin:12px 0}
 </style>
@@ -26,17 +25,11 @@ summary{cursor:pointer;color:#a5d7c2;margin:12px 0}
 <span id="hint"></span>
 <label><input type="checkbox" id="remember">Remember this device for 30 days</label>
 <button id="submit" type="submit">Sign in</button>
-<details id="alternatives"><summary>Other ways to sign in</summary>
-<button type="button" id="passkey" class="text" hidden>Use an existing passkey</button>
 <button id="fallback" class="text" type="button">Use a personal-folder code</button>
-</details>
 </form>
 <section id="settings" hidden>
 <p id="identity"></p>
-<button id="verify" hidden>Verify to manage passkeys</button>
-<button id="enroll">Add a passkey</button>
 <button id="open" class="alt">Open studio</button>
-<div id="keys"></div>
 <button id="forget" class="text">Forget all remembered devices</button>
 <button id="logout" class="text">Sign out</button>
 </section>
@@ -53,7 +46,6 @@ function studio(){
  $('status').textContent=form.hidden?message:''
  location.replace(updates?'/admin/updates':'/diffusion-experiments/field-guide/studio.html')
 }
-const supported=window.PublicKeyCredential?.parseCreationOptionsFromJSON&&PublicKeyCredential.parseRequestOptionsFromJSON
 let mode='password',busy=false
 async function api(action,data={}){
  const r=await fetch('/auth/'+action,{method:'POST',headers:{'X-Field':'1','Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -69,7 +61,7 @@ async function run(fn,message=''){
  buttons.forEach(x=>x.disabled=true)
  $('status').textContent=message
  try{await fn()}catch(e){
-  $('status').textContent=e.name==='NotAllowedError'?'No passkey was used. Sign in with your password or try again.':e.message
+  $('status').textContent=e.message
  }finally{
   if(!leaving){
    busy=false
@@ -81,13 +73,10 @@ async function run(fn,message=''){
 function showLogin(){
  $('settings').hidden=true
  form.hidden=false
- $('passkey').hidden=!supported||mode!=='password'
  document.querySelector('h1').textContent=updates?'Sign in for studio updates':'Open your studio'
 }
 function choose(next){
  mode=next
- $('passkey').hidden=!supported||mode!=='password'
- $('alternatives').open=mode!=='password'
  $('password').hidden=fields.password.disabled=mode!=='password'
  $('code').hidden=fields.code.disabled=mode!=='code'
  fields.code.required=mode==='code'
@@ -102,53 +91,15 @@ async function settings(){
  fields.password.value=fields.code.value=''
  form.hidden=true
  $('settings').hidden=false
- document.querySelector('h1').textContent='Passkeys and devices'
- $('identity').textContent='Signed in as '+data.user+'. '+(data.fresh?'Use a passkey next time to sign in with your device.':'Sign in again to change passkeys.')
- $('verify').hidden=!supported||data.fresh
- $('verify').onclick=()=>{
-  choose('password')
-  fields.account.value=data.user
-  showLogin()
-  fields.password.focus()
- }
- $('enroll').hidden=!supported||!data.fresh
- $('keys').replaceChildren()
- for(const [id,created] of data.keys){
-  const row=document.createElement('p')
-  row.textContent='Passkey added '+new Date(created*1000).toLocaleString()
-  if(data.fresh){
-   const b=document.createElement('button')
-   b.className='text';b.textContent='Remove passkey'
-   b.onclick=()=>run(async()=>{
-    if(confirm('Remove this passkey and forget remembered devices?')){
-     await api('remove',{id});await settings()
-    }
-   })
-   row.append(b)
-  }
-  $('keys').append(row)
- }
+ document.querySelector('h1').textContent='Remembered devices'
+ $('identity').textContent='Signed in as '+data.user+'. You can forget all devices to require a new sign-in once their current sessions end.'
 }
-$('enroll').onclick=()=>run(async()=>{
- const publicKey=PublicKeyCredential.parseCreationOptionsFromJSON(await api('register'))
- const key=await navigator.credentials.create({publicKey})
- await api('save',{credential:key.toJSON()})
- await settings()
- $('status').textContent='Passkey added.'
-})
 $('forget').onclick=()=>run(async()=>{
  await api('forget')
  $('status').textContent='Remembered devices cleared. Active sessions can still be used until sign-out or expiry.'
 })
 $('logout').onclick=()=>run(async()=>{await api('logout');location.replace('/login')})
 $('open').onclick=studio
-$('passkey').onclick=()=>run(async()=>{
- const publicKey=PublicKeyCredential.parseRequestOptionsFromJSON(await api('options'))
- const credential=await navigator.credentials.get({publicKey})
- await api('passkey',{credential:credential.toJSON(),remember:$('remember').checked})
- if(params.has('manage'))await settings()
- else studio()
-},'Waiting for your passkey…')
 $('fallback').onclick=()=>{choose(mode==='password'?'request':'password');$('status').textContent=''}
 form.onsubmit=e=>{
  e.preventDefault()

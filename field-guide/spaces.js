@@ -75,7 +75,7 @@ function studioMenu(nav){
   if(space.provider==='host'&&!space.readonly){
    const access=document.createElement('a')
    access.href='/login?manage=1'
-   access.textContent='Passkeys and devices'
+   access.textContent='Remembered devices'
    panel.append(access)
    fetch('/auth/admin',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:'{}'})
     .then(r=>r.ok?r.json():null).then(data=>{

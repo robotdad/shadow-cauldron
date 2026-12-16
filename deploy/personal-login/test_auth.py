@@ -38,6 +38,22 @@ class SignIn(unittest.TestCase):
         del current[auth.SESSION]
         self.assertEqual(self.app.process("resume", {}, current, []), {})
 
+    def test_device_management_and_retired_routes(self):
+        headers = []
+        body = dict(account="Artist", code="sample", remember=True)
+        self.assertEqual(self.app.process("code", body, {}, headers), {"user":"artist"})
+        session = SimpleCookie(auth.SESSION + "=one")
+        self.assertEqual(self.app.process("status", {}, session, []), {"user":"artist"})
+        for action in ("register", "save", "remove", "options", "passkey"):
+            with self.assertRaisesRegex(ValueError, "Unknown action"):
+                self.app.process(action, {}, session, [])
+        for action in ("status", "forget"):
+            with self.assertRaises(ValueError):
+                self.app.process(action, {}, {}, [])
+        self.app.process("forget", {}, session, [])
+        self.assertEqual(self.app.process("resume", {}, SimpleCookie(headers[0]), []), {})
+        self.app.grant.assert_not_called()
+
     def test_member_cannot_request_updates(self):
         cookies = SimpleCookie(auth.SESSION + "=one")
         self.assertEqual(self.app.process("admin", {}, cookies, []), {"updates":False})

@@ -17,17 +17,9 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE / "libs"), str(HERE)]
 import nas
-from webauthn import (generate_registration_options, generate_authentication_options,
-                      verify_registration_response, verify_authentication_response,
-                      options_to_json, base64url_to_bytes)
-from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, ResidentKeyRequirement,
-                                      UserVerificationRequirement, PublicKeyCredentialDescriptor)
-
 SESSION = "__Host-sc"
 DEVICE = "__Host-sc-device"
-FLOW = "__Host-sc-flow"
 MONTH = 30 * 86400
-UV = UserVerificationRequirement.REQUIRED
 GUIDE = "/diffusion-experiments/field-guide/studio.html"
 
 
@@ -52,7 +44,7 @@ class Auth:
         self.origin = config["origin"]
         url = urlsplit(self.origin)
         require(url.scheme == "https" and self.origin == "https://" + url.netloc)
-        self.host, self.rp = url.netloc, url.hostname
+        self.host = url.netloc
         self.accounts = config["accounts"]
         require(all(re.fullmatch(r"[A-Za-z0-9_-]+", name) for name in self.accounts.values()))
         self.admins = frozenset(config.get("update_admins", []))
@@ -60,11 +52,9 @@ class Auth:
         self.pin = config.get("certificate_sha256")
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.executescript("""
-        CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, handle BLOB UNIQUE);
-        CREATE TABLE IF NOT EXISTS keys (id BLOB PRIMARY KEY, name TEXT, pub BLOB, counter INTEGER, created INTEGER);
         CREATE TABLE IF NOT EXISTS devices (token BLOB PRIMARY KEY, name TEXT, expires INTEGER);
         """)
-        self.flows, self.recent, self.failures = {}, {}, {}
+        self.failures = {}
 
     def call(self, session, path, data=None):
         conn = Studio(self.host)
@@ -109,43 +99,6 @@ class Auth:
             raise ValueError("Invalid account")
         return user, session, cookie
 
-    def begin(self, user, session):
-        if user:
-            self.db.execute("INSERT OR IGNORE INTO users VALUES (?,?)", (user, secrets.token_bytes(32)))
-            handle = self.db.execute("SELECT handle FROM users WHERE name=?", (user,)).fetchone()[0]
-            keys = self.db.execute("SELECT id FROM keys WHERE name=?", (user,)).fetchall()
-            require(len(keys) < 10)
-            options = generate_registration_options(
-                rp_id=self.rp, rp_name="Shadow Cauldron", user_name=user, user_id=handle,
-                exclude_credentials=[PublicKeyCredentialDescriptor(id=k) for k, in keys],
-                authenticator_selection=AuthenticatorSelectionCriteria(
-                    resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UV))
-        else:
-            options = generate_authentication_options(rp_id=self.rp, user_verification=UV)
-        ticket = secrets.token_urlsafe(32)
-        self.flows[digest(ticket)] = (time.monotonic()+120, user, digest(session), options.challenge)
-        return json.loads(options_to_json(options)), ticket
-
-    def finish(self, ticket, user, session, credential):
-        limit, owner, binding, challenge = self.flows.pop(digest(ticket))
-        require(limit > time.monotonic() and owner == user and binding == digest(session))
-        args = dict(credential=credential, expected_challenge=challenge, expected_rp_id=self.rp,
-                    expected_origin=self.origin, require_user_verification=True)
-        raw_id = base64url_to_bytes(credential["rawId"])
-        require(raw_id == base64url_to_bytes(credential["id"]))
-        if user:
-            verified = verify_registration_response(**args)
-            self.db.execute("INSERT INTO keys VALUES (?,?,?,?,?)", (
-                verified.credential_id, user, verified.credential_public_key, verified.sign_count, int(time.time())))
-            return user
-        owner, pub, counter, handle = self.db.execute(
-            "SELECT name,pub,counter,handle FROM keys JOIN users USING(name) WHERE id=?", (raw_id,)).fetchone()
-        require(owner in self.accounts and base64url_to_bytes(credential["response"]["userHandle"]) == handle)
-        verified = verify_authentication_response(**args, credential_public_key=pub,
-                                                  credential_current_sign_count=counter)
-        self.db.execute("UPDATE keys SET counter=? WHERE id=?", (verified.new_sign_count, raw_id))
-        return owner
-
     def process(self, action, body, cookies, output):
         def read(key):
             return cookies[key].value if key in cookies else ""
@@ -154,8 +107,6 @@ class Auth:
             output.append(f"{key}={value}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age={age}")
 
         now = time.monotonic()
-        self.flows = {k:v for k,v in self.flows.items() if v[0] > now}
-        self.recent = {k:v for k,v in self.recent.items() if v > now}
         session, device = read(SESSION), digest(read(DEVICE))
         db = self.db
         db.execute("DELETE FROM devices WHERE expires<=?", (int(time.time()),))
@@ -177,48 +128,25 @@ class Auth:
                 "channel", "phase", "current", "previous", "available", "history", "checked")}
         if action == "logout":
             db.execute("DELETE FROM devices WHERE token=?", (device,))
-            self.recent.pop(digest(session), None)
             self.call(session, "/api/logout", {})
             write(DEVICE, "", 0)
             write(SESSION, "", 0)
             return {}
-        if action in ("resume", "status", "register", "save", "remove", "forget"):
+        if action in ("resume", "status", "forget"):
             user = self.identify(session)
-            if user and action in ("status", "resume"):
-                keys = db.execute("SELECT rowid,created FROM keys WHERE name=? ORDER BY created", (user,)).fetchall()
-                return dict(user=user, keys=keys, fresh=digest(session) in self.recent)
-            if action != "resume":
+            if action == "forget":
                 require(user)
-                if action == "forget":
-                    db.execute("DELETE FROM devices WHERE name=?", (user,))
-                    write(DEVICE, "", 0)
-                    return {}
-                require(digest(session) in self.recent)
-                if action == "remove":
-                    db.execute("DELETE FROM keys WHERE name=? AND rowid=?", (user, int(body["id"])))
-                    db.execute("DELETE FROM devices WHERE name=?", (user,))
-                    write(DEVICE, "", 0)
-                    return {}
-                if action == "register":
-                    options, ticket = self.begin(user, session)
-                    write(FLOW, ticket, 120)
-                    return options
-                self.finish(read(FLOW), user, session, body["credential"])
-                write(FLOW, "", 0)
+                db.execute("DELETE FROM devices WHERE name=?", (user,))
+                write(DEVICE, "", 0)
                 return {}
+            if user:
+                return dict(user=user)
+            require(action == "resume")
             row = db.execute("SELECT name,expires FROM devices WHERE token=?", (device,)).fetchone()
             if not row:
                 return {}
             expected, expires = row
             require(expected in self.accounts)
-            code = self.grant(expected)
-        elif action == "options":
-            options, ticket = self.begin(None, session)
-            write(FLOW, ticket, 120)
-            return options
-        elif action == "passkey":
-            expected = self.finish(read(FLOW), None, session, body["credential"])
-            write(FLOW, "", 0)
             code = self.grant(expected)
         elif action == "password":
             expected = body["account"].strip().lower()
@@ -236,7 +164,6 @@ class Auth:
             raise ValueError("Unknown action")
         user, token, cookie = self.redeem(code, expected)
         if action != "resume":
-            self.recent[digest(token)] = now + 300
             expires = int(time.time()) + MONTH if body.get("remember") is True else 0
         db.execute("DELETE FROM devices WHERE token=?", (device,))
         if expires:
@@ -248,7 +175,7 @@ class Auth:
         if session and session != token:
             self.call(session, "/api/logout", {})
         output.append(cookie)
-        return dict(user=user, enrolled=bool(db.execute("SELECT 1 FROM keys WHERE name=?", (user,)).fetchone()))
+        return dict(user=user)
 
 
 class Endpoint(BaseHTTPRequestHandler):
