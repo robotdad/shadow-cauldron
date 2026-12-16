@@ -1,10 +1,10 @@
 # Private LAN sign-in
 
-The Linux pilot serves /login through a dedicated HTTPS proxy. The studio stays offline in Docker. An allowlisted member can sign in with their UGOS username and password, then choose **Add a passkey** or **Open studio**. On a personal device, select **Remember this device** before signing in to allow returns through / for up to 30 days. Sign out to clear that device.
+The Linux pilot serves /login through a dedicated HTTPS proxy. The studio stays offline in Docker. An allowlisted member signs in with their UGOS username and password and goes directly to the studio. Passkeys are optional. To use a previously registered passkey, open **Other ways to sign in** and select **Use an existing passkey**. On a personal device, select **Remember this device** before signing in to allow returns through / for up to 30 days. Sign out to clear that device.
 
 Open the studio menu and choose **Passkeys and devices**. Adding or removing keys requires verification within the last five minutes. A remembered visit alone cannot authorize changes. Removing a passkey also clears all remembered devices. Active studio sessions continue until logout, explicit revocation or expiry.
 
-For recovery select **Use a personal-folder code**, enter the host username and choose **Send code**. Open **Shadow Cauldron / Sign in.txt** in your personal share and enter the code within two minutes. Wait 30 seconds before requesting another.
+For recovery open **Other ways to sign in**, select **Use a personal-folder code**, enter the host username and choose **Send code**. Open **Shadow Cauldron / Sign in.txt** in your personal share and enter the code within two minutes. Wait 30 seconds before requesting another.
 
 Use this only where the share already authenticates users, isolates their home directories and protects file access in transit. Anyone who can read a live code can redeem it. The delivery service replaces the file on a new request and removes the last file on normal expiry. Backup or sync copies may survive. The server rejects expired and redeemed codes independently.
 
@@ -29,7 +29,7 @@ location = /access/artist {
 ## Sign-in service
 
 - Reserve UID/GID 20193 for the sign-in service. This is a trusted identity broker for all configured users. Give it access to studio.sock and its own private state directory (0700). Keep it separate from the proxy, Docker and member storage. Review socket ownership after every host update.
-- Install auth.py, nas.py, grant.py and field-guide/spaces.js under /etc/shadow-cauldron. Install webauthn==2.8.0 and cryptography==51.0.1 with dependencies in libs/ there for the host Python. Run python3 test_auth.py from a staging copy with those libraries. It uses synthetic credentials and an in-memory database.
+- Install login.html, auth.py, nas.py, grant.py and field-guide/spaces.js under /etc/shadow-cauldron. The proxy serves login.html directly, separate from the studio release. Install webauthn==2.8.0 and cryptography==51.0.1 with dependencies in libs/ there for the host Python. Run python3 test_auth.py from a staging copy with those libraries. It uses synthetic credentials and an in-memory database.
 - Create /etc/shadow-cauldron/auth.json owned by root and group 20193 with mode 0640. For example, use the following structure with the exact studio origin and a lowercase studio ID mapped to its OS account. Replace the fingerprint with the independently verified SHA-256 hex digest of the UGOS leaf certificate on 127.0.0.1 port 9443.
 
 ~~~json
@@ -45,5 +45,7 @@ Enable shadow-web.service and verify the TLS certificate from a client. Test sig
 ## Browser regression check
 
 Cookies from other applications on the same hostname can reach this proxy, even on a different port. The proxy filters incoming cookies before forwarding them. Keep the exact names and 43-character token format in sync with the issuers.
+
+Test /login with a disposable account before adding any passkeys. During a delayed response the password should remain masked, the button should show progress and a repeat submit should have no effect. A failed sign-in should clear the password and enable retry. A successful sign-in should go straight to the studio. Verify the same behavior for /login?next=updates with the updates page as the destination.
 
 In a disposable browser profile, open /login?manage=1 and set a synthetic cookie named lang[host] with value example and path / using the browser's storage inspector. Sign in with a test account. Verify /auth/status succeeds and the passkey controls appear. Open the studio, switch to Shared and sign out. Repeat with a remembered passkey, clear just the __Host-sc session cookie, and open / to verify automatic return. Remove the test key and sign out. Never copy live cookies into a test.

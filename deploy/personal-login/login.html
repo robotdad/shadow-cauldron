@@ -2,19 +2,34 @@
 <title>Open your studio · Shadow Cauldron</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#223a32,#101313 68%);min-height:100svh;display:grid;place-items:center;color:#efeadb;font:16px/1.5 system-ui}main{width:min(390px,88vw);padding:36px 0}small{color:#a5d7c2;letter-spacing:.18em}h1{font:36px Georgia;margin:15px 0}p,span{color:#c8c7bd}input,button{display:block;width:100%;border-radius:7px;padding:13px;font:inherit;margin:6px 0 16px;color:inherit;background:#111b19;border:1px solid #676653}input:focus,button:focus-visible{outline:2px solid #a5d7c2}input[type=checkbox]{display:inline;width:auto;accent-color:#edc485;margin-right:8px}button{background:#edc485;color:#221914;cursor:pointer;font-weight:600}button:disabled{opacity:.6}button.alt{background:transparent;color:#f2ddb0}button.text{color:#a5d7c2;background:none;border:0;text-align:left;font-weight:400;padding:4px 0;margin-bottom:6px}svg{display:block;margin-bottom:16px;color:#d9ad6f}#status{color:#efc99d}#keys p{border-top:1px solid #49534d;padding-top:14px}#keys button{width:auto;font-size:14px}label,span{font-size:15px}code{color:#edc485}[hidden]{display:none!important}
+input{color-scheme:dark;color:#efeadb}
+input:autofill{background:#23352e;color:#fff;-webkit-text-fill-color:#fff}
+input:-webkit-autofill{-webkit-text-fill-color:#fff;box-shadow:0 0 0 80px #23352e inset}
+#submit{margin:16px 0 8px}
+#submit:disabled{opacity:1;cursor:progress}
+#submit:disabled:before{content:'';display:inline-block;vertical-align:-2px;margin-right:10px;width:14px;height:14px;border:2px solid #48361466;border-top-color:currentColor;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#submit:disabled:before{animation:none}}
+summary{cursor:pointer;color:#a5d7c2;margin:12px 0}
+#status:empty,#hint:empty{display:none}
+#status{margin:12px 0}
 </style>
 <main><svg width="55" viewBox="0 0 48 48" fill="none" stroke="currentColor"><path d="M4 19h40M6 20a18 18 0 0036 0M10 19l14 24 14-24M10 37L24 9l14 28zM24 3v42M18 9h12"/><circle cx="24" cy="22" r="14"/></svg>
 <small>SHADOW CAULDRON</small>
 <h1>Open your studio</h1>
 <form id="login" hidden method="post">
+<label for="account">Username</label>
+<input id="account" name="account" autocomplete="username" maxlength="48" autocapitalize="none" spellcheck="false" required>
+<div id="password"><label for="current-password">Password</label>
+<input id="current-password" name="password" autocomplete="current-password" type="password" maxlength="256" required></div>
+<label hidden id="code">Studio access code<input name="code" autocomplete="one-time-code" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX" disabled></label>
+<span id="hint"></span>
 <label><input type="checkbox" id="remember">Remember this device for 30 days</label>
-<button type="button" id="passkey">Sign in with a passkey</button>
-<label>Username<input name="account" autocomplete="username webauthn" maxlength="48" autocapitalize="none" spellcheck="false" required></label>
-<label id="password">Password<input name="password" autocomplete="current-password" type="password" maxlength="256" required></label>
-<label hidden id="code">Studio access code<input name="code" autocomplete="one-time-code" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX"></label>
-<button id="submit" class="alt">Sign in</button>
-<span id="hint">Use the username and password you were given for this studio.</span>
+<button id="submit" type="submit">Sign in</button>
+<details id="alternatives"><summary>Other ways to sign in</summary>
+<button type="button" id="passkey" class="text" hidden>Use an existing passkey</button>
 <button id="fallback" class="text" type="button">Use a personal-folder code</button>
+</details>
 </form>
 <section id="settings" hidden>
 <p id="identity"></p>
@@ -30,7 +45,14 @@
 const $=id=>document.getElementById(id), form=$('login'), fields=form.elements
 const params=new URLSearchParams(location.search)
 const updates=params.get('next')==='updates'
-const studio=()=>location.replace(updates?'/admin/updates':'/diffusion-experiments/field-guide/studio.html')
+let leaving=false
+function studio(){
+ leaving=true
+ const message=updates?'Opening updates…':'Opening studio…'
+ $('submit').textContent=message
+ $('status').textContent=form.hidden?message:''
+ location.replace(updates?'/admin/updates':'/diffusion-experiments/field-guide/studio.html')
+}
 const supported=window.PublicKeyCredential?.parseCreationOptionsFromJSON&&PublicKeyCredential.parseRequestOptionsFromJSON
 let mode='password',busy=false
 async function api(action,data={}){
@@ -40,24 +62,32 @@ async function api(action,data={}){
  if(!r.ok)throw Error(action==='password'?'Sign-in failed. Check your username and password or use a personal-folder code.':action==='code'?'Invalid or expired code. Request a new one.':'This action could not be completed. Refresh the page and try again.')
  return r.json()
 }
-async function run(fn){
+async function run(fn,message=''){
  if(busy)return
  busy=true
  const buttons=document.querySelectorAll('button')
  buttons.forEach(x=>x.disabled=true)
- $('status').textContent=''
+ $('status').textContent=message
  try{await fn()}catch(e){
-  $('status').textContent=e.name==='NotAllowedError'?'Passkey request cancelled or unavailable.':e.message
- }finally{busy=false;buttons.forEach(x=>x.disabled=false)}
+  $('status').textContent=e.name==='NotAllowedError'?'No passkey was used. Sign in with your password or try again.':e.message
+ }finally{
+  if(!leaving){
+   busy=false
+   buttons.forEach(x=>x.disabled=false)
+   if($('status').textContent===message)$('status').textContent=''
+  }
+ }
 }
 function showLogin(){
  $('settings').hidden=true
  form.hidden=false
- $('passkey').hidden=!supported
+ $('passkey').hidden=!supported||mode!=='password'
  document.querySelector('h1').textContent=updates?'Sign in for studio updates':'Open your studio'
 }
 function choose(next){
  mode=next
+ $('passkey').hidden=!supported||mode!=='password'
+ $('alternatives').open=mode!=='password'
  $('password').hidden=fields.password.disabled=mode!=='password'
  $('code').hidden=fields.code.disabled=mode!=='code'
  fields.code.required=mode==='code'
@@ -65,10 +95,11 @@ function choose(next){
  fields.password.value=fields.code.value=''
  $('submit').textContent=mode==='request'?'Send code':'Sign in'
  $('fallback').textContent=mode==='password'?'Use a personal-folder code':'Use password'
- $('hint').textContent=mode==='password'?'Use the username and password you were given for this studio.':mode==='code'?'Open Shadow Cauldron / Sign in.txt in your personal folder. The code works once for two minutes.':'Look for the code in your personal folder.'
+ $('hint').textContent=mode==='password'?'':mode==='code'?'Open Shadow Cauldron / Sign in.txt in your personal folder. The code works once for two minutes.':'Look for the code in your personal folder.'
 }
 async function settings(){
  const data=await api('status')
+ fields.password.value=fields.code.value=''
  form.hidden=true
  $('settings').hidden=false
  document.querySelector('h1').textContent='Passkeys and devices'
@@ -117,26 +148,39 @@ $('passkey').onclick=()=>run(async()=>{
  await api('passkey',{credential:credential.toJSON(),remember:$('remember').checked})
  if(params.has('manage'))await settings()
  else studio()
-})
+},'Waiting for your passkey…')
 $('fallback').onclick=()=>{choose(mode==='password'?'request':'password');$('status').textContent=''}
 form.onsubmit=e=>{
  e.preventDefault()
  run(async()=>{
   const account=fields.account.value.trim().toLowerCase()
   if(!/^[a-z0-9][a-z0-9._-]{0,47}$/.test(account))throw Error('Enter your username.')
-  if(mode==='request'){
-   const response=await fetch('/access/'+account,{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:'{}'})
-   if(!response.ok&&response.status!==404)throw Error('Could not send a code. Please try again shortly.')
-   choose('code');fields.code.focus();return
+  form.setAttribute('aria-busy','true')
+  fields.account.readOnly=fields.password.readOnly=fields.code.readOnly=true
+  $('remember').disabled=true
+  $('submit').textContent=mode==='request'?'Sending code…':'Signing in…'
+  try{
+   if(mode==='request'){
+    const response=await fetch('/access/'+account,{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:'{}'})
+    if(!response.ok&&response.status!==404)throw Error('Could not send a code. Please try again shortly.')
+    choose('code');fields.code.focus();return
+   }
+   await api(mode,{account,remember:$('remember').checked,[mode]:fields[mode].value})
+   if(!updates&&params.has('manage'))await settings()
+   else studio()
+  }finally{
+   if(!leaving){
+    form.removeAttribute('aria-busy')
+    fields.account.readOnly=mode==='code'
+    fields.password.readOnly=fields.code.readOnly=false
+    fields.password.value=fields.code.value=''
+    $('remember').disabled=false
+    $('submit').textContent=mode==='request'?'Send code':'Sign in'
+   }
   }
-  const body={account,remember:$('remember').checked,[mode]:fields[mode].value}
-  fields[mode].value=''
-  const result=await api(mode,body)
-  if(!updates&&supported&&(!result.enrolled||params.has('manage')))await settings()
-  else studio()
- })
+ },mode==='request'?'Sending a code to your personal folder…':'Checking your account…')
 }
-choose('password')
+window.addEventListener('pagehide',()=>{fields.password.value=fields.code.value=''})
 run(async()=>{
  try{
   if(updates&&params.get('switch')==='1')return showLogin()
@@ -145,5 +189,5 @@ run(async()=>{
   else if(params.has('manage'))await settings()
   else studio()
  }catch(e){showLogin();throw e}
-})
+},'Checking this device…')
 </script></html>
