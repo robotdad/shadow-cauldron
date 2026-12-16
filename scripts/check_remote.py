@@ -22,7 +22,38 @@ def submit(path,index,workflow,context):
     return target
 
 
+def check_route(root):
+    cfg=dict(origin="https://studio.test:8193",state=str(root/"direct"),
+             name="test",key="synthetic",certificate=digest(b"test certificate"))
+    with patch.dict(worker.os.environ,SHADOW_COORDINATOR_IP="192.0.2.10"), \
+         patch.object(worker.socket,"create_connection") as connect, \
+         patch.object(worker.ssl,"SSLContext") as context, \
+         patch.object(worker.http.client,"HTTPSConnection") as https:
+        client=worker.Client(cfg)
+        conn=https.return_value
+        tls=context.return_value.wrap_socket
+        tls.return_value.getpeercert.return_value=b"wrong certificate"
+        try:
+            client.request("poll")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Mismatched coordinator certificate accepted")
+        conn.request.assert_not_called()
+        conn.port=8193
+        tls.return_value.getpeercert.return_value=b"test certificate"
+        response=conn.getresponse.return_value
+        response.status=200
+        response.read.return_value=b"{}"
+        assert client.request("poll")=={}
+        assert connect.call_args.args[0]==("192.0.2.10",8193)
+        assert tls.call_args.kwargs["server_hostname"]=="studio.test"
+        assert https.call_args.args[:2]==("studio.test",8193)
+        conn.request.assert_called_once()
+
+
 def run(root):
+    check_route(root)
     app.STORE=FieldStorage(root/"studio",{})
     current.set(Studio("test",False,"studio.test","nonce","host",False))
     pool=app.RENDER=Pool(app,{"a":digest(b"one"),"b":digest(b"two")})

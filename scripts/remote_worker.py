@@ -4,10 +4,12 @@ import base64
 import hashlib
 import hmac
 import http.client
+from ipaddress import ip_address
 import json
 import os
 from pathlib import Path
 import re
+import socket
 import ssl
 import subprocess
 import threading
@@ -27,6 +29,8 @@ class Client:
         self.cfg=config
         self.url=urlsplit(config["origin"])
         require(self.url.scheme=="https" and self.url.hostname and not self.url.path)
+        address=os.environ.get('SHADOW_COORDINATOR_IP') or config.get('address')
+        self.address=str(ip_address(address)) if address else None
         self.home=Path(config["state"]).expanduser().resolve()
         self.home.mkdir(mode=0o700,parents=True,exist_ok=True)
         self.owned=False
@@ -43,7 +47,12 @@ class Client:
         context.verify_mode=ssl.CERT_NONE
         conn=http.client.HTTPSConnection(self.url.hostname,self.url.port,context=context,timeout=25)
         try:
-            conn.connect()
+            if self.address:
+                # Route only the TCP connection. Keep the configured TLS name and HTTP Host.
+                with socket.create_connection((self.address,conn.port),timeout=conn.timeout) as raw:
+                    conn.sock=context.wrap_socket(raw,server_hostname=self.url.hostname)
+            else:
+                conn.connect()
             require(hmac.compare_digest(digest(conn.sock.getpeercert(binary_form=True)),self.cfg["certificate"]))
             conn.auto_open=False
             conn.request("POST","/render/v1",json.dumps(dict(op=op,**data)).encode(),
