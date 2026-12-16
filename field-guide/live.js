@@ -8,7 +8,9 @@ const total=j=>j.values.length*(j.rowValues?.length||1)
 const axisTitle=j=>j.mode==='layers'?(j.variation?'Print · layer '+(j.index+1)+' · '+j.variation:'Layered print'):j.mode==='snapshot'?'Shared by '+j.author:j.mode==='import'?j.story.title+' · Imagegen':(j.mode&&j.mode!=='replay'?j.mode+' · ':'')+(j.rowAxis?axes[j.rowAxis]+' × '+axes[j.axis]:axes[j.axis])
 const cellLabel=(j,n)=>[j.rowAxis?j.rowValues[Math.floor(n/j.values.length)]:null,j.values[n%j.values.length]].filter(v=>v!=null).join(' / ')
 const pathLabel=(j,x)=>j.mode==='layers'?(j.variation?j.variation[0].toUpperCase()+j.variation.slice(1)+' · '+x.params.printLayer:'Layered print'):j.mode==='snapshot'?'Shared by '+j.author+' · '+x.params.position:j.mode==='print'?[x.params.palette,x.params.finish,...(x.printSettings?.region==='plate'?['Geometry alone']:[x.params.blend,Math.round(100*x.params.opacity)+'% opacity'])].join(' · '):j.mode==='import'?j.story.title:[j.rowAxis,j.axis].filter(Boolean).map(k=>axes[k]+' '+String(x.params[k]).replaceAll('_',' ')).join(' × ')
-const liveTitle=k=>jobs.get(k)?.mode==='import'?'Imagegen reference edit':jobs.has(k)?axisTitle(jobs.get(k))+' · '+k.slice(-5):''
+const fieldTitle=j=>j.displayName||axisTitle(j)
+const liveTitle=k=>jobs.get(k)?.displayName||defaultTitle(k)
+const defaultTitle=k=>jobs.get(k)?.mode==='import'?'Imagegen reference edit':jobs.has(k)?axisTitle(jobs.get(k))+' · '+k.slice(-5):''
 let manualSize=false
 $('size').addEventListener('input',()=>manualSize=true)
 if(live)option($('family'),'Generated fields','generated')
@@ -49,7 +51,7 @@ function showAncestry(x){
  const a=add('a','',film);a.href=imageURL(item)
  if(item===x)a.setAttribute('aria-current','true')
  const img=new Image();img.src=item.thumb||item.file;img.alt=''
- a.append(img,j?.mode==='import'?j.story.title:j?.mode==='seed'?'Geometry · SDXL':j?axisTitle(j):title(item.k))
+ a.append(img,j?.displayName||(j?.mode==='import'?j.story.title:j?.mode==='seed'?'Geometry · SDXL':j?axisTitle(j):title(item.k)))
  a.title=item.model+' · '+item.file
  }
  for(const j of edits){
@@ -103,11 +105,11 @@ function trail(){
   ({sampler_name:'sampler',scheduler:'schedule',steps:'steps',seed:'seed',cfg:'guidance',denoise:'denoise',mix:'noise',threshold:'threshold'})[key]||'fields'
  if(exact){
   const name=document.createElement('strong')
-  name.textContent=current?(current.mode==='prompt'?current.prompt.slice(0,65):axisTitle(current)):title(exact)
+  name.textContent=current?.displayName||(current?(current.mode==='prompt'?current.prompt.slice(0,65):axisTitle(current)):title(exact))
   place.append(name)
   if(current?.parent)action(place,'← Source image',()=>{enter(current.parentRun);inspect(view.findIndex(x=>x.file===current.parent))})
   if(current?.binned)place.append('In recycle bin')
-  else if(current?.canBin)action(place,'Move field to bin',()=>binField(current)).className='binAction'
+  else if(current?.canBin)place.append(fieldActions(current))
  }else if(page==='saved')place.append('Starred in this browser')
  $('newField').hidden=!!space.readonly||!live
  if(!live){
@@ -141,7 +143,7 @@ function trail(){
  for(const [n,a] of chain.entries()){
  el.append('›')
  const next=chain[n+1]
- const label=next?pathLabel(a,lookup.get(next.parent)):axisTitle(a)
+ const label=a.displayName||(next?pathLabel(a,lookup.get(next.parent)):axisTitle(a))
  if(next)action(el,label,()=>enter(a.id))
  else{const b=document.createElement('b');b.textContent=label;el.append(b)}
  }
@@ -173,9 +175,9 @@ function liveDesk(){
  const h=document.createElement('h2');h.textContent='Generated fields';box.append(h)
  for(const j of jobs.values()){
  if(j.binned)continue
- const path=ancestors(j.id).map(axisTitle).join(' › ')
- row('liveList',j.images[0]?.thumb||j.parent,(j.mode==='prompt'?j.prompt.slice(0,55)+' · ':'')+path+' · '+j.id.slice(-5),progress(j)+' · '+(j.rowAxis?j.rowValues.length+' rows × '+j.values.length+' columns':j.values.slice(0,12).join(', ')+(j.values.length>12?' …':'')),'Dive in',()=>enter(j.id))
- if(j.canBin)action(box.lastElementChild.querySelector('div'),'Move field to bin',()=>binField(j))
+ const path=ancestors(j.id).map(fieldTitle).join(' › ')
+ row('liveList',j.images[0]?.thumb||j.parent,(!j.displayName&&j.mode==='prompt'?j.prompt.slice(0,55)+' · ':'')+path+' · '+j.id.slice(-5),progress(j)+' · '+(j.rowAxis?j.rowValues.length+' rows × '+j.values.length+' columns':j.values.slice(0,12).join(', ')+(j.values.length>12?' …':'')),'Dive in',()=>enter(j.id))
+ if(j.canBin)box.lastElementChild.querySelector('div').append(fieldActions(j))
  }
 }
 function detailLinks(x){
@@ -236,8 +238,8 @@ function detailLinks(x){
  }
  if(jobs.has(x.k))action(box,'Open this field',()=>enter(x.k))
  const related=jobs.get(x.k)
- if(related?.canBin&&!related.binned)action(box,'Move entire field to bin',()=>binField(related))
- for(const j of jobs.values())if(!j.binned&&j.parent===x.file)action(box,axisTitle(j)+' › '+progress(j),()=>enter(j.id))
+ if(related?.canBin&&!related.binned)box.append(fieldActions(related))
+ for(const j of jobs.values())if(!j.binned&&j.parent===x.file)action(box,fieldTitle(j)+' › '+progress(j),()=>enter(j.id))
 }
 function branchFrom(n,initialMode='evolve',work=null){
  stopDrift();$('sourceChoice').hidden=true
@@ -450,6 +452,7 @@ $('sweepForm').onsubmit=async e=>{
  finally{busy=false;$('share').disabled=$('launch').disabled=false}
 }
 let seq=0
+document.addEventListener('fieldRenamed',()=>refresh().catch(offline))
 async function refresh(first=false){
  const id=++seq
  const since=Object.fromEntries([...jobs].map(([k,j])=>[k,j.images.length]))
@@ -457,7 +460,7 @@ async function refresh(first=false){
  if(id!==seq)return
  $('offline').hidden=true
  if(!first)for(const j of data)if(jobs.has(j.id))j.images=jobs.get(j.id).images.concat(j.images)
- const rev=data.map(j=>[j.id,j.status,j.images.length,j.binned].join('/')).join(',')
+ const rev=JSON.stringify(data.map(j=>[j.id,j.status,j.images.length,j.binned,j.displayName]))
  if(!first&&rev===revision)return
  if(!first){
   const removed=new Set([...jobs.keys()].filter(k=>!data.some(j=>j.id===k)))
@@ -471,7 +474,7 @@ async function refresh(first=false){
  if(first)return
  if(page==='plans')liveDesk()
  else if(!$('detail').open&&!$('sweep').open)render()
- else{trail();if($('detail').open)detailLinks(view[cur]);if($('sweep').open)count()}
+ else{trail();if($('detail').open){imageTitle(view[cur]);detailLinks(view[cur])}if($('sweep').open)count()}
 }
 function offline(){ $('offline').hidden=false;$('offline').textContent='Field service unavailable. Reconnecting…' }
 async function boot(){

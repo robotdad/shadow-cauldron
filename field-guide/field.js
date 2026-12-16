@@ -302,7 +302,11 @@ $('pickSource').onclick=()=>{
  window.scrollTo(0,0)
 }
 $('cancelSource').onclick=()=>$('sourceChoice').hidden=true
-function tileHTML(x,n){return `<div class="tile"><button aria-label="Inspect ${title(x.k)} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button title="Toggle local save" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
+function imageTitle(x){
+ const j=jobs.get(x.k)
+ $('title').textContent=j?.displayName||(j?.mode==='prompt'?'Explore this image':j?pathLabel(j,x):title(x.k))
+}
+function tileHTML(x,n){return `<div class="tile"><button aria-label="Inspect ${title(x.k).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button title="Toggle local save" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
 function render(){
  trail()
  view=all.filter(x=>(exact||!jobs.get(x.k)?.binned)&&(page!=='saved'||saved[x.file])&&(!exact||x.k===exact)&&(!$('family').value||(jobs.has(x.k)?'generated':group(x.k))===$('family').value)&&(!$('subject').value||subject(ancestors(x.k)[0]?.parentRun||x.k)===$('subject').value))
@@ -422,11 +426,10 @@ function inspect(n){
  const x=view[cur]
  describePlate(x);rememberImage(x);detailLinks(x);$('photo').src=x.file;$('place').textContent=(cur+1)+' / '+view.length
  const job=jobs.get(x.k)
- const caption=job?pathLabel(job,x):title(x.k)
- $('title').textContent=job?.mode==='prompt'?'Explore this image':caption
+ imageTitle(x)
  $('prompt').textContent=(x.imported?'Suggested SDXL prompt · ':'')+x.prompt
  $('facts').replaceChildren()
- if(job?.mode==='prompt')$('medium').textContent=caption
+ if(job?.mode==='prompt')$('medium').textContent=pathLabel(job,x)
  for(const [k,v] of [['model',x.model],...(x.negative?[['negative prompt',x.negative]]:[]),...settings(x)]){
  const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('facts').append(dt,dd)}
  $('record').href=x.meta;$('input').hidden=!x.aux;$('input').href=x.aux||'';$('grid').href='../runs/round-02-main/'+x.k+'/index.html'

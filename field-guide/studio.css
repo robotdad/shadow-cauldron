@@ -441,8 +441,6 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
 .sc #detail #collectSave{padding:10px 14px;background:var(--brass);color:#161711;font-weight:600}
 .sc #detail #collectPanel p{font-size:13px;overflow-wrap:anywhere}
 .sc #detail #collected{color:var(--brass)}
-#storage{width:93.2%;max-width:1920px;margin:30px auto;color:var(--fade);font-size:14px}
-#storage summary{cursor:pointer;color:var(--brass)}
 #locations{display:grid;grid-template-columns:auto 1fr;gap:8px 20px}
 #locations dd{margin:0;overflow-wrap:anywhere;font-family:Consolas,monospace}
 @media(max-width:480px){
@@ -590,8 +588,8 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
 .sc #printEditor article .workActions{flex-wrap:wrap}
 .sc .workActions button[hidden]{display:none}
 #workCards input{width:100%;min-height:40px}
-.sc #fieldPlace .binAction{color:#cfbca7;background:transparent;border:none}
-@media(max-width:520px){.sc #fieldPlace:has(.binAction) a{display:none}.sc #fieldPlace .binAction{margin-left:auto}}
+
+
 
 /* One orientation line per workspace, with help that keeps the editor open. */
 .sc .deskIntro{display:flex;align-items:center;gap:12px;padding:6px 3.4%;min-height:48px;border-bottom:1px solid var(--edge);color:var(--fade);font-size:14px}
@@ -733,4 +731,38 @@ body.sc-construction:has(.sc-nav){padding:0;max-width:none}
  .sc-field:not(.driftWall) #fieldBar #shuffle:before{content:'⤨';font-size:19px}
  .sc-field #fieldBar #driftSpeed{font-size:13px}
  .sc-field #fieldBar #expandDrift{width:34px}
+}
+
+/* Shared controls keep a generous hit area around the line drawings. */
+body.sc :is(#detail,#fieldStart,#picker,#newPrompt,#fieldPlace,#workCards,#liveList,.sc-nav,header,.bar,dialog,.studyEntry) .scIcon{
+ display:inline-grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0;margin:0;flex:none;cursor:pointer;border:0;border-radius:50%;background:transparent;color:#ccc6b5;clip-path:none
+}
+body.sc .scIcon svg{width:20px;height:20px;margin:0;pointer-events:none}
+body.sc .scIcon[data-icon=close] svg{width:23px;height:23px}
+body.sc :is(#detail,dialog,main,header,.bar,.sc-nav,section,div) .scIcon:is(:hover,:focus-visible){background:#e9c88d16;color:var(--brass)}
+body.sc :is(#detail,main,div) .scIcon[data-icon=bin]:is(:hover,:focus-visible){color:#ffad97;background:#f09f8d16}
+.sc .fieldTools{display:inline-flex;align-items:center;flex:none}
+.sc #detail #children .fieldTools:before{content:none}
+#fieldPlace strong,.studyEntry h3,#liveList article div,#trail>*{overflow-wrap:anywhere}
+.studyEntry{display:flex;align-items:center;border-bottom:1px solid var(--edge)}
+#ledger .studyEntry .study{flex:1;min-width:0;border-bottom:none}
+.studyEntry .study>div:nth-child(2){min-width:0}
+.sc .space-dialog form.nameForm{float:none}
+.sc .nameForm label{background:none;border:none;padding:0}
+.sc .nameForm input{display:block;width:100%;padding:10px;margin-top:8px;font:16px system-ui;color:var(--paper);background:var(--ink);border:1px solid var(--edge)}
+.sc :is(.space-dialog,#keys,#notes,dialog#zoom,#edit,#sweep)>.scIcon,.sc #leavePicker{float:right}
+.sc #sweep .parentline{padding-right:48px}
+.sc #sweep>.scIcon,.sc #keys>.scIcon,body.sc dialog#zoom>.scIcon{position:absolute;right:10px;top:10px;z-index:4;background:#161813df}
+.sc #keys h2{padding-right:44px}
+.sc .bar:has(>.scIcon),.sc .section-head:has(>.scIcon){flex-wrap:nowrap;justify-content:space-between}
+@media(min-width:801px){
+ body.sc #detail .predella #close{position:absolute;top:10px;right:10px;z-index:5;background:#161813ed}
+ .sc #detail .folio>:first-child{padding-right:44px}
+}
+@media(max-width:800px){
+ body.sc #detail .predella #close{margin-left:auto}
+ .sc .sc-end{gap:2px}
+ .studyEntry .arrow{display:none}
+ #locations{grid-template-columns:1fr;gap:4px}
+ #locations dd{margin-bottom:12px}
 }

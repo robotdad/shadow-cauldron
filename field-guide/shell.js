@@ -47,6 +47,14 @@
   button.onclick=()=>button.setAttribute('aria-expanded',button.getAttribute('aria-expanded')!=='true')
   if(parent!==window)document.getElementById('patternHint').textContent='Choose a pattern, then apply it or cancel to go back.'
  }
+ // Keep the existing handlers and dialog form semantics.
+ for(const button of document.querySelectorAll('dialog button[aria-label="Close"],#close,#closePicker,#hideField,#cancelPicker,#closePrint,#notes>button,dialog#zoom>button,#keys>button,#leavePicker')){
+  const label=({closePrint:'Close print',hideField:'Close variations',leavePicker:'Back to editor',cancelPicker:'Cancel selection'})[button.id]
+  decorateIcon(button,'close',label||'Close')
+ }
+ for(const panel of document.querySelectorAll('dialog#edit,dialog#sweep')){
+  panel.prepend(iconButton('close','Close',()=>panel.close()))
+ }
  if(parent!==window)return
  const logo='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 19h40M6 20a18 18 0 0036 0M10 19l14 24 14-24M10 37L24 9l14 28zM24 3v42M18 9h12"/><circle cx="24" cy="22" r="14"/><circle cx="24" cy="22" r="4"/></svg>'
  const nav=document.createElement('div')

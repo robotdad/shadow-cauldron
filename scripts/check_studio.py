@@ -155,8 +155,18 @@ assert not work('list',other)['items']
 blocked('open',actor=other,id=record['id'])
 blocked('binField',actor=other,id=cells[0]['k'])
 blocked('binField',id='../starter')
+key=cells[0]['k']
+original=app.queue.read(app.STORE,key)
+blocked('renameField',actor=other,id=key,name='Another name')
+blocked('renameField',id=key,name='x'*101)
+work('renameField',id=key,name='  Green   gate ')
+assert app.queue.read(app.STORE,key)==dict(original,displayName='Green gate')
+blocked('renameField',id=key,name='Stale')
+work('renameField',id=key,name='',previous='Green gate')
+assert app.queue.read(app.STORE,key)==original
 for key in [y['k'],cells[0]['k']]:
     work('binField',id=key)
+    blocked('renameField',id=key,name='Hidden')
     stamp=app.queue.read(app.STORE,key)['binned']
     blocked('deleteField',id=key,confirm=stamp)
     work('restoreField',id=key)

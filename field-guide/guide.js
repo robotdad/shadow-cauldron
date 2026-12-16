@@ -239,7 +239,7 @@ function compareField(d,box,rows,query,popup,onSample){
  const body=ui('div')
  box.append(header,body)
  for(const [n,j] of rows.entries()){
-  const label=j.prompt?.trim().slice(0,38)||axisLabel(j.variation||j.axis)
+  const label=j.displayName||j.prompt?.trim().slice(0,38)||axisLabel(j.variation||j.axis)
   select.add(new Option(label+' · '+j.images.length+' images · '+j.id.slice(-4),n))
  }
  select.value=String(Math.max(0,rows.findIndex(j=>j.id===query.get('run'))))
@@ -349,7 +349,7 @@ async function renderLesson(host,id,query,choose,popup){
 window.openFieldLesson=(id,query)=>{
  const panel=ui('dialog',null,'guidePanel'),content=ui('div')
  panel.setAttribute('aria-label','Field guide')
- const close=ui('button','Close ×')
+ const close=iconButton('close','Close field guide')
  close.type='button';close.onclick=()=>panel.close()
  const bar=ui('div',null,'lessonLine lessonBar')
  bar.append(ui('strong','Field guide'),close)

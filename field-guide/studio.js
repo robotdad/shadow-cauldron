@@ -40,14 +40,6 @@ function ornament(type){
  return '<svg aria-hidden="true" viewBox="-54 -54 108 108" fill="none" stroke="currentColor" stroke-width=".85">'+ring(46)+ring(44)+spin(4,'<path d="M0 -54L1 -47 4 -46 1 -45 0 -40 -1 -45 -4 -46 -1 -47Z" fill="currentColor"/>')+(shapes[type]||spin(9,'<rect x="-30" y="-30" width="60" height="60"/>'))+'</svg>'
 }
 async function home(){
- el('storage').ontoggle=async()=>{
-  if(!el('storage').open)return
-  const cfg=await (await studioFetch('/api/storage')).json()
-  el('locations').replaceChildren()
-  for(const [name,path] of [['New fields',cfg.fields],...cfg.archives.map(folder=>['Existing fields',folder]),['Curiosities',cfg.curiosities||'Not configured'],['Default collection',cfg.collection]]){
-   el('locations').append(node('dt',name),node('dd',path))
-  }
- }
  const config=await (await studioFetch("/api/print")).json()
  const full=query.has('library')
  el('home').hidden=false;el('table').hidden=el('recent').hidden=el('libraryLink').hidden=full
@@ -84,6 +76,11 @@ async function home(){
  lightTable()
  recentFields()
 }
+document.addEventListener('fieldRenamed',({detail})=>{
+ const field=jobs.find(j=>j.id===detail.id)
+ if(field)field.displayName=detail.displayName
+ recentFields()
+})
 function recentFields(){
  showQueue()
  el("studies").replaceChildren()
@@ -101,10 +98,10 @@ function recentFields(){
   const settings=j.images[0]?.printSettings
   const single=settings&&n===1?[settings.palette,settings.finish,settings.region==='plate'?'plate':'overlay'].join(' '):''
   const names={printLayer:j.variation?'Print · '+j.variation:'Layered print',hue:'Color · Hue',temperature:'Color · Temperature',saturation:'Color · Saturation',balance:'Color · Pigment balance',ink:'Construction · Ink',sides:'Construction · Order',radius:'Construction · Radius',turn:'Construction · Rotation',sampler_name:'Sampler',cfg:'Guidance',mix:'Noise mix'}
-  const title=j.mode==='snapshot'?'Shared by '+j.author:JSON.parse(studioStorage.getItem('shadow.run.'+j.id)||'null')?.name||j.story?.title||(j.mode==="prompt"?j.prompt.slice(0,42):"")||single||[j.rowAxis,j.axis].filter(Boolean).map(k=>names[k]||k).join(' × ').replaceAll('_',' ')
+  const title=j.displayName||(j.mode==='snapshot'?'Shared by '+j.author:JSON.parse(studioStorage.getItem('shadow.run.'+j.id)||'null')?.name||j.story?.title||(j.mode==="prompt"?j.prompt.slice(0,42):"")||single||[j.rowAxis,j.axis].filter(Boolean).map(k=>names[k]||k).join(' × ').replaceAll('_',' '))
   const desc=node('div')
   const date=j.created?new Date(j.created).toLocaleDateString(undefined,{month:'short',day:'numeric'}):''
-  desc.append(node('h3',title+(space.shared&&j.mode!=='snapshot'?' · '+j.author:'')),node('span',j.images.length+' '+(j.images.length===1?'image':'images')+(j.status&&j.status!=='complete'?' · '+j.status:'')))
+  desc.append(node('h3',title+(space.shared&&(j.displayName||j.mode!=='snapshot')?' · '+j.author:'')),node('span',j.images.length+' '+(j.images.length===1?'image':'images')+(j.status&&j.status!=='complete'?' · '+j.status:'')))
   if(['queued','running','stopping'].includes(j.status)){
    const total=j.values.length*(j.rowValues?.length||1)
    desc.lastChild.textContent=j.images.length+' / '+total+' · '+j.status
@@ -113,7 +110,10 @@ function recentFields(){
    desc.append(progress)
   }
   a.append(strip,desc,node('time',date),node('span','↗','arrow'))
-  el('studies').append(a)
+  const entry=node('div','','studyEntry')
+  entry.append(a)
+  if(j.canBin)entry.append(fieldActions(j))
+  el('studies').append(entry)
  }
 }
 function setupPicker(trigger,onPick){
@@ -465,7 +465,7 @@ function lightTable(){
    if(!response.ok)return
    const updates=(await response.json()).filter(j=>!j.binned)
    if(updates.length!==jobs.length&&jobs.some(j=>!updates.some(u=>u.id===j.id)))return location.reload()
-   if(!updates.some(j=>j.images.length||existing.get(j.id)?.status!==j.status)){if(activeFields().length)workerState();return}
+   if(!updates.some(j=>j.images.length||existing.get(j.id)?.status!==j.status||existing.get(j.id)?.displayName!==j.displayName)){if(activeFields().length)workerState();return}
    jobs=updates.map(j=>({...j,images:[...(existing.get(j.id)?.images||[]),...j.images]}))
    recentFields()
    if(feed!=='stars'&&pool().length>wall.children.length)el('nextSet').disabled=el('rotate').disabled=false
@@ -852,7 +852,7 @@ async function workShelf(){
   el('workHint').textContent=bin?'Kept until you delete them. Restore a field to return it to browsing.':'Private to you in this studio. Edited studies save here automatically.'
   cards.replaceChildren()
   const rows=items.filter(i=>!!i.binned===bin)
-  if(bin)rows.push(...discarded.map(j=>({id:j.id,tool:'field',title:j.prompt||j.story?.title||j.mode,
+  if(bin)rows.push(...discarded.map(j=>({id:j.id,tool:'field',title:j.displayName||j.prompt||j.story?.title||j.mode,
    binned:j.binned,file:j.images[0]?.thumb||j.images[0]?.file,count:j.images.length})))
   if(!rows.length)cards.append(node('p',bin?'The bin is empty.':'Try a prompt, paint a mask or start a print.'))
   for(const item of rows.sort((a,b)=>(b.binned||b.updated).localeCompare(a.binned||a.updated))){
@@ -886,7 +886,7 @@ async function workShelf(){
     input.select()
    }
    if(bin)controls.append(workButton('Restore',()=>run(()=>change('restore'))),workButton('Delete forever',()=>run(()=>change('delete'))))
-   else controls.append(workButton('Resume',()=>run(()=>openWork(item.id))),workButton('Rename',rename),workButton('Move to bin',()=>run(()=>change('bin'))))
+   else controls.append(workButton('Resume',()=>run(()=>openWork(item.id))),iconButton('rename','Rename draft',rename),iconButton('bin','Move draft to recycle bin',()=>run(()=>change('bin'))))
    cards.append(card)
   }
   if(location.hash==='#bin'||location.hash==='#workShelf')panel.scrollIntoView({block:'start'})

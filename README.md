@@ -176,7 +176,9 @@ Drafts are private to the current account and studio, including in shared spaces
 
 ### Recycle bin
 
-On a finished field, choose **Move field to bin**. In Studio, each draft also has **Move to bin**. Open **Recycle bin** to restore or permanently delete individual items. There is no automatic expiry. Removing a shared field affects browsing for everyone in that studio. Only its creator can move it.
+Use the pencil beside a finished field in Studio or Fields to name it. Clear the name to return to the original title. The name follows the field across devices without changing its URL, prompt or branches. In a shared studio everyone sees the new name.
+
+The bin icon moves a field or draft to the recycle bin. From an image, this affects its entire field. Check the image count before confirming. Open **Recycle bin** to restore or permanently delete individual items. There is no automatic expiry. Removing a shared field affects browsing for everyone in that studio. Only its creator can move it.
 
 The bin hides fields from browsing while keeping the files, links and branch history intact. It does not revoke access. Permanent deletion removes the field directory. The server protects imported originals, active jobs, archives and fields referenced by other fields, work items (including binned drafts) or saved draft links. Browser-only bookmarks, stars, plans and local recipes are outside that check.
 
@@ -234,7 +236,7 @@ Saved incantations, names and links back to the recipe live in this browser on t
 
 ## Field storage and Curiosities
 
-Studio → **Storage on this computer** shows the configured destinations. The default is local `runs/fields`. Keep personal paths in `shadow.local.json` in the library directory (beside this README for source launches). See [the example](config/shadow.example.json). Every key is optional. Edit the existing file rather than overwriting it. Restart the studio when the queue is idle. The worker and model directories stay where they are.
+The gear in the top bar opens **Settings**. **Storage** shows the configured destinations. The default is local `runs/fields`. Keep personal paths in `shadow.local.json` in the library directory (beside this README for source launches). See [the example](config/shadow.example.json). Every key is optional. Edit the existing file rather than overwriting it. Restart the studio when the queue is idle. The worker and model directories stay where they are.
 
 - `fields` chooses an existing dedicated folder for new field directories including images, thumbnails, graphs, inputs and receipts. Use an absolute path accessible to the studio process, such as `//server/share/Shadow Cauldron/fields`. `SHADOW_FIELDS` overrides it. Leave it unset for local storage. ComfyUI's own output, working inputs, the original catalog and draft links stay local.
 - The original local fields remain available. When switching away from another location keep it in `archives`, a list of previous field folders. A field ID must occur only once. Old field and image links are independent of the drive. These directories are trusted, single-studio storage. Do not point multiple running servers at them. Complete the queue before changing paths. If a configured folder is missing, reconnect it before starting. No files are migrated. An outage during a render can interrupt it. Inspect receipts before retrying.

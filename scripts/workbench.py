@@ -28,14 +28,14 @@ def studio_work(store, sc, data, jobs, files):
         rows=[{k:v for k,v in item.items() if k!="state"} for item in drafts(store) if sc.owns(item)]
         return dict(items=sorted(rows,key=lambda row:row["updated"],reverse=True))
     key=data["id"]
-    if action in ("binField","restoreField","deleteField"):
+    if action in ("renameField","binField","restoreField","deleteField"):
         if not FIELD_ID.fullmatch(key) or key not in jobs:
             raise ValueError("Unknown field.")
         j=jobs[key]
         folder=store.folder(key)
         if (not sc.owns(j) or j["status"] in ACTIVE or folder.parent not in (store.local,store.output)
                 or folder.resolve()!=folder or folder.name!=key):
-            raise ValueError("Only the creator can move a finished field in writable storage.")
+            raise ValueError("Only the creator can change a finished field in writable storage.")
         if action=="deleteField":
             if not j.get("binned") or data.get("confirm")!=j["binned"]:
                 raise ValueError("Review this field in the bin first.")
@@ -61,12 +61,24 @@ def studio_work(store, sc, data, jobs, files):
             shutil.rmtree(detached)
         else:
             updated=dict(j)
-            if action=="binField":
+            if action=="renameField":
+                if j.get("binned"):
+                    raise ValueError("Restore this field before renaming it.")
+                if data.get("previous","")!=j.get("displayName",""):
+                    raise ValueError("The name changed. Reload before renaming.")
+                if not isinstance(data.get("name"),str) or len(data["name"])>100:
+                    raise ValueError("Use a field name of up to 100 characters.")
+                name=" ".join(data["name"].split())
+                if name:
+                    updated["displayName"]=name
+                else:
+                    updated.pop("displayName",None)
+            elif action=="binField":
                 updated.setdefault("binned",now())
             else:
                 updated.pop("binned",None)
             if read(store,key)!=j:
-                raise ValueError("The field changed. Reload before moving it.")
+                raise ValueError("The field changed. Reload before changing it.")
             persist(store,updated)
             jobs[key]=updated
         return dict(ok=True)

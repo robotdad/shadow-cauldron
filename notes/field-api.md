@@ -200,6 +200,7 @@ POST `/api/work` with the same studio and origin headers as other writes. The se
 
 - `save` takes a random 32-character lowercase hex id, version (zero to create), tool, title, optional source file and state object. The returned version is required for the next change. The state may be unfinished and is never executed as a render request.
 - `rename` takes label, id and version. `bin`, `restore` and `delete` require id and version. Delete also requires the binned timestamp as confirm.
+- Use `renameField` with a field `id`, a string `name` up to 100 characters and `previous` equal to the current `displayName` (empty if absent). A blank name restores the default title. Creators can rename their finished, writable fields outside the bin. Links and generation settings stay unchanged.
 - Field records in `/api/fields` include canBin and optionally binned. Omit binned rows from browsing and retain them for lineage. Use `binField`, `restoreField` or `deleteField` with a field id. Permanent removal requires the current binned timestamp as confirm and is blocked when the source is still in use.
 
 ## Print room

@@ -39,6 +39,8 @@ async function studioFetch(route,options={}){
 }
 if(space.member)window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 function studioMenu(nav){
+ const settings=iconButton('settings','Settings',showSettings)
+ nav.querySelector('.sc-end a').before(settings)
  if(!space.user)return
  if(space.readonly){
   const ids=['launch','submitPrompt','save','saveGrid','evolve','run','sendCopy']
@@ -98,6 +100,7 @@ function studioMenu(nav){
   }
   panel.append(signout)
  }
+ decorateIcon(panel.querySelector('form button'),'close','Close studios')
  document.body.append(panel)
  toggle.onclick=()=>panel.showModal()
 }
@@ -204,9 +207,86 @@ function watchWork(tool,host,read,restored=workEntry){
 }
 async function binField(j){
  const size=j.images.length
- if(!confirm('Move this field of '+size+' images to the bin? '+(space.shared?'It will disappear from shared browsing for everyone. ':'')+'Restore it in Studio. Existing branches keep their source.'))return
+ if(!confirm('Move '+(j.displayName?'“'+j.displayName+'”':'this field')+' and all '+size+' '+(size===1?'image':'images')+' to the recycle bin? '+(space.shared?'It will disappear from shared browsing for everyone. ':'')+'Restore it in Studio. Existing branches keep their source.'))return
  try{
   await workAPI('binField',{id:j.id})
-  location.assign('studio.html#bin')
+  if(location.pathname.endsWith('/studio.html')){
+   location.hash='bin'
+   location.reload()
+  }else location.assign('studio.html#bin')
  }catch(e){alert(e.message)}
+}
+
+const iconPaths={
+ close:'M6 6l12 12M18 6L6 18',
+ rename:'M4 20l4.5-1L21 6.5 17.5 3 5 15.5 4 20Zm10.5-14 3.5 3.5M13 20h7',
+ bin:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+ settings:'M10 2h4l.6 2.6 2 .9L19 4.2l2 3.5-2 1.9v4.8l2 1.9-2 3.5-2.4-1.3-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.8l-2-3.5 2-1.9V9.6L3 7.7l2-3.5 2.4 1.3 2-.9L10 2ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0'
+}
+function decorateIcon(button,kind,label){
+ button.classList.add('scIcon')
+ button.dataset.icon=kind
+ button.title=label
+ button.setAttribute('aria-label',label)
+ button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+iconPaths[kind]+'"/></svg>'
+ return button
+}
+function iconButton(kind,label,fn){
+ return decorateIcon(workButton('',fn),kind,label)
+}
+function studioDialog(title){
+ const panel=document.createElement('dialog')
+ panel.className='space-dialog'
+ panel.setAttribute('aria-label',title)
+ panel.onclose=()=>panel.remove()
+ const heading=document.createElement('h2')
+ heading.textContent=title
+ panel.append(iconButton('close','Close',()=>panel.close()),heading)
+ document.body.append(panel)
+ return panel
+}
+async function showSettings(){
+ const panel=studioDialog('Settings')
+ panel.insertAdjacentHTML('beforeend','<h3>Storage</h3><dl id="locations" aria-live="polite">Loading…</dl>')
+ panel.showModal()
+ const list=panel.querySelector('dl')
+ try{
+  const response=await studioFetch('/api/storage')
+  if(!response.ok)throw Error()
+  const cfg=await response.json()
+  list.replaceChildren()
+  for(const [name,path] of [['New fields',cfg.fields],...cfg.archives.map(folder=>['Existing fields',folder]),['Curiosities',cfg.curiosities||'Not configured'],['Default collection',cfg.collection]]){
+   const key=document.createElement('dt'),value=document.createElement('dd')
+   key.textContent=name;value.textContent=path
+   list.append(key,value)
+  }
+  if(!space.shared&&!space.member&&space.provider!=='host')panel.insertAdjacentHTML('beforeend','<p>Set destinations in shadow.local.json on the studio host. Existing fields keep their links.</p>')
+ }catch{list.textContent='Storage details are unavailable.'}
+}
+function fieldActions(j){
+ const group=document.createElement('span')
+ group.className='fieldTools'
+ group.append(iconButton('rename','Rename field',()=>renameField(j)),iconButton('bin','Move field to recycle bin',()=>binField(j)))
+ return group
+}
+function renameField(j){
+ const panel=studioDialog('Rename field')
+ panel.insertAdjacentHTML('beforeend','<form class="nameForm"><label>Field name<input autofocus maxlength="100" autocomplete="off"></label><p>Leave blank to use the original title. Links and branches stay the same.</p><p role="alert"></p><button>Save name</button></form>')
+ const form=panel.querySelector('form'),input=form.querySelector('input'),save=form.querySelector('button')
+ const previous=j.displayName||''
+ input.value=previous
+ if(space.shared)form.querySelector('p').prepend('Everyone in this studio will see this name. ')
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const name=input.value.trim().replace(/\s+/g,' ')
+  save.disabled=true
+  try{
+   await workAPI('renameField',{id:j.id,name,previous})
+   j.displayName=name||undefined
+   panel.close()
+   document.dispatchEvent(new CustomEvent('fieldRenamed',{detail:j}))
+  }catch(err){form.querySelector('[role=alert]').textContent=err.message;save.disabled=false}
+ }
+ panel.showModal()
+ input.select()
 }
