@@ -146,6 +146,7 @@
   const open=tools.getAttribute('aria-expanded')!=='true'
   tools.setAttribute('aria-expanded',open)
   document.body.classList.toggle('sc-expanded',open)
+  if(open)window.scrollTo(0,0)
  }
  const tiles=document.getElementById('tiles'), key=document.getElementById('axisKey'), info=document.getElementById('readout')
  function read(e){
@@ -156,7 +157,7 @@
   const j=jobs.get(x.k)
   const cols=j?.values.length||Number(document.getElementById('size').value)
   const p=x.printSettings
-  info.textContent=[j?.rowAxis?'Row '+(1+Math.floor(i/cols))+' · Column '+(1+i%cols):'#'+(i+1),
+  info.textContent=[exact&&j?.rowAxis?'Row '+(1+Math.floor(i/cols))+' · Column '+(1+i%cols):'#'+(i+1),
    p?[p.palette,p.finish,p.region==='plate'?'Geometry only':p.blend+' at '+Math.round(p.opacity*100)+'% opacity'].join(' · '):
    j?[j.rowAxis,j.axis].filter(Boolean).map(k=>k+' '+x.params[k]).join(' · '):title(x.k)].join('   /   ')
  }

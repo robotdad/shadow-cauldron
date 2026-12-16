@@ -88,7 +88,7 @@ function lesson(id,section,title,body,look,related,axes=[]){
 }
 lesson('fields','In the studio','Fields & branches',
  'A field puts variations side by side. Open one image and make another field from it. Each branch remembers its source, so you can follow a promising detail without losing the other possibilities.',
- 'Follow the outline of a single object across the images. Open a favorite, then use Source image to trace it back.',
+ 'Mixed fields draws from different experiments. Remix deals a fresh selection. Drift fades in one image at a time within your filters. Use Back to recover a passing image. Open a field to see its original order.',
  'seed layers recipes recovery')
 lesson('recovery','In the studio','Keeping your work',
  'In progress holds editable drafts, including brush strokes. A star marks a favorite in this browser. Collect saves an image and technique notes to a configured Curiosities library.',

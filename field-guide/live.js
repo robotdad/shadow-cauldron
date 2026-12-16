@@ -97,6 +97,7 @@ function trail(){
  const el=$('trail');el.replaceChildren()
  const place=$('fieldPlace'),current=jobs.get(exact)
  place.replaceChildren()
+ $('latestField').hidden=true
  const key=current?.rowAxis==='sampler_name'?current.rowAxis:current?.axis
  place.dataset.lesson=({layers:'layers',construction:'drawing',color:'color',print:'layers',compose:'mask'})[current?.mode]||
   ({sampler_name:'sampler',scheduler:'schedule',steps:'steps',seed:'seed',cfg:'guidance',denoise:'denoise',mix:'noise',threshold:'threshold'})[key]||'fields'
@@ -108,9 +109,7 @@ function trail(){
   if(current?.binned)place.append('In recycle bin')
   else if(current?.canBin)action(place,'Move field to bin',()=>binField(current)).className='binAction'
  }else if(page==='saved')place.append('Starred in this browser')
- const promptLink=document.createElement('a')
- promptLink.href='studio.html?new';promptLink.textContent='＋ From a prompt'
- if(!space.readonly&&live)place.append(promptLink)
+ $('newField').hidden=!!space.readonly||!live
  if(!live){
  const a=document.createElement('a');a.href=liveURL+location.search;a.textContent='Open live field to generate ↗';el.append(a);return
  }
@@ -120,10 +119,15 @@ function trail(){
  if(exact)action(el,'Copy field URL',()=>copyURL(liveURL+'?run='+encodeURIComponent(exact)))
  if(!j){
  const recent=[...jobs.values()].find(j=>!j.binned)
- if(recent&&page==='browse'){
- el.append(active(recent)?'Rendering':'Latest field')
- action(el,title(recent.id)+' · '+progress(recent),()=>enter(recent.id))
- action(el,'All branches',()=>show('plans'))
+ if(recent&&page==='browse'&&!exact&&!$('family').value&&!$('subject').value){
+  if(active(recent)){
+   el.append('Rendering')
+   action(el,title(recent.id)+' · '+progress(recent),()=>enter(recent.id)).className='jobControl'
+  }else{
+   $('latestField').hidden=false
+   $('latestField').title=title(recent.id)
+   $('latestField').onclick=()=>enter(recent.id)
+  }
  }
  return
  }
@@ -236,6 +240,7 @@ function detailLinks(x){
  for(const j of jobs.values())if(!j.binned&&j.parent===x.file)action(box,axisTitle(j)+' › '+progress(j),()=>enter(j.id))
 }
 function branchFrom(n,initialMode='evolve',work=null){
+ stopDrift();$('sourceChoice').hidden=true
  if(!live){location.href=liveURL+'?run='+view[n].k+'&image='+encodeURIComponent(view[n].file)+'&branch=1';return}
  selected=view[n].imported?{...view[n],params:view[n].branchDefaults}:view[n]
  $('sample').src=selected.file

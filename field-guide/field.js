@@ -49,7 +49,11 @@ function filters(k){
 filters(exact)
 function show(p){
  page=p
+ $('sourceChoice').hidden=true
+ if(p==='plans'){stopDrift();$('discovery').hidden=true}
  for(const k of ['browse','saved','plans'])$(k).classList.toggle('active',p===k)
+ $('fieldTools').hidden=p==='plans'
+ $('zoom').hidden=p==='plans'||!jobs.get(exact)?.rowAxis
  $('field').hidden=p==='plans';$('desk').hidden=p!=='plans'
  $('saved').textContent='Starred · '+Object.keys(saved).length
  if(p==='plans')desk();else render()
@@ -57,11 +61,150 @@ function show(p){
 for(const k of ['browse','saved','plans'])$(k).onclick=()=>{resetRoute();exact='';filters('');show(k)}
 $('family').onchange=$('subject').onchange=()=>{resetRoute();exact='';render()}
 $('help').onclick=()=>$('keys').showModal()
+// Keep a mix stable through polling, opening an image and returning to the gallery.
+let mixOrder=[],mixScope='',mixKey='',driftTimer,driftCursor=0,settleUntil=0
+const swaps=[]
+function shuffled(items){
+ for(let i=items.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  ;[items[i],items[j]]=[items[j],items[i]]
+ }
+ return items
+}
+function mixed(items){
+ const groups=new Map()
+ for(const x of items){
+  if(!groups.has(x.k))groups.set(x.k,[])
+  groups.get(x.k).push(x)
+ }
+ let pools=[...groups.values()].map(shuffled)
+ const out=[]
+ while(pools.length){
+  for(const bag of shuffled(pools))out.push(bag.pop())
+  pools=pools.filter(bag=>bag.length)
+ }
+ return out
+}
+function orderGallery(){
+ const scope=JSON.stringify([page,$('family').value,$('subject').value])
+ const key=scope+exact+$('ordering').value
+ $('fieldTools').textContent=!exact&&($('family').value||$('subject').value)?'Filters •':'Filters'
+ if(key!==mixKey){
+  stopDrift();swaps.length=0;mixKey=key;driftCursor=0
+  $('rewind').disabled=true
+ }
+ $('discovery').hidden=!!exact||view.length<2
+ if(exact||view.length<2){stopDrift();return}
+ if($('ordering').value==='recent'){
+  const rank=new Map([...jobs.keys()].map((k,i)=>[k,i]))
+  view.sort((a,b)=>(rank.get(a.k)??jobs.size)-(rank.get(b.k)??jobs.size))
+ }else if($('ordering').value==='mix'){
+  if(mixScope!==scope){mixScope=scope;mixOrder=[]}
+  const remaining=new Set(view)
+  const kept=mixOrder.filter(x=>remaining.delete(x))
+  view=kept.concat(mixed(remaining))
+  mixOrder=view
+ }
+}
+function stopDrift(){
+ clearInterval(driftTimer);driftTimer=null
+ $('drift').textContent='▷ Drift'
+ $('drift').setAttribute('aria-pressed','false')
+}
+function canDrift(timer){
+ return timer&&timer===driftTimer&&!document.hidden&&!document.querySelector('dialog[open]')&&
+   !$('tiles').contains(document.activeElement)&&performance.now()>settleUntil
+}
+function swapTiles(a,b){
+ const tiles=$('tiles').children
+ ;[view[a],view[b]]=[view[b],view[a]]
+ for(const n of [a,b])tiles[n].outerHTML=tileHTML(view[n],n)
+}
+async function driftStep(){
+ const timer=driftTimer
+ if(!canDrift(timer)||$('tiles').querySelector('.arriving'))return
+ const tiles=$('tiles').children
+ const top=$('fieldBar').getBoundingClientRect().bottom
+ const visible=[],outside=[]
+ const cols=+$('size').value
+ for(let n=0;n<view.length;n+=cols){
+  const rect=tiles[n].getBoundingClientRect()
+  const hidden=rect.bottom<=0||rect.top>=innerHeight
+  const center=rect.top+rect.height/2
+  for(let i=n;i<Math.min(n+cols,view.length);i++){
+   if(hidden)outside.push(i)
+   else if(center>top&&center<innerHeight&&!tiles[i].matches(':hover'))visible.push(i)
+  }
+ }
+ if(!outside.length){stopDrift();notify('All images fit here. Try Remix for another arrangement.');return}
+ if(!visible.length)return
+ const prior=swaps.at(-1)?.[1]
+ const choices=visible.filter(i=>view[i]!==prior)
+ const a=choices.length?choices[Math.floor(Math.random()*choices.length)]:visible[0]
+ const b=outside[driftCursor++%outside.length]
+ const tile=tiles[a],other=tiles[b],incoming=new Image()
+ incoming.src=view[b].thumb||view[b].file
+ incoming.alt='';incoming.className='arriving'
+ try{await incoming.decode()}catch{return}
+ if(!canDrift(timer)||tiles[a]!==tile||tiles[b]!==other||tile.matches(':hover'))return
+ tile.append(incoming)
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const fade=incoming.animate([{opacity:0},{opacity:1}],{duration:1050,easing:'ease-in-out'})
+  // Show the original immediately if the artist reaches for it mid-transition.
+  const cancel=()=>fade.cancel()
+  tile.addEventListener('pointerenter',cancel)
+  tile.addEventListener('focusin',cancel)
+  try{await fade.finished}catch{return}
+  finally{
+   tile.removeEventListener('pointerenter',cancel)
+   tile.removeEventListener('focusin',cancel)
+   incoming.remove()
+  }
+ }else incoming.remove()
+ if(!canDrift(timer)||tiles[a]!==tile||tiles[b]!==other||tile.matches(':hover'))return
+ swaps.push([view[a],view[b]])
+ if(swaps.length>40)swaps.shift()
+ swapTiles(a,b)
+ $('rewind').disabled=false
+}
+$('rewind').onclick=()=>{
+ stopDrift()
+ while(swaps.length){
+  const [old,next]=swaps.pop(),a=view.indexOf(next),b=view.indexOf(old)
+  if(a<0||b<0)continue
+  swapTiles(a,b)
+  $('tiles').children[a].scrollIntoView({block:'nearest'})
+  break
+ }
+ $('rewind').disabled=!swaps.length
+}
+$('ordering').onchange=()=>{render();window.scrollTo(0,0)}
+$('shuffle').onclick=()=>{
+ stopDrift();mixOrder=[];mixKey='';$('ordering').value='mix';render()
+}
+$('drift').onclick=()=>{
+ if(driftTimer){stopDrift();return}
+ if($('ordering').value!=='mix'){$('ordering').value='mix';render()}
+ $('drift').textContent='Ⅱ Pause'
+ $('drift').setAttribute('aria-pressed','true')
+ driftTimer=setInterval(driftStep,3500)
+ driftStep()
+}
+window.addEventListener('scroll',()=>settleUntil=performance.now()+800,{passive:true})
+$('newField').onclick=()=>{stopDrift();$('fieldStart').showModal()}
+$('pickSource').onclick=()=>{
+ if(page==='plans'||!view.length)$('browse').click()
+ $('sourceChoice').hidden=false
+ window.scrollTo(0,0)
+}
+$('cancelSource').onclick=()=>$('sourceChoice').hidden=true
+function tileHTML(x,n){return `<div class="tile"><button aria-label="Inspect ${title(x.k)} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button title="Toggle local save" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
 function render(){
  trail()
  view=all.filter(x=>(exact||!jobs.get(x.k)?.binned)&&(page!=='saved'||saved[x.file])&&(!exact||x.k===exact)&&(!$('family').value||(jobs.has(x.k)?'generated':group(x.k))===$('family').value)&&(!$('subject').value||subject(ancestors(x.k)[0]?.parentRun||x.k)===$('subject').value))
  $('count').textContent=view.length+(view.length===1?' image':' images')+(exact&&!jobs.has(exact)?' · '+exact:'')
- $('tiles').innerHTML=view.map((x,n)=>`<div class="tile"><button aria-label="Inspect ${title(x.k)} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button title="Toggle local save" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`).join('')||'<p style="grid-column:1/-1;padding:24px">No images here yet. Try another filter or star an image in the field.</p>'
+ orderGallery()
+ $('tiles').innerHTML=view.map(tileHTML).join('')||'<p style="grid-column:1/-1;padding:24px">No images here yet. Try another filter or star an image in the field.</p>'
  const job=jobs.get(exact)
  const samplerMatrix=job&&[job.axis,job.rowAxis].sort().join()==='sampler_name,steps'
  $('tiles').classList.toggle('samplerGrid',!!samplerMatrix)
@@ -106,7 +249,7 @@ function toggle(n){
  const btn=$('tiles').children[n].querySelector('.tools button[title="Toggle local save"]')
  btn.textContent=saved[f]?'★':'☆';btn.classList.toggle('mark',!!saved[f])
  if($('detail').open)starLabel()
- else if(page==='saved')render()
+ else if(page==='saved'){swaps.length=0;$('rewind').disabled=true;render()}
  else notify(saved[f]?'Saved in this browser':'Star removed')
 }
 function starLabel(){
@@ -164,6 +307,12 @@ function describePlate(x){
  if(restoreFocus)strip.querySelector('[aria-current]').focus({preventScroll:true})
 }
 function inspect(n){
+ stopDrift()
+ if(!$('sourceChoice').hidden){
+  $('sourceChoice').hidden=true
+  branchFrom(n)
+  return
+ }
  cur=(n+view.length)%view.length
  const x=view[cur]
  describePlate(x);rememberImage(x);detailLinks(x);$('photo').src=x.file;$('place').textContent=(cur+1)+' / '+view.length

@@ -88,7 +88,7 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
  .sc-field header .row{gap:4px}
  .sc-field header button{padding:7px 9px;font-size:13px}
  .sc-field #fieldTools{display:block}
- .sc-field:not(.sc-expanded) :is(#trail,#field .bar,#create){display:none}
+ .sc-field:not(.sc-expanded) :is(#trail,#field .bar){display:none}
  .sc-field.sc-expanded header{flex-wrap:wrap}
  .sc-field #family,.sc-field #subject{max-width:45%}
  .sc-geometry header nav{flex-wrap:nowrap;overflow:auto;order:3}
@@ -498,7 +498,7 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
 /* Artist workspace */
 #startHere,#fieldPlace{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;font-size:15px;color:#ccc8b9}
 #startHere{margin:12px 0 4px}
-.sc #startHere a,.sc #fieldPlace a,.sc #desk .fromPrompt{display:inline-flex;align-items:center;min-height:40px;color:var(--brass);font-size:15px}
+.sc #startHere a,.sc #fieldPlace a{display:inline-flex;align-items:center;min-height:40px;color:var(--brass);font-size:15px}
 #fieldPlace a{margin-left:auto}
 #fieldPlace{padding:4px 4.5%}
 #fieldPlace strong{font:21px var(--serif);color:var(--ivory,#fff1cd)}
@@ -657,3 +657,51 @@ body.sc-construction:has(.sc-nav){padding:0;max-width:none}
  .sc-index #search:not(:placeholder-shown)~#guideTopics{display:none}
 }
 .sc .lessonLine .studyLink img{display:inline-block;vertical-align:middle;width:48px;height:48px;object-fit:cover;border-radius:4px;margin-right:10px}
+
+/* Browsing is independent of the fixed order of an individual experiment. */
+.sc-field #fieldPlace:empty{display:none}
+.sc-field #fieldBar{position:sticky;top:0;z-index:2;gap:6px 18px;padding-inline:3.4%;flex-wrap:wrap}
+.sc-field #fieldBar button,.sc-field #ordering{min-height:38px}
+.sc-field #fieldBar #newField{padding-inline:14px;border-radius:4px}
+.sc-field #discovery{gap:6px;flex-wrap:wrap}
+.sc-field #ordering{background:transparent;border:0;color:var(--brass);padding:6px}
+.sc-field #ordering option{background:var(--panel);color:var(--paper)}
+.sc-field #fieldBar #drift[aria-pressed=true]{color:var(--brass);background:#e5c38c14}
+.sc-field #fieldStart{width:min(440px,94vw);padding:22px}
+.sc-field #fieldStart h2{margin:0 0 16px}
+.sc-field #fieldStart button[aria-label]{float:right;font-size:20px;padding:2px 10px}
+.sc-field #fieldStart :is(a,#pickSource){display:block;text-align:left;width:100%;padding:14px 8px;border:none;border-top:1px solid var(--edge);background:transparent;color:var(--brass);font:21px var(--serif)}
+.sc-field #fieldStart :is(a,#pickSource):hover{background:#ffffff09}
+.sc-field #fieldStart span{display:block;font:14px/1.45 'Segoe UI',sans-serif;color:var(--fade);margin-top:4px}
+.sc-field #sourceChoice{padding:8px 4%;background:var(--brass);color:var(--ink)}
+.sc-field #sourceChoice button{margin-left:8px}
+.sc-field .tile .arriving{position:absolute;inset:0;pointer-events:none;object-fit:cover}
+.sc-field .tile{scroll-margin-top:108px}
+@media(max-width:920px){
+ .sc-field #fieldBar{gap:2px;padding-inline:2%}
+ .sc-field #discovery{order:3;width:100%;border-top:1px solid var(--edge);justify-content:center}
+ .sc-field #fieldBar #newField{padding-inline:8px}
+ .sc-field #fieldBar #ordering{font-size:13px}
+}
+@media(max-width:560px){
+ .sc-field #fieldBar #saved{font-size:0}
+ .sc-field #fieldBar #saved:before{content:'★';font-size:15px}
+ .sc-field #fieldBar .row{gap:2px}
+ .sc-field #fieldBar button{padding-inline:5px}
+}
+
+.sc-field #fieldBar #rewind:disabled{opacity:.4;cursor:default}
+.sc-field #fieldBar #drift{min-width:72px}
+.sc-field #fieldBar #ordering{min-width:120px}
+.sc-field #field #latestField{color:var(--brass)}
+@media(max-width:560px){
+ .sc-field #fieldBar #newField{font-size:0;padding:7px 9px}
+ .sc-field #fieldBar #newField:before{content:'＋ New';font-size:13px}
+ .sc-field #fieldBar #ordering{min-width:0;max-width:115px;padding-inline:1px}
+ .sc-field #fieldBar #drift{min-width:58px}
+}
+@media(max-width:370px){
+ .sc-field #fieldBar:has(#zoom:not([hidden])) #newField:before{content:'＋';font-size:16px}
+ .sc-field #fieldBar #newField{padding:6px}
+ .sc-field #fieldBar button{padding-inline:3px}
+}

@@ -67,9 +67,19 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 #ancestry details a{display:inline-block}#detail:has(#ancestry:not([hidden])) .split>div{overflow-y:auto;max-height:82vh}
 @media(max-width:800px){#detail:has(#ancestry:not([hidden])) .split>div{max-height:none}}
 </style><link rel="stylesheet" href="studio.css"><script src="spaces.js"></script><script defer src="shell.js"></script>
-<header><div class="row"><button id="browse">All images</button><button id="saved">Starred</button><button id="plans">Experiments</button></div><div class="row"><button id="zoom" hidden>Zoom</button><button id="fieldTools" aria-expanded="false">Filters</button><button id="create">＋ New note</button></div></header>
-<div id="chosen" class="row" hidden></div><div id="offline" hidden></div><div id="field"><div id="fieldPlace"></div><div class="row" id="trail"></div><div class="bar"><div class="row"><select id="family" aria-label="Study"></select><select id="subject" aria-label="Subject"></select><span class="muted" id="count"></span></div><div class="row"><label><input type="checkbox" id="axisKey"> Axis key</label><button id="help">Shortcuts</button><span>⊞</span><input type="range" min="1" max="32" aria-label="Columns" id="size"></div></div><output id="readout" hidden></output><div id="viewport"><div id="tiles"></div></div></div>
-<section id="desk" hidden><small>Local workspace</small><h2>Experiments</h2><a class="fromPrompt" href="studio.html?new">＋ Create from a prompt</a><p>Start from a prompt or branch from an image. Plans stay in this browser until you export them. Marking one ready does not start a render.</p>
+<header id="fieldBar"><div class="row"><button id="browse">All images</button><button id="saved" aria-label="Starred">Starred</button><button id="plans">Experiments</button></div>
+<div class="row" id="discovery" hidden><select id="ordering" aria-label="Image order"><option value="mix">Mixed fields</option><option value="recent">Newest fields</option><option value="catalog">Catalog order</option></select><button id="shuffle" title="Make a fresh mix of these images">⤨ Remix</button><button id="drift" aria-pressed="false" title="Bring other images into view one at a time">▷ Drift</button><button id="rewind" disabled title="Undo the last change and pause">↶ Back</button></div>
+<div class="row" id="fieldActions"><button id="zoom" hidden>Zoom</button><button id="fieldTools" aria-expanded="false">Filters</button><button id="newField" class="primary" hidden>＋ New field</button></div></header>
+<dialog id="fieldStart" aria-labelledby="startTitle">
+<form method="dialog"><button aria-label="Close">×</button><h2 id="startTitle">New field</h2>
+<a href="studio.html?new">From a prompt <span>Describe a scene and vary how it’s drawn.</span></a>
+<a href="geometry.html">From geometry <span>Explore patterns, ratios and depth.</span></a>
+<a href="studio.html?palettes">From a palette <span>See how eight color treatments compare.</span></a>
+<button id="pickSource">From an image <span>Choose an image here to branch from.</span></button>
+</form></dialog>
+<div id="sourceChoice" hidden>Choose an image to start a field. <button id="cancelSource">Cancel</button></div>
+<div id="chosen" class="row" hidden></div><div id="offline" hidden></div><div id="field"><div id="fieldPlace"></div><div class="row" id="trail"></div><div class="bar"><div class="row"><select id="family" aria-label="Study"></select><select id="subject" aria-label="Subject"></select><span class="muted" id="count"></span><button id="latestField" hidden>Latest field ↗</button></div><div class="row"><label><input type="checkbox" id="axisKey"> Axis key</label><button id="help">Shortcuts</button><span>⊞</span><input type="range" min="1" max="32" aria-label="Columns" id="size"></div></div><output id="readout" hidden></output><div id="viewport"><div id="tiles"></div></div></div>
+<section id="desk" hidden><small>Local workspace</small><h2>Experiments</h2><button id="create">＋ New note</button><p>Start from a prompt or branch from an image. Plans stay in this browser until you export them. Marking one ready does not start a render.</p>
 <div class="row"><button id="backup">Export plans & saved references</button><button id="restore">Import backup</button><input type="file" accept=".json" id="upload" hidden></div>
 <div id="liveList"></div><h2>Plans</h2><div id="list"></div><h2>Recorded studies</h2><div id="runs"></div></section>
 <dialog id="detail" aria-labelledby="title"><div class="split">
