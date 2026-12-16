@@ -50,7 +50,7 @@ filters(exact)
 function show(p){
  page=p
  $('sourceChoice').hidden=true
- if(p==='plans'){stopDrift();$('discovery').hidden=true}
+ if(p==='plans'){leaveWall();stopDrift();$('discovery').hidden=true}
  for(const k of ['browse','saved','plans'])$(k).classList.toggle('active',p===k)
  $('fieldTools').hidden=p==='plans'
  $('zoom').hidden=p==='plans'||!jobs.get(exact)?.rowAxis
@@ -94,7 +94,7 @@ function orderGallery(){
   $('rewind').disabled=true
  }
  $('discovery').hidden=!!exact||view.length<2
- if(exact||view.length<2){stopDrift();return}
+ if(exact||view.length<2){leaveWall();stopDrift();return}
  if($('ordering').value==='recent'){
   const rank=new Map([...jobs.keys()].map((k,i)=>[k,i]))
   view.sort((a,b)=>(rank.get(a.k)??jobs.size)-(rank.get(b.k)??jobs.size))
@@ -124,9 +124,9 @@ async function driftStep(){
  const timer=driftTimer
  if(!canDrift(timer)||$('tiles').querySelector('.arriving'))return
  const tiles=$('tiles').children
- const top=$('fieldBar').getBoundingClientRect().bottom
+ const top=wallCols?0:$('fieldBar').getBoundingClientRect().bottom
  const visible=[],outside=[]
- const cols=+$('size').value
+ const cols=wallCols||+$('size').value
  for(let n=0;n<view.length;n+=cols){
   const rect=tiles[n].getBoundingClientRect()
   const hidden=rect.bottom<=0||rect.top>=innerHeight
@@ -149,7 +149,7 @@ async function driftStep(){
  if(!canDrift(timer)||tiles[a]!==tile||tiles[b]!==other||tile.matches(':hover'))return
  tile.append(incoming)
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-  const fade=incoming.animate([{opacity:0},{opacity:1}],{duration:1050,easing:'ease-in-out'})
+  const fade=incoming.animate([{opacity:0},{opacity:1}],{duration:Math.min(1050,driftInterval()*.55),easing:'ease-in-out'})
   // Show the original immediately if the artist reaches for it mid-transition.
   const cancel=()=>fade.cancel()
   tile.addEventListener('pointerenter',cancel)
@@ -179,17 +179,121 @@ $('rewind').onclick=()=>{
  $('rewind').disabled=!swaps.length
 }
 $('ordering').onchange=()=>{render();window.scrollTo(0,0)}
-$('shuffle').onclick=()=>{
- stopDrift();mixOrder=[];mixKey='';$('ordering').value='mix';render()
-}
-$('drift').onclick=()=>{
- if(driftTimer){stopDrift();return}
+const pace=$('driftSpeed')
+try{
+ const prior=studioStorage.getItem('drift.speed')
+ if([...pace.options].some(o=>o.value===prior))pace.value=prior
+}catch{}
+const driftInterval=()=>1800/Number(pace.value)
+function startDrift(){
  if($('ordering').value!=='mix'){$('ordering').value='mix';render()}
  $('drift').textContent='Ⅱ Pause'
  $('drift').setAttribute('aria-pressed','true')
- driftTimer=setInterval(driftStep,3500)
+ clearInterval(driftTimer)
+ driftTimer=setInterval(driftStep,driftInterval())
  driftStep()
 }
+pace.onchange=()=>{
+ try{studioStorage.setItem('drift.speed',pace.value)}catch{}
+ if(driftTimer)startDrift()
+}
+$('drift').onclick=()=>driftTimer?stopDrift():startDrift()
+$('shuffle').onclick=()=>{
+ const playing=!!driftTimer
+ mixOrder=[];mixKey='';$('ordering').value='mix';render()
+ if(playing)startDrift()
+}
+
+// Use the same gallery and playback controls in the immersive view. When
+// browser fullscreen is unavailable the image wall still fills the tab.
+let wallCols=0,hideControls,ownsFullscreen=false,returnScroll=0
+const wall=$('viewport'),expand=$('expandDrift')
+function fitWall(){
+ if(!wallCols)return
+ const ratio=wall.clientHeight/wall.clientWidth
+ let cols=Math.min(+$('size').value,view.length-1)
+ while(cols>1&&cols*Math.max(1,Math.round(cols*ratio))>=view.length)cols--
+ const rows=Math.max(1,Math.min(Math.floor((view.length-1)/cols),Math.round(cols*ratio)))
+ wallCols=cols
+ wall.style.setProperty('--wall-cols',cols)
+ wall.style.setProperty('--wall-height',(wall.clientHeight+2)/rows-2+'px')
+}
+function revealControls(){
+ if(!wallCols)return
+ document.body.classList.remove('driftIdle')
+ clearTimeout(hideControls)
+ hideControls=setTimeout(()=>{
+  if(!wallCols||document.querySelector('dialog[open]')||(keyboardUse&&$('discovery').contains(document.activeElement)))return
+  document.body.classList.add('driftIdle')
+ },2500)
+}
+function leaveWall(){
+ if(!wallCols)return
+ clearTimeout(hideControls)
+ wallCols=0
+ document.body.classList.remove('driftWall','driftIdle')
+ expand.setAttribute('aria-pressed','false')
+ expand.title='Full screen'
+ expand.setAttribute('aria-label',expand.title)
+ wall.scrollTop=0
+ window.scrollTo(0,returnScroll)
+ if(ownsFullscreen&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{})
+ ownsFullscreen=false
+}
+expand.onclick=()=>{
+ if(wallCols){leaveWall();return}
+ returnScroll=window.scrollY
+ const first=$('tiles').firstElementChild
+ const row=Math.max(0,Math.floor(-first.getBoundingClientRect().top/(first.offsetHeight+2)))
+ const index=row*Number($('size').value)
+ $('sourceChoice').hidden=true
+ wallCols=1
+ document.body.classList.add('driftWall')
+ expand.setAttribute('aria-pressed','true')
+ expand.title='Exit full screen'
+ expand.setAttribute('aria-label',expand.title)
+ fitWall()
+ wall.scrollTop=Math.floor(index/wallCols)*($('tiles').firstElementChild.getBoundingClientRect().height+2)
+ revealControls()
+ if(!document.fullscreenElement&&document.fullscreenEnabled){
+  ownsFullscreen=true
+  document.documentElement.requestFullscreen().then(()=>{
+   // Escape can arrive before the browser finishes entering fullscreen.
+   if(!wallCols&&document.fullscreenElement===document.documentElement)return document.exitFullscreen()
+  }).catch(()=>{ownsFullscreen=false})
+ }
+ if(!driftTimer)startDrift()
+}
+document.addEventListener('fullscreenchange',()=>{
+ if(ownsFullscreen&&!document.fullscreenElement)leaveWall()
+ else fitWall()
+})
+window.addEventListener('resize',fitWall)
+let keyboardUse=false
+document.addEventListener('pointermove',e=>{
+ if(!wallCols||e.pointerType==='touch')return
+ keyboardUse=false;revealControls()
+})
+document.addEventListener('pointerdown',e=>{
+ keyboardUse=false
+ if(!wallCols)return
+ if(document.body.classList.contains('driftIdle'))e.preventDefault()
+ else revealControls()
+},true)
+document.addEventListener('click',e=>{
+ if(!wallCols)return
+ if(document.body.classList.contains('driftIdle')&&e.detail){
+  e.preventDefault();e.stopImmediatePropagation()
+ }
+ revealControls()
+},true)
+document.addEventListener('keydown',e=>{
+ if(!wallCols||document.querySelector('dialog[open]'))return
+ keyboardUse=true
+ if(e.key==='Escape'){e.preventDefault();leaveWall()}
+ else revealControls()
+})
+wall.addEventListener('scroll',()=>{settleUntil=performance.now()+500},{passive:true})
 window.addEventListener('scroll',()=>settleUntil=performance.now()+800,{passive:true})
 $('newField').onclick=()=>{stopDrift();$('fieldStart').showModal()}
 $('pickSource').onclick=()=>{
@@ -237,6 +341,7 @@ function render(){
  $('size').value=innerWidth<700?3:Math.ceil(Math.sqrt(total(job)))
  $('size').oninput()
  }
+ if(wallCols)fitWall()
  if(job&&!view.length)$('tiles').replaceChildren()
  if(active(job))for(let n=view.length;n<total(job);n++){
  const cell=document.createElement('div');cell.className='tile pending';cell.textContent=cellLabel(job,n);$('tiles').append(cell)
@@ -385,6 +490,7 @@ $('reason').oninput=()=>{const x=view[cur];notes.set(x.file,reason.value);if(sav
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('reason').value+'\n'+$('recipe').value);$('copy').textContent='Copied'}catch{$('recipe').select()}}
 $('detail').onclose=()=>{
  const file=view[cur]?.file
+ revealControls()
  forgetImage()
  if(page==='saved'||live)render()
  if(document.querySelector('dialog[open]')||page==='plans')return

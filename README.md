@@ -162,7 +162,9 @@ checks. Artistic selection remains open.
 
 In **Fields**, use **New field** to start with a prompt, geometry, a palette or an image. **Mixed fields** takes one random image from each field in turn. **Remix** makes a new arrangement. **Newest fields** puts recent experiments first, and **Catalog order** starts with the original studies. Open an individual field to see its experiment order.
 
-**Drift** brings one image at a time into view from elsewhere in the filtered mix. **Back** pauses and undoes a change. Opening an image stops playback. With reduced motion enabled, swaps skip the fade.
+**Drift** brings one image at a time into view from elsewhere in the filtered mix. At 1×, a change starts every 1.8 seconds. Choose 0.5× to 3× to change the pace. **Remix** keeps playback running. **Back** pauses and undoes a change. Opening an image stops playback. With reduced motion enabled, swaps skip the fade.
+
+The full-screen button beside the speed starts Drift. Move the pointer or tap once to reveal the controls, then tap an image to inspect it. Press Escape or use the exit button to return. Browsers without full-screen support fill the tab instead.
 
 **Studio** returns to the light table. **All images** clears field filters. **Source image** opens the work a field grew from. **Experiments** shows render progress and saved plans. The star keeps an image handy in the browser. **Collect** sends a copy and technique notes to a configured Curiosities library.
 
