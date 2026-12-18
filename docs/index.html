@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shadow Cauldron · A local studio for image experiments</title>
+<meta name="description" content="Branch images, print geometry and direct motion. Explore a visual field guide to Shadow Cauldron, an open source studio you can run locally.">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header><a class="identity" href="./"><img src="mark.svg" alt="">Shadow Cauldron</a><nav><a href="#studies">Studies</a><a href="guide.html">Field guide</a><a href="https://github.com/robotdad/shadow-cauldron">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div class="lead">
+<div class="kicker">An open source art studio</div>
+<h1>Shadow<br>Cauldron</h1>
+<p>Start with an image. Change one thing and see a field of possibilities. Follow a variation into a new print, a drawing or a moving image.</p>
+<div class="cta"><a class="primary" href="guide.html">Explore the field guide <span>→</span></a><a href="#install">Run locally ↓</a></div>
+</div>
+<div class="exhibit">
+<div class="orbit" aria-hidden="true"></div>
+<div class="print"><img id="crane" src="art/design-4.webp" alt="A black crane suspends a fine golden pendant beneath a constellation in a blue sun"></div>
+<div class="legend"><span>Change the sun</span><div id="inks" role="group" aria-label="Sun treatment"><button aria-pressed="false">Red</button><button aria-pressed="false">Cobalt</button><button aria-pressed="true">Stars</button></div></div>
+</div>
+</section>
+<section id="studies">
+<div class="rule"><div class="kicker">Selected studies</div><a href="guide.html">All 37 lessons ↗</a></div>
+<div class="works">
+<a href="guide.html#moving"><img src="art/moving-3.webp" alt="A vermilion koi in a school of ivory fish"><small>01 &nbsp; / &nbsp; Design</small><h2>Place an accent <span>↗</span></h2><p>Move a single red fish through the composition by changing which fish gets the ink.</p></a>
+<a href="guide.html#geometry"><img src="art/geometry-4.webp" alt="A floating eclipse above two figures"><small>02 &nbsp; / &nbsp; Geometry</small><h2>Draw an eclipse <span>↗</span></h2><p>Begin with a compass drawing and follow its curves into an imagined landscape.</p></a>
+<a href="guide.html#conditioning"><video poster="art/conditioning-1.webp" src="art/conditioning-2.mp4" muted playsinline loop preload="none" aria-label="Wind lifts the silk over a figure in the desert"></video><small>03 &nbsp; / &nbsp; Motion</small><h2>Direct the wind <span>↗</span></h2><p>Give a length of silk a starting pose. Then give it a place to return to.</p></a>
+</div>
+</section>
+<section class="branch">
+<div class="strip"><img loading="lazy" src="art/fields-1.webp" alt="Greenhouse on a sea stack"><img loading="lazy" src="art/fields-2.webp" alt="Sunset over the greenhouse"><img loading="lazy" src="art/fields-3.webp" alt="A graphic print with breaking waves"><img loading="lazy" src="art/fields-4.webp" alt="An orange lantern on a crag"></div>
+<div><small>Fields &amp; branches</small><h2>Keep the paths you took.</h2><p>Each field holds related variations. Choose one image to start a branch and keep the original field to come back to. Star your favorites or share a copy with another artist in your studio.</p><a href="guide.html#fields">Follow this branch →</a></div>
+</section>
+<section id="install"><img src="mark.svg" alt="" loading="lazy"><div><small>Get started</small><h2>Run your own studio.</h2><p>Explore patterns, palettes and prints on a CPU. Connect ComfyUI for SDXL fields. The hosted setup can also use local Ideogram and LTX workers for edits and video.</p><p class="fine">The guide uses finished studies. Generation happens on your own installation. Model weights are separate and have their own licenses.</p></div><a class="primary" href="https://github.com/robotdad/shadow-cauldron#new-cpu-studio">Installation guide ↗</a></section>
+</main>
+<footer><span>Shadow Cauldron</span><a href="https://github.com/robotdad/shadow-cauldron">Source code · MIT ↗</a></footer>
+<script>
+const sun=document.querySelector('#crane'),buttons=document.querySelectorAll('#inks button')
+buttons.forEach((b,i)=>b.onclick=()=>{
+ sun.src='art/design-'+[1,3,4][i]+'.webp'
+ sun.alt='Crane and pendant beneath '+['a red sun','a cobalt sun','a sun filled with stars'][i]
+ buttons.forEach(n=>n.setAttribute('aria-pressed',String(n===b)))
+})
+const silk=document.querySelector('video')
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ silk.parentElement.addEventListener('pointerenter',()=>silk.play().catch(()=>{}))
+ silk.parentElement.addEventListener('pointerleave',()=>silk.pause())
+}
+</script>
+</body></html>

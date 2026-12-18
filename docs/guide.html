@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field guide · Shadow Cauldron</title>
+<meta name="description" content="Explore 37 illustrated lessons on geometry, color, creative masking, still image generation and motion.">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="site.css"><link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header><a href="./" class="identity"><img src="mark.svg" alt="">Shadow Cauldron</a><nav><a href="./#studies">Studies</a><a href="guide.html" aria-current="page">Field guide</a><a href="https://github.com/robotdad/shadow-cauldron">GitHub ↗</a></nav></header>
+<main>
+<aside><h2>Field guide</h2><input type="search" id="search" placeholder="Find a technique" aria-label="Search lessons"><div id="contents"></div></aside>
+<article>
+<select id="jump" aria-label="Choose a lesson"></select>
+<div class="row"><span class="chapter" id="number"></span><a id="previous" aria-label="Previous lesson">←</a><a id="next" aria-label="Next lesson">→</a></div>
+<h1></h1>
+<p id="concept"></p>
+<div id="controls" hidden class="row"><button id="play">Play together</button><input type="range" value="0" min="0" max="1000" aria-label="Seek both clips"><output></output></div>
+<div id="art"></div>
+<p id="note"></p>
+<a id="nextName"></a>
+</article></main>
+<dialog id="zoom"><div class="row"><button id="back" aria-label="Previous image">←</button><span></span><button id="forward" aria-label="Next image">→</button><button id="close">Close ×</button></div><img alt=""></dialog>
+<footer><a href="./">← Back to the studio overview</a><a href="./#install">Run locally ↗</a></footer>
+<script src="lessons.js"></script><script src="guide.js"></script>
+</body></html>
