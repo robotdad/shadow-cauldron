@@ -113,6 +113,26 @@
   const strip=document.createElement('div'),text=document.createElement('span')
   strip.className='deskIntro';text.textContent=summary;strip.append(text)
   nav.after(strip)
+  if(space.user&&(view==='studio'||view==='field')){
+   const switcher=document.createElement('nav')
+   switcher.className='studioChoices'
+   switcher.setAttribute('aria-label','Studios')
+   for(const shared of [false,true]){
+    const link=document.createElement('a')
+    link.textContent=shared?'Shared':'Personal'
+    link.href=(shared?'/shared':'')+'/diffusion-experiments/field-guide/'+page+'.html'
+    link.title=shared?'Everyone in the studio can see and branch these fields':'Your private fields'
+    if(shared===!!space.shared)link.setAttribute('aria-current','page')
+    switcher.append(link)
+   }
+   strip.prepend(switcher)
+   if(space.member&&!space.readonly){
+    const account=nav.querySelector('.studio-toggle')
+    decorateIcon(account,'account','Account and studios')
+    account.setAttribute('aria-haspopup','dialog')
+   }
+   if(space.shared)text.textContent='Everyone in Shared can see and branch new fields, including their prompts.'
+  }
   if(view!=='index')helpButton('Quick guide',()=>view==='geometry'?document.querySelector('[data-family][aria-pressed=true]')?.dataset.family||topic:
     view==='field'?document.getElementById('fieldPlace').dataset.lesson||topic:topic,strip)
   else if(typeof studies!=='undefined'&&studies.reveal){

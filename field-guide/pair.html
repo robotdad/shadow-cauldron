@@ -3,13 +3,37 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#23342e,#101313 65%);min-height:100svh;display:grid;place-items:center;color:#efeadb;font:16px/1.5 system-ui}form{width:min(390px,88vw)}small{color:#a5d7c2;letter-spacing:.18em}h1{font:36px Georgia;margin:18px 0 8px}p{color:#c8c7bd}input,button{display:block;width:100%;border-radius:6px;padding:14px;font:inherit;margin:8px 0 20px;color:inherit;background:#0f1715;border:1px solid #676653}input{font:19px monospace;letter-spacing:.06em;text-transform:uppercase}button{color:#282114;background:#edc485;cursor:pointer}svg{display:block;margin-bottom:20px;color:#d9ad6f}code{color:#f4ce93}
 </style>
-<form method="post"><svg width="58" viewBox="0 0 48 48" fill="none" stroke="currentColor"><path d="M4 19h40M6 20a18 18 0 0036 0M10 19l14 24 14-24M10 37L24 9l14 28zM24 3v42M18 9h12"/><circle cx="24" cy="22" r="14"/></svg>
+<section role="status">Opening your studio…</section>
+<form hidden method="post"><svg width="58" viewBox="0 0 48 48" fill="none" stroke="currentColor"><path d="M4 19h40M6 20a18 18 0 0036 0M10 19l14 24 14-24M10 37L24 9l14 28zM24 3v42M18 9h12"/><circle cx="24" cy="22" r="14"/></svg>
 <small>SHADOW CAULDRON</small><h1>Open your studio</h1>
 <p>Use a code from your signed-in host account. Each code works once and expires in two minutes.</p>
 <label>Studio access code<input name="code" autocomplete="one-time-code" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="24" required autocapitalize="characters" spellcheck="false"></label>
 <button>Continue</button><p role="alert"></p>
 <details><summary>Where do I get a code?</summary><p>On the host, run <code>studio_access.py studio</code> as yourself. Use <code>preview</code> for a 15-minute read-only session. Never enter your machine password here.</p></details></form>
 <script>
+// The password proxy owns /login. A standalone code-only host returns 401 there.
+async function openStudio(){
+ const status=document.querySelector('section')
+ try{
+  const login=await fetch('/login',{redirect:'error',cache:'no-store'})
+  if(login.status===401||login.status===404){
+   status.hidden=true
+   document.querySelector('form').hidden=false
+   return
+  }
+  if(!login.ok)throw Error()
+  // Keep the destination out of the login URL and consume it once in this tab.
+  try{
+   sessionStorage.setItem('sc.loginReturn',JSON.stringify({
+    path:location.pathname+location.search+location.hash,expires:Date.now()+600000
+   }))
+  }catch{}
+  location.replace('/login')
+ }catch{
+  status.innerHTML='Could not open the studio. <a style="color:inherit" href="/login">Try signing in again</a>'
+ }
+}
+openStudio()
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault()
  const form=e.target,button=form.querySelector('button'),status=form.querySelector('[role=alert]')

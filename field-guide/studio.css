@@ -835,3 +835,13 @@ body.sc :is(#detail,main,div) .scIcon[data-icon=bin]:is(:hover,:focus-visible){c
 .sc .motionStudy a{color:#edca91}
 .sc .motionStudy blockquote{margin:12px 0;font:italic 18px Georgia}
 .sc .fieldPlayer textarea{display:block;width:100%;margin:10px 0;padding:10px;font:inherit}
+
+.sc .studioChoices{display:flex;gap:2px;background:#101715;border:1px solid #43554b;border-radius:9px;padding:2px}
+.sc .studioChoices a{padding:8px 14px;border-radius:6px;color:#d8d5c9;line-height:20px}
+.sc .studioChoices a[aria-current]{background:#29453b;color:#bbefda}
+.sc .studioChoices a:hover{background:#33473e;text-decoration:none}
+@media(max-width:660px){
+ .sc .deskIntro:has(.studioChoices) span{order:3;flex-basis:100%}
+ .sc .deskIntro:has(.studioChoices){justify-content:space-between}
+ .sc .studioChoices a{padding:9px 11px}
+}

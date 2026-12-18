@@ -49,3 +49,7 @@ Cookies from other applications on the same hostname can reach this proxy, even 
 Test /login with a disposable account. During a delayed response the password should remain masked, the button should show progress and a repeat submit should have no effect. A failed sign-in should clear the password and enable retry. A successful sign-in should go straight to the studio. Verify the same behavior for /login?next=updates with the updates page as the destination.
 
 In a disposable browser profile, open /login?manage=1 and set a synthetic cookie named lang[host] with value example and path / using the browser's storage inspector. Sign in with a test account. Verify /auth/status succeeds and the device controls appear. Open the studio, switch to Shared and sign out. Repeat with Remember this device selected, clear just the __Host-sc session cookie, and open / to verify automatic return. Forget all devices and sign out. Never copy live cookies into a test.
+
+### Direct links
+
+When a signed-out browser opens a studio page, the app checks for the proxy's /login page. Password hosts use the normal sign-in and remembered-device flow. The original studio address stays in the tab for up to ten minutes and is consumed once on return. Only same-origin studio pages are accepted. Code-only hosts keep their pairing form when /login returns 401 or 404. Keep the strict cookie policy in both services.

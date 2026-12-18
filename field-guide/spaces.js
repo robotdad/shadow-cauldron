@@ -15,6 +15,22 @@ const samplerGrids=[
 // The server injects identity into the page. Relative media URLs retain /shared/.
 const space=window.shadowStudio||{}
 const studioPath=space.shared?'/shared':''
+// The host login always lands on the personal home, including remembered sessions.
+if(space.provider==='host'&&!space.shared&&location.pathname==='/diffusion-experiments/field-guide/studio.html'&&!location.search){
+ try{
+  const key='sc.loginReturn',pending=sessionStorage.getItem(key)
+  if(pending){
+   sessionStorage.removeItem(key)
+   const {path,expires}=JSON.parse(pending)
+   const url=new URL(path,location.origin)
+   const studio=/^\/(?:shared\/)?diffusion-experiments\/field-guide\/(?:studio|field|construction|geometry|print|index|workers)\.html$/
+   if(expires>Date.now()&&url.origin===location.origin&&!url.username&&!url.password&&
+      (studio.test(url.pathname)||url.pathname==='/shared/')&&url.href!==location.href){
+    location.replace(url.href)
+   }
+  }
+ }catch{}
+}
 const storagePrefix=space.provider==='host'?'sc.'+space.session+'.'+(space.shared?'shared':'personal')+'.':space.member||space.shared?'sc.'+space.user+'.'+(space.shared?'shared':'personal')+'.':''
 const studioStorage={
  getItem:key=>(space.provider==='host'?sessionStorage:localStorage).getItem(storagePrefix+key),
@@ -32,7 +48,8 @@ function resumeDraft(tool){
 async function studioFetch(route,options={}){
  const response=await fetch(studioPath+route,{...options,headers:{...options.headers,'X-Studio':space.session||''}})
  if(response.status===401&&space.member){
-  location.replace('/')
+  if(space.provider==='host')location.reload()
+  else location.replace('/')
   throw Error('Session ended')
  }
  return response
@@ -218,6 +235,7 @@ async function binField(j){
 }
 
 const iconPaths={
+ account:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0',
  close:'M6 6l12 12M18 6L6 18',
  rename:'M4 20l4.5-1L21 6.5 17.5 3 5 15.5 4 20Zm10.5-14 3.5 3.5M13 20h7',
  bin:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
