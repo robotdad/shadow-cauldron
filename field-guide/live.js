@@ -515,6 +515,181 @@ function liveDesk(){
  if(j.canBin)box.lastElementChild.querySelector('div').append(fieldActions(j))
  }
 }
+function designEditor(panel,x,original){
+ const proof=panel.querySelector('.proof')
+ const editor=document.createElement('section')
+ editor.className='designEditor'
+ editor.innerHTML=`
+  <div class="selectionTools" role="group" aria-label="Selection tools"></div>
+  <div class="edges"><label>Size <input type="range" min="3" max="180" value="48"></label>
+   <label>Soft edge <input type="range" min="0" max="24" value="4"></label></div>
+  <small class="region">Draw to limit changes, or leave the whole image open.</small>
+  <textarea rows="2" maxlength="1200" aria-label="Describe your change" placeholder="Describe your change. Name the object and how it should look."></textarea>
+  <div class="row sendEdit"><small>Ideogram · local workers · saves to My studio</small></div>
+  <p role="status"></p>`
+ proof.after(editor)
+ const canvas=document.createElement('canvas')
+ canvas.className='inkMask'
+ canvas.setAttribute('aria-label','Draw on the image to select where to edit')
+ proof.append(canvas)
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})
+ const q=s=>editor.querySelector(s),bar=q('.selectionTools'),text=q('textarea'),status=q('[role=status]')
+ const [radius,edge]=editor.querySelectorAll('input')
+ let tool='Brush',previous=[],drawing=null,ready=false,selected=false
+ const historyLimit=8
+ function size(){
+  if(!original.naturalWidth)return
+  if(!ready){
+   canvas.width=original.naturalWidth;canvas.height=original.naturalHeight;ready=true
+  }
+  const scale=Math.min(proof.clientWidth/canvas.width,proof.clientHeight/canvas.height)
+  canvas.style.width=canvas.width*scale+'px'
+  canvas.style.height=canvas.height*scale+'px'
+ }
+ const observer=new ResizeObserver(size)
+ observer.observe(proof)
+ original.addEventListener('load',size);size()
+ panel.addEventListener('close',()=>observer.disconnect())
+ function snapshot(){return ctx.getImageData(0,0,canvas.width,canvas.height)}
+ function remember(){
+  previous.push(snapshot())
+  if(previous.length>historyLimit)previous.shift()
+ }
+ function update(){
+  const pixels=snapshot().data
+  selected=false
+  for(let i=3;i<pixels.length;i+=4)if(pixels[i]){selected=true;break}
+  q('.region').textContent=selected?'Only the highlighted area may change.':'Whole image · draw to limit changes.'
+  undo.disabled=!previous.length;clear.disabled=!selected
+ }
+ function choose(name){
+  tool=name
+  for(const button of bar.querySelectorAll('[aria-pressed]'))button.setAttribute('aria-pressed',String(button.textContent===tool))
+  radius.disabled=!['Brush','Erase','Wand'].includes(name)
+  radius.parentNode.firstChild.nodeValue=name==='Wand'?'Tolerance ':'Size '
+  if(name==='Wand')q('.region').textContent='Tap a color to select its connected area. Lower tolerance for a tighter match.'
+  else if(ready)update()
+ }
+ for(const name of ['Brush','Box','Lasso','Wand','Erase']){
+  action(bar,name,()=>choose(name)).setAttribute('aria-pressed','false')
+ }
+ const undo=action(bar,'Undo',()=>{if(previous.length)ctx.putImageData(previous.pop(),0,0);update()})
+ const clear=action(bar,'Clear',()=>{remember();ctx.clearRect(0,0,canvas.width,canvas.height);update()})
+ action(bar,'Invert',()=>{
+  remember();ctx.save();ctx.globalCompositeOperation='xor';ctx.fillStyle='#ffb633'
+  ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();update()
+ })
+ choose('Brush');undo.disabled=clear.disabled=true
+ function point(e){
+  const r=canvas.getBoundingClientRect()
+  return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height]
+ }
+ // Connected colour selection at the original resolution, including on touch screens.
+ function wand(e){
+  const w=canvas.width,h=canvas.height
+  const sample=document.createElement('canvas');sample.width=w;sample.height=h
+  const src=sample.getContext('2d')
+  src.drawImage(original,0,0,w,h)
+  const data=src.getImageData(0,0,w,h).data
+  const [a,b]=point(e).map(Math.floor),start=Math.min(h-1,b)*w+Math.min(w-1,a)
+  const result=snapshot(),pixels=result.data
+  const seen=new Uint8Array(w*h),queue=new Int32Array(w*h)
+  const limit=3*(+radius.value)**2
+  let head=0,tail=0
+  function push(i){if(!seen[i]){seen[i]=1;queue[tail++]=i}}
+  push(start)
+  while(head<tail){
+   const i=queue[head++],offset=i*4
+   let delta=0
+   for(let k=0;k<3;k++)delta+=(data[offset+k]-data[4*start+k])**2
+   if(delta>limit)continue
+   pixels[offset]=255;pixels[offset+1]=182;pixels[offset+2]=51;pixels[offset+3]=255
+   if(i%w)push(i-1)
+   if(i%w<w-1)push(i+1)
+   if(i>=w)push(i-w)
+   if(i<queue.length-w)push(i+w)
+  }
+  ctx.putImageData(result,0,0)
+  update()
+ }
+ if(x.selection){
+  const reuse=action(bar,'Reuse selection',async()=>{
+   reuse.disabled=true
+   try{
+    const mask=new Image();mask.src=x.selection;await mask.decode()
+    remember();ctx.clearRect(0,0,canvas.width,canvas.height)
+    ctx.drawImage(mask,0,0)
+    const layer=snapshot()
+    for(let i=0;i<layer.data.length;i+=4){
+     layer.data[i+3]=layer.data[i];layer.data[i]=255;layer.data[i+1]=182;layer.data[i+2]=51
+    }
+    ctx.putImageData(layer,0,0);edge.value='0';update()
+   }catch{status.textContent='That selection is unavailable.'}
+   finally{reuse.disabled=false}
+  })
+ }
+
+ function draw(e){
+  if(!drawing||drawing.id!==e.pointerId)return
+  const pts=drawing.points,[a,b]=pts[0],[u,v]=pts.at(-1),[c,d]=point(e)
+  pts.push([c,d])
+  ctx.save();ctx.fillStyle=ctx.strokeStyle='#ffb633'
+  ctx.lineWidth=+radius.value;ctx.lineCap='round'
+  if(tool==='Brush'||tool==='Erase'){
+   if(tool==='Erase')ctx.globalCompositeOperation='destination-out'
+   ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(c,d);ctx.stroke()
+   ctx.beginPath();ctx.arc(c,d,+radius.value/2,0,Math.PI*2);ctx.fill()
+  }else{
+   ctx.putImageData(previous.at(-1),0,0)
+   if(tool==='Box')ctx.fillRect(a,b,c-a,d-b)
+   else{
+    ctx.beginPath();ctx.moveTo(a,b)
+    for(const p of pts)ctx.lineTo(...p)
+    ctx.closePath();ctx.fill()
+   }
+  }
+  ctx.restore()
+ }
+ canvas.onpointerdown=e=>{
+  if(!ready||drawing||e.button!==0)return
+  e.preventDefault();canvas.setPointerCapture(e.pointerId);remember()
+  if(tool==='Wand'){wand(e);return}
+  drawing={id:e.pointerId,points:[point(e)]};draw(e)
+ }
+ canvas.onpointermove=draw
+ canvas.onpointerup=e=>{if(drawing?.id===e.pointerId){draw(e);drawing=null;update()}}
+ canvas.onpointercancel=e=>{if(drawing?.id===e.pointerId){drawing=null;ctx.putImageData(previous.pop(),0,0);update()}}
+ const submit=action(q('.sendEdit'),'Apply edit',async()=>{
+  if(!text.value.trim()){text.focus();status.textContent='Describe a change first.';return}
+  if(!ready||drawing){status.textContent='Wait for the image and finish drawing first.';return}
+  submit.disabled=true;status.textContent='Preparing a private revision…'
+  try{
+   const input={mode:'design',file:x.file,hash:x.hash,prompt:text.value.trim()}
+   if(selected){
+    input.selection=canvas.toDataURL().split(',')[1]
+    input.feather=+edge.value
+   }
+   if(input.selection?.length>975000)throw Error('This selection is very detailed. Simplify the edge and try again.')
+   const result=await request('start',input)
+   location.assign(result.url+'&design=1')
+  }catch(e){status.textContent=e.message;submit.disabled=false}
+ })
+ submit.className='primary'
+ return active=>{editor.hidden=canvas.hidden=!active;if(active)size()}
+}
+let pendingDesign=''
+function openDesignResult(){
+ if(!pendingDesign||pendingDesign!==exact)return
+ const j=jobs.get(pendingDesign)
+ const x=j?.images[0]
+ if(!x||$('detail').open||document.querySelector('dialog[open]'))return
+ const n=view.findIndex(item=>item.file===x.file)
+ if(n<0)return
+ pendingDesign=''
+ inspect(n)
+ exchangeDesign(x)
+}
+
 function exchangeDesign(x){
  const panel=studioDialog('Design')
  panel.classList.add('designSpace')
@@ -539,6 +714,7 @@ function exchangeDesign(x){
  const tools=q('.designActions'),caption=q('.caption'),urls=[]
  let selectedFile=null,busy=false
  original.src=x.file
+ const editing=space.provider==='host'?designEditor(panel,x,original):null
  slider.oninput=()=>{
   preview.style.clipPath='inset(0 0 0 '+slider.value+'%)'
   q('i').style.left=slider.value+'%'
@@ -547,6 +723,9 @@ function exchangeDesign(x){
   if(busy)return
   for(const b of choices.children)b.setAttribute('aria-pressed',String(b===button))
   const different=item.file!==x.file
+  const toggle=q('.compareRevision')
+  if(toggle)toggle.textContent=button===before?'Continue editing':'Compare with previous'
+  editing?.(!different)
   selectedFile=item.local||null
   q('.commit').hidden=!selectedFile
   preview.hidden=slider.hidden=q('i').hidden=!different
@@ -555,12 +734,16 @@ function exchangeDesign(x){
   caption.textContent=different?'Left · starting image   /   Right · '+label:'Choose a related image or bring in a revision to compare.'
   tools.replaceChildren()
   if(selectedFile)return
+  if(different&&item.original){
+   action(tools,'Back to editing',()=>start.click())
+   return
+  }
   if(different){
    const a=document.createElement('a')
    a.href=imageURL(item)+'&design=1';a.textContent='Continue from this version →';tools.append(a)
   }else{
-   if(!$('transformEdit').hidden)action(tools,'Describe an edit',()=>{panel.close();openTransform()})
-   action(tools,'Paint a mask',()=>{panel.close();branchFrom(cur,'compose')})
+   if(!editing&&!$('transformEdit').hidden)action(tools,'Describe an edit',()=>{panel.close();openTransform()})
+   if(!editing)action(tools,'Paint a mask',()=>{panel.close();branchFrom(cur,'compose')})
   }
   if(space.provider==='host')action(tools,'Motion',()=>directMotion(item))
  }
@@ -573,7 +756,21 @@ function exchangeDesign(x){
  }
  const start=add(x,'Starting image'),job=jobs.get(x.k)
  const parent=lookup.get(job?.parent)
- if(parent)add(parent,'Parent')
+ let before=parent&&add(parent,'Previous version')
+ if(job?.design){
+  caption.before(Object.assign(document.createElement('p'),{textContent:job.story.request,className:'editNote'}))
+  if(!parent)before=add({file:x.file.replace('/images/000.png','/inputs/source.png'),original:true},'Before')
+  const toggle=action(panel,'Compare with previous',()=>{
+   if(before.getAttribute('aria-pressed')==='true')start.click()
+   else before.click()
+  })
+  toggle.className='compareRevision'
+  q('.proof').before(toggle)
+  for(const j of ancestors(x.k).reverse().slice(1)){
+   const earlier=lookup.get(j.parent)
+   if(earlier&&earlier!==parent)add(earlier,'Earlier version')
+  }
+ }
  if(job?.sharedDesignSource){
   const a=document.createElement('a')
   a.href='/shared/'+location.pathname.slice(1)+'?image='+encodeURIComponent(job.sharedDesignSource)
@@ -936,6 +1133,7 @@ async function refresh(first=false){
  if(page==='plans')liveDesk()
  else if(!$('detail').open&&!$('sweep').open)render()
  else{trail();if($('detail').open){imageTitle(view[cur]);detailLinks(view[cur])}if($('sweep').open)count()}
+ if(pendingDesign)openDesignResult()
 }
 function offline(){ $('offline').hidden=false;$('offline').textContent='Field service unavailable. Reconnecting…' }
 if(live)request('worker').then(state=>{$('transformEdit').hidden=!state.ideogram}).catch(()=>{})
@@ -1009,6 +1207,9 @@ async function boot(){
  const fromImage=lookup.get(params.get('image'))?.k
  if(jobs.has(k)||(!k&&fromImage)){exact=k||fromImage;filters(exact)}
  show('browse')
+ if(params.get('design')==='1'&&!params.has('image')&&jobs.get(k)?.design){
+  pendingDesign=k;openDesignResult();return
+ }
  if(params.get('watch')==='1'&&jobs.get(k)?.motion){pendingMovie=k;watchClip();return}
  const n=view.findIndex(x=>x.file===params.get('image'));if(n>=0){inspect(n);if(params.get('design')==='1'&&!$('exchangeDesign').hidden)exchangeDesign(view[n]);else if(workEntry?.tool==='variations')branchFrom(n,workEntry.state.mode,workEntry)
  else if(params.has('draft')){

@@ -310,7 +310,13 @@ Select a still in a hosted field and choose **Motion**. Describe a visible actio
 
 Open a completed single-axis Compose field of 2–16 frames in a personal hosted studio with an LTX worker. Choose **Make motion**, pick the reveal image, preview its movement and describe the motion. **Compare motion** synchronizes the exact reveal, the existing SDXL edits and a silent LTX interpretation. See [worker and API setup](notes/field-api.md#hosted-motion-comparisons).
 
-## Local Image Design exchange
+## Design with local models
+
+Open a hosted still and choose **Design**. Type an instruction and choose **Apply edit**. Use Brush, Box, Lasso or Wand to limit the change. Erase, Invert, Undo and Clear refine the selection. A blank selection means the whole picture. Ideogram proposes an edit from your text and the original. Identify the subject in the text. The worker blends the proposal inside your selection, saves a revision through Image Design and returns it to My studio. The result reopens for another edit. Compare with previous and Reuse selection work across revisions.
+
+The model sees the full picture. Adding a subject to a small, empty area can miss the selection. No external agent, cloud provider, PNG transfer by hand or API key is needed. See [the field API](notes/field-api.md#local-design) for worker setup.
+
+## Optional Image Design exchange
 
 Open a personal or Shared still and choose **Design**. Compare related images with the slider. For external revisions, expand **Image Design** and choose **Download PNG**. The clean file omits prompts and generation metadata. Keep its original filename for the optional [Image Design](https://github.com/DavidKoleczek/image-design-smart-tool) bridge. From a source checkout with uv, use these commands with your actual paths and downloaded filename.
 

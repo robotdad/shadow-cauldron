@@ -10,7 +10,7 @@ import secrets
 import time
 
 from dataclasses import replace
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageChops, ImageFilter
 import field_queue as queue
 from field_spec import MODEL, cells
 from datetime import datetime, timezone
@@ -37,8 +37,39 @@ EDIT_MODEL = "Ideogram 4.6 dev"
 EDIT_LIMIT = 8
 
 
+def selection(request, size):
+    """An alpha drawing, white where edits are permitted. Feather only inward."""
+    if "selection" not in request:
+        return None
+    try:
+        data = base64.b64decode(request["selection"], validate=True)
+        with Image.open(io.BytesIO(data),formats=["PNG"]) as drawing:
+            if drawing.size != size or "A" not in drawing.getbands():
+                raise ValueError("Selection must match the original.")
+            mask = drawing.getchannel("A")
+    except (OSError, TypeError, ValueError) as exc:
+        raise ValueError("Redraw the selection on the original.") from exc
+    if not mask.getbbox():
+        raise ValueError("Paint a region or clear the selection.")
+    radius = request.get("feather", 0)
+    if type(radius) is not int or not 0 <= radius <= 24:
+        raise ValueError("Choose an edge softness of 0 to 24 pixels.")
+    if radius:
+        mask = ImageChops.darker(mask, mask.filter(ImageFilter.GaussianBlur(radius)))
+    return mask
+
+
 def submit(store, studio, source, request, preview, remember):
     allowed = {"mode", "url", "file", "hash", "instructions", "sequence", "copies", "seed", "reference", "name"}
+    design = request.get("mode") == "design"
+    if design:
+        if studio.provider != "host" or studio.readonly:
+            raise ValueError("Open a writable hosted studio.")
+        allowed = {"mode", "file", "hash", "url", "prompt", "selection", "feather", "seed", "name"}
+        if set(request) - allowed:
+            raise ValueError("Unexpected Design option.")
+        allowed.add("instructions")
+        request = dict(request, instructions=[request.get("prompt")])
     if set(request) - allowed or ("url" in request and ("file" in request or "hash" in request)):
         raise ValueError("Unexpected transform options.")
     parent = source(request.get("url", request))
@@ -71,11 +102,16 @@ def submit(store, studio, source, request, preview, remember):
                     if (im.format != "PNG" or min(im.size)<256 or max(im.size)>1536 or
                             path.stat().st_size > 12*1024*1024):
                         raise ValueError("Choose a PNG with sides between 256 and 1536 pixels, up to 12 MB.")
+    mask = None
+    if design:
+        with Image.open(store.media(parent["file"])) as im:
+            mask = selection(request, im.size)
+        plan["design"] = dict(region=mask.getbbox() if mask else None, destination="personal")
     if preview:
         return plan
     seed = secrets.randbelow(2**31) if seed is None else seed
     defaults = parent.get("branchDefaults", parent["params"])
-    base = {k: defaults[k] for k in ("seed", "steps", "cfg", "scheduler", "sampler_name")}
+    base = {k:defaults.get(k,v) for k,v in dict(seed=seed,steps=24,cfg=5,scheduler="normal",sampler_name="euler").items()}
     key = "field-" + uuid.uuid4().hex[:12]
     now = datetime.now(timezone.utc).isoformat()
     story = dict(title=name.strip(), provider=EDIT_MODEL, date=now[:10], request=lines[0],
@@ -97,6 +133,20 @@ def submit(store, studio, source, request, preview, remember):
             shutil.copyfile(store.media(image["file"]), target)
             if sha256(target) != image["hash"]:
                 raise ValueError("The input changed. Reload the field.")
+    if design:
+        job.update(replace(studio, shared=False).stamp())
+        job["design"] = dict(tool="Image Design", selection=None, feather=0)
+        if studio.shared:
+            job.update(sharedDesignSource=parent["file"], parentRun=None, parent=None)
+        story.update(provider="Image Design · "+EDIT_MODEL,
+                     decision="Full image edit. The original is preserved.")
+        if mask:
+            target = folder / "inputs/selection.png"
+            mask.save(target)
+            job["design"].update(selection=sha256(target), feather=request.get("feather",0))
+            story["decision"]="Ideogram proposed a full edit. Image Design saved a revision with changes confined to the selection."
+    elif studio.shared:
+        raise ValueError("Open a personal studio to transform.")
     with queue.exclusive(store):
         queue.persist(store, job)
         if studio.provider != "host":
@@ -124,7 +174,7 @@ def append_image(store, job, folder, cells):
     if (receipt["job"] != cells[key] or receipt["sha256"] != sha256(png) or
             receipt["sources"] != [sha256(folder / f) for f in cells[key]["references"]]):
         raise ValueError("Render receipt mismatch")
-    source, digest = job["parent"], job["parentHash"]
+    source, digest = job["parent"] or job.get("sharedDesignSource"), job["parentHash"]
     if i and job["sequence"]:
         prior = job["images"][-1]
         source, digest = prior["file"], prior["hash"]
@@ -146,6 +196,10 @@ def append_image(store, job, folder, cells):
                  meta=f"{prefix}/metadata/{filename}.json", hash=receipt["sha256"], model=EDIT_MODEL,
                  prompt=job["story"]["branchPrompt"] or step["instruction"], imported=True, editStep=step,
                  branchDefaults=job["branchDefaults"], params=dict(width=width,height=height,seed=receipt["seed"],steps=12))
+    if job.get("design"):
+        entry["design"] = receipt["design"]
+        if job["design"]["selection"]:
+            entry["selection"] = prefix+"/inputs/selection.png"
     if job["reference"]:
         entry["aux"] = prefix+"/inputs/reference.png"
     receipt.update(source=source, source_sha256=digest)
@@ -167,6 +221,12 @@ def edit_recipe(path, job):
             raw = (inputs / (label+".png")).read_bytes()
             require(digest(raw)==expected)
             data["inputs"][label] = dict(hash=expected, png=base64.b64encode(raw).decode())
+    if job.get("design"):
+        data["design"] = job["design"]
+        if job["design"]["selection"]:
+            raw = (inputs/"selection.png").read_bytes()
+            require(digest(raw)==job["design"]["selection"])
+            data["selection"] = base64.b64encode(raw).decode()
     return data
 
 
@@ -367,7 +427,8 @@ class Pool:
                 result.append(row)
             available = any(w["ideogram"] and time.time()-w["seen"]<35 for w in self.workers.values())
             ltx=any(w["ltx"] and time.time()-w["seen"]<35 for w in self.workers.values())
-            return dict(keyframes=any(w.get("keyframes") and time.time()-w["seen"]<35 for w in self.workers.values()),ltx=ltx, ideogram=available, configured=bool(self.config), online=any(w["state"] in
+            design=any(w.get("design") and time.time()-w["seen"]<35 for w in self.workers.values())
+            return dict(design=design,keyframes=any(w.get("keyframes") and time.time()-w["seen"]<35 for w in self.workers.values()),ltx=ltx, ideogram=available, configured=bool(self.config), online=any(w["state"] in
                         ("ready","rendering","standby") for w in result), workers=result)
 
     def pick(self,j):
@@ -375,7 +436,7 @@ class Pool:
         busy = {row["worker"] for row in self.jobs()}
         if j.get("renderer") in ("ideogram","ltx"):
             candidates = [(w["headroom"],n) for n,w in self.workers.items() if n not in busy
-                          and time.time()-w["seen"]<35 and w[j["renderer"]] and (not j.get("motion",{}).get("kind") or w.get("keyframes")) and w["headroom"]>0
+                          and time.time()-w["seen"]<35 and w[j["renderer"]] and (not j.get("design") or w.get("design")) and (not j.get("motion",{}).get("kind") or w.get("keyframes")) and w["headroom"]>0
                           and j.get("target","auto") in ("auto",n)
                           and w["state"]=="standby" and not w["depth"]]
             return max(candidates)[1] if candidates else None
@@ -392,6 +453,7 @@ class Pool:
         headroom=d.get("editGiB",0)
         require(type(headroom) in (int,float) and 0<=headroom<=65536)
         self.workers[name] = dict(seen=time.time(),state=d["state"] if d["digest"]==DIGEST else "unavailable",
+                                  design=d.get("design")==1 and d.get("ideogram")==EDIT_REVISION,
                                   keyframes=d.get("keyframes")==1 and d.get("ltx")==MOTION, ltx=d.get("ltx")==MOTION, ideogram=d.get("ideogram")==EDIT_REVISION, headroom=headroom,
                                   depth=d["depth"],digest=d["digest"],lab=d.get("lab") is True)
         if d.get("attempt"):
@@ -457,6 +519,16 @@ class Pool:
             with Image.open(io.BytesIO(raw)) as img, Image.open(folder/"source.png") as src:
                 require(img.format=="PNG" and img.size==src.size)
                 img.load()
+            if j.get("design"):
+                version=receipt["design"]
+                require(version["tool"]=="Image Design" and version["sha256"]==digest(raw))
+                require(version["original"]=="v1" and version["version"]=="v2")
+                if j["design"]["selection"]:
+                    require(sha256(folder/"selection.png")==j["design"]["selection"])
+                    with Image.open(folder/"selection.png") as mask, Image.open(io.BytesIO(raw)) as result, Image.open(folder/"source.png") as before:
+                        protected=mask.point(lambda n: 0 if n else 255)
+                        diff=ImageChops.difference(result.convert("RGBA"),before.convert("RGBA"))
+                        require(all(not ImageChops.multiply(channel,protected).getbbox() for channel in diff.split()))
             (folder/f"edit{i}.png").write_bytes(raw)
             save_json(folder/f"edit{i}.json",receipt)
             self.app.remember(append_image(self.store,j,folder,stage(folder,j)))

@@ -184,10 +184,44 @@ def run(root):
         assert not app.visible(branch["id"]) and "/shared/" not in branch["url"]
         draft=edits.motion_submit(app,current.get(),dict(keyframes=[ref],prompt="Wind"),False)
         assert not app.visible(draft["id"]) and "/shared/" not in draft["url"]
+        mask=Image.new("RGBA",(512,512))
+        mask.paste("white",(90,90,200,200))
+        buf=io.BytesIO()
+        mask.save(buf,format="PNG")
+        intent=dict(mode="design",prompt="Make the glass blue",feather=4,
+                    selection=edits.base64.b64encode(buf.getvalue()).decode(),**ref)
+        study=edits.submit(app.STORE,current.get(),lambda r:public,intent,False,app.remember)
+        assert not app.visible(study["id"])
     finally:
         current.reset(token)
     assert app.visible(branch["id"]) and app.visible(draft["id"])
     app.stop(app.JOBS[draft["id"]])
+    assert app.visible(study["id"]) and not pool.handle("b",capable)
+    packet=pool.handle("b",dict(capable,design=1,ideogram=edits.EDIT_REVISION))
+    recipe=packet["recipe"]
+    assert recipe["selection"] and recipe["design"]["feather"]==4
+    claim=dict(id=study["id"],attempt=packet["attempt"])
+    cell=recipe["edits"]["edit0"]
+    def version(position):
+        img=Image.open(io.BytesIO(edits.base64.b64decode(original["png"]))).convert("RGB")
+        img.putpixel(position,(21,123,198))
+        buf=io.BytesIO()
+        img.save(buf,format="PNG")
+        data=buf.getvalue()
+        receipt=dict(job=cell,seed=cell["seed"],sha256=digest(data),sources=[public["hash"]],
+                     model="ideogram-ai/Ideogram-4.6-dev",revision=edits.EDIT_REVISION,
+                     design=dict(tool="Image Design",original="v1",version="v2",sha256=digest(data)),
+                     preset="V4_6_TURBO_12",snapback=True)
+        return dict(op="image",**claim,index=0,png=edits.base64.b64encode(data).decode(),
+                    hash=digest(data),receipt=receipt)
+    try:
+        pool.handle("b",version((0,0)))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Design changed a protected pixel")
+    assert pool.handle("b",version((110,110)))=={"accepted":0}
+    assert pool.handle("b",dict(op="finish",**claim))["status"]=="complete"
     pool.handle("b",other)
     k=app.start(spec)
     packet=client.poll()

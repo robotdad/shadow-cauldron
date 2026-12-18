@@ -868,8 +868,11 @@ class Handler(SimpleHTTPRequestHandler):
                 with LOCK:
                     result=motion_submit(RENDER.app,current.get(),d,self.path=="/api/plan")
                 return self.reply(result)
-            if self.path in ("/api/start","/api/plan") and d.get("mode")=="transform":
-                if not transform_available():
+            if self.path in ("/api/start","/api/plan") and d.get("mode") in ("transform","design"):
+                if d["mode"]=="design":
+                    if not RENDER or not RENDER.status()["design"] or current.get().provider!="host":
+                        raise ValueError("No local Image Design worker is connected.")
+                elif not transform_available():
                     raise ValueError("Ideogram is unavailable in this studio.")
                 from render_pool import submit
                 with LOCK:

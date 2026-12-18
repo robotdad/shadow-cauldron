@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import ssl
 import subprocess
@@ -36,6 +37,8 @@ class Client:
         self.home.mkdir(mode=0o700,parents=True,exist_ok=True)
         root=config.get("ideogram") or os.environ.get("SHADOW_IDEOGRAM_HOME")
         motion=os.environ.get("SHADOW_LTX_HOME")
+        self.design=Path(__file__).with_name("design_revision.py")
+        self.design_python=self.design.parent.parent/"design-env/bin/python"
         self.motion=Path(motion).expanduser().resolve() if motion else None
         self.edits=Path(root).expanduser().resolve() if root else None
         self.owned=False
@@ -74,6 +77,8 @@ class Client:
         options={}
         if self.edits and (self.edits/"hosted-render.py").is_file():
             options["ideogram"]=EDIT_REVISION
+            if self.design.is_file() and self.design_python.is_file():
+                options["design"]=1
             if self.motion and (self.motion/"verified.txt").is_file() and (self.motion/"render.py").is_file():
                 options["ltx"]=MOTION
                 if (self.motion/"keyframes-v1").is_file():
@@ -297,6 +302,15 @@ class Client:
             raw=base64.b64decode(data["png"],validate=True)
             require(digest(raw)==data["hash"])
             (out/(name+".png")).write_bytes(raw)
+        if "design" in j:
+            require(len(keys)==1 and self.design_python.is_file() and self.design.is_file())
+            require(shutil.disk_usage(path).free>200*1024**3)
+            if j.get("selection"):
+                mask=base64.b64decode(j["selection"],validate=True)
+                require(digest(mask)==j["design"]["selection"])
+                (out/"selection.png").write_bytes(mask)
+            else:
+                require(not j["design"].get("selection"))
         save_json(path/"jobs.json",jobs)
         save_json(path/"lease.json",claim)
         for name in ("guard.py","venv","weights","versions.txt","verified.txt"):
@@ -320,8 +334,18 @@ class Client:
                         raise RuntimeError("Guarded batch ended early")
                     time.sleep(2)
                 raw=(out/(key+".png")).read_bytes()
+                record=json.loads(receipt.read_bytes())
+                if "design" in j:
+                    require(record["sha256"]==digest(raw))
+                    subprocess.run([self.design_python,"-I",self.design],cwd=out,timeout=60,check=True,
+                                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                   env={"HOME":str(path),"PATH":"/usr/bin:/bin","TMPDIR":str(path)})
+                    raw=(out/"result.png").read_bytes()
+                    record["design"]=json.loads((out/"version.json").read_bytes())
+                    record["proposalHash"]=record["sha256"]
+                    record["sha256"]=digest(raw)
                 self.deliver(dict(**claim,index=i,hash=digest(raw),png=base64.b64encode(raw).decode(),
-                                  receipt=json.loads(receipt.read_bytes())))
+                                  receipt=record))
         finally:
             (path/"STOP").touch()
 

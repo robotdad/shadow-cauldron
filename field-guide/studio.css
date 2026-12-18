@@ -895,3 +895,22 @@ body.sc-field:has(#field:not([hidden]) #tiles.singleImage)>*{flex-shrink:0}
 .sc dialog.directMotion>label{margin-top:6px;padding:6px}
 .sc dialog.directMotion>label :is(textarea,select,input){width:100%;max-width:100%}
 .sc dialog.directMotion>p:empty{display:none}
+
+.sc dialog.designSpace{width:min(96vw,850px);padding:clamp(12px,2vw,24px)}
+.designSpace .proof .inkMask{position:absolute;inset:0;margin:auto;opacity:.54;cursor:crosshair;touch-action:none}
+.sc .designSpace [hidden]{display:none!important}
+.designSpace .selectionTools,.designSpace .edges,.designSpace .sendEdit{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:9px 0}
+.sc .designSpace .selectionTools button{padding:7px 12px;min-height:36px}
+.sc .designSpace .selectionTools [aria-pressed=true]{background:#f1c87f;color:#151919}
+.sc .designSpace .edges label{display:flex;align-items:center;flex:1;white-space:nowrap;gap:8px;background:none;padding:0;border:none}
+.sc .designSpace .edges input{min-width:45px;width:100%;accent-color:#e5b36b}
+.sc .designSpace .designEditor textarea{display:block;width:100%;resize:vertical;min-height:64px;margin-top:6px}
+.designSpace .sendEdit{justify-content:space-between}
+.designSpace .editNote{border-left:2px solid #edc182;padding-left:10px}
+.designSpace .designEditor p:empty{display:none}
+@media(max-width:550px){.designSpace .proof{height:min(37vh,86vw)}.sc .designSpace .selectionTools button{padding:6px 9px}}
+
+.sc .designSpace .compareRevision{margin-bottom:8px}
+.sc .designSpace .designEditor textarea{min-height:66px;height:4.6em}
+.sc .designSpace .selectionTools{gap:4px}
+.sc .designSpace .selectionTools button{padding:6px 9px}
