@@ -10,7 +10,7 @@ const topics=[
 ['Threshold','threshold-perlin','elder',1,5,'Doctor Ghoul’s threshold limits extreme values in the guided denoised prediction. Zero disables it. This adaptation gradually adjusts the limit during sampling.','Keep Perlin mix fixed and change the threshold. This historical recipe blends noise without rescaling it, so mix also changes the noise amplitude.'],
 ['Mask','soft-masks','elder',1,7,'A mask tells the sampler where to regenerate a source image. A soft edge allows a gradual transition. The target prompt describes the requested change.','Inspect the source and mask. White allows more change. The unmasked control skips the mask entirely. Look for changes outside the central shape.'],
 ['Denoise','soft-ring','crystal',0,1,'Image-to-image generation starts from an existing picture. Denoise controls how far back into the noise schedule it goes. Higher values give the model more freedom to redraw.','A feathered ring concentrates change around a circle. Compare the center, the ring and the background. A value of 0.9 does not mean 90% of pixels change.'],
-['Moving mask','animated-mask','forest',0,7,'Moving a regeneration mask across a still creates a series of local edits. Each position here is sampled separately. Playing the edits in order creates a sequence.','Follow the light as the mask crosses the arch. Does anything travel through space, or does the changing region reveal different details?'],
+['Moving mask','animated-mask','forest',0,7,'Choose a pattern in Geometry and use it as a mask. Vary rotation or scale in Compose. Open the resulting field and choose Play field to see each mask beside its edit. Try Reveal with another image link to let white parts of the mask uncover it directly.','Follow the light as the mask crosses the arch. Does anything travel through space, or does the changing region reveal different details?'],
 ['Layout to render','video','',0,1,'A Blender layout supplies camera movement and rough geometry. An SDXL image supplies the opening look. LTX 2.5 uses both to generate a shot. The IC-LoRA adapter lets the model use the layout as a guide.','Watch the camera pass through the arch. Compare the tree silhouette and the faceted canopy. How much of the proxy geometry survives?'],
 ['Conditioning','video','',1,2,'Conditioning is information that guides generation. Here the video weight changes how strongly LTX uses the layout. Both runs keep the same prompt, seed, opening image and adapter weight.','At 0.65 the gray proxy returned and much of the opening look disappeared. This pair shows why lower weight cannot be assumed to improve realism.']
 ]
@@ -88,7 +88,7 @@ function lesson(id,section,title,body,look,related,axes=[]){
 }
 lesson('fields','In the studio','Fields & branches',
  'A field puts variations side by side. Open one image and make another field from it. Each branch remembers its source, so you can follow a promising detail without losing the other possibilities.',
- 'Mixed fields draws from different experiments. Drift fades in one image at a time within your filters. Remix changes the selection without pausing. Use Back to recover a passing image. In full screen, move the pointer or tap to reveal speed and playback controls.',
+ 'Mixed fields draws from different experiments. Play field steps through a generated field in creation order. Drift fades in one image at a time within your filters. Remix changes the selection without pausing. Use Back to recover a passing image. In full screen, move the pointer or tap to reveal speed and playback controls.',
  'seed transform layers recipes recovery')
 lesson('transform','In the studio','Transform with Ideogram',
  'In Fields, open an image and choose Transform. Describe one change and name what should stay. Try “Fill the doorway with a night sky. Keep the stone and the shadows.” The original stays in its field.',
@@ -202,7 +202,7 @@ function matchField(j,d){
   case 'mask':return j.mode==='compose'
   case 'noise':return j.mode==='seed'||j.axis==='noise_kind'
   case 'perlin':return j.images[0].params?.noise_kind==='perlin'&&[v,j.rowAxis].includes('mix')
-  case 'moving':return j.mode==='compose'&&[v,j.rowAxis].some(k=>['centerX','centerY','position'].includes(k))
+  case 'moving':return j.mode==='compose'&&[v,j.rowAxis].some(k=>['rotation','centerX','centerY','position','scale','platePhase','plateDepth','plateRatio','plateWeight'].includes(k))
   case 'geometry':return !!pattern
   default:return [v,j.rowAxis].some(k=>d.axes.includes(k))
  }

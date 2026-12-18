@@ -122,18 +122,140 @@ window.onpopstate=()=>{
  const i=view.findIndex(x=>x.file===q.get('image'))
  if(i>=0)inspect(i)
 }
+function playField(job){
+ stopDrift()
+ const frames=job.images.slice(),mask=job.mode==='compose'&&frames.every(x=>x.aux)
+ const panel=studioDialog(mask?'Moving mask':'Play field')
+ panel.classList.add('fieldPlayer')
+ panel.insertAdjacentHTML('beforeend',`
+  <div class="framePair">
+   <figure><div class="film"></div><figcaption>Mask · white allows change</figcaption></figure>
+   <figure><div class="film"></div><figcaption>Generated frame</figcaption></figure>
+  </div>
+  <div class="row"><button type="button" class="transport">Play</button>
+   <input type="range" aria-label="Frame" min="0" value="0" step="1">
+   <output></output></div>
+  <div class="row">
+   <select aria-label="Playback"><option>Ping-pong</option><option>Loop</option><option>Reverse</option></select>
+   <select aria-label="Speed">${[1,2,4,6,8,12].map(n=>'<option value="'+n+'">'+n+' fps</option>').join('')}</select>
+   <button type="button" class="pickFrame">Open frame</button>
+  </div>
+  <p class="playerStatus" role="status"></p>`)
+ const [left,right]=panel.querySelectorAll('.film')
+ const [path,speed]=panel.querySelectorAll('select')
+ const slider=panel.querySelector('input'),toggle=panel.querySelector('.transport')
+ const status=panel.querySelector('.playerStatus'),pick=panel.querySelector('.pickFrame')
+ const label=right.nextElementSibling
+ const memory=new Map()
+ let index=0,step=1,timer=null,version=0,playing=false,reveal=null
+ slider.max=frames.length-1
+ speed.value=mask?4:1
+ if(!mask)left.parentElement.remove()
+ function load(url){
+  if(!memory.has(url)){
+   const img=new Image()
+   img.alt=''
+   img.src=url
+   memory.set(url,img.decode().then(()=>img))
+  }
+  // A large field should keep only a small window of decoded frames.
+  if(memory.size>28)memory.delete(memory.keys().next().value)
+  return memory.get(url)
+ }
+ function pause(){
+  playing=false;clearTimeout(timer);toggle.textContent='Play'
+ }
+ async function show(n){
+  const token=++version,x=frames[n]
+  clearTimeout(timer)
+  pick.disabled=true
+  try{
+   const [art,mat]=await Promise.all([load(x.file),mask?load(x.aux):null])
+   if(!panel.open||token!==version)return
+   index=n;slider.value=n
+   if(mask)left.replaceChildren(mat)
+   right.replaceChildren(art)
+   if(reveal){
+    const overlay=reveal.cloneNode()
+    overlay.style.maskImage='url("'+mat.src+'")'
+    right.append(overlay)
+   }
+   label.textContent=reveal?'Reveal over generated frame':'Generated frame'
+   panel.querySelector('output').textContent=(n+1)+' / '+frames.length
+   status.textContent=x.editStep?.title||pathLabel(job,x)
+   pick.disabled=false
+   if(playing)timer=setTimeout(next,1000/Number(speed.value))
+  }catch{
+   if(token!==version)return
+   pause();status.textContent='Frame unavailable. Try another position.'
+  }
+ }
+ function next(){
+  if(path.value==='Ping-pong'){
+   if(index===frames.length-1)step=-1
+   if(!index)step=1
+  }else step=path.value==='Reverse'?-1:1
+  show((index+step+frames.length)%frames.length)
+ }
+ toggle.onclick=()=>{
+  if(playing)return pause()
+  playing=true;toggle.textContent='Pause';show(index)
+ }
+ slider.oninput=()=>{pause();show(slider.valueAsNumber)}
+ pick.onclick=()=>{
+  const n=view.findIndex(x=>x.file===frames[index].file)
+  if(n<0){pause();status.textContent='Clear filters to open this frame.';return}
+  panel.close();inspect(n)
+ }
+ if(mask){
+  const controls=document.createElement('details')
+  controls.innerHTML='<summary>Reveal another image through this mask</summary><p>Preview only. Open frame returns to the generated image.</p><input type="url" aria-label="Image link" placeholder="Paste an image link from this studio">'
+  const url=controls.querySelector('input')
+  const message=document.createElement('p')
+  const strip=document.createElement('div')
+  strip.className='revealChoices'
+  const recent=[...jobs.values()].filter(j=>!j.binned&&j.id!==job.id&&j.images.length)
+   .sort((a,b)=>b.created.localeCompare(a.created)).slice(0,12)
+  for(const j of recent){
+   const x=j.images[0]
+   const button=workButton('',()=>{url.value=imageURL(x);apply.click()})
+   button.title=j.displayName||axisTitle(j)
+   const img=new Image()
+   img.alt=button.title;img.loading='lazy';img.src=x.thumb||x.file
+   button.append(img);strip.append(button)
+  }
+  controls.insertBefore(strip,url)
+  const apply=action(controls,'Reveal',async()=>{
+   apply.disabled=true
+   try{
+    const {image}=await request('resolve',{url:url.value.trim()})
+    if(!image?.file)throw Error()
+    reveal=(await load(image.file)).cloneNode()
+    message.textContent='';show(index)
+   }catch{message.textContent='Choose an accessible image link from this studio.'}
+   finally{apply.disabled=false}
+  })
+  action(controls,'Clear',()=>{reveal=null;url.value='';message.textContent='';show(index)})
+  controls.append(message);panel.append(controls)
+ }
+ panel.addEventListener('close',()=>{pause();version++;memory.clear()})
+ panel.showModal()
+ show(0)
+}
+
 function trail(){
  const el=$('trail');el.replaceChildren()
  const place=$('fieldPlace'),current=jobs.get(exact)
  place.replaceChildren()
  $('latestField').hidden=true
  const key=current?.rowAxis==='sampler_name'?current.rowAxis:current?.axis
- place.dataset.lesson=current?.renderer==="ideogram"?"transform":({layers:'layers',construction:'drawing',color:'color',print:'layers',compose:'mask'})[current?.mode]||
+ place.dataset.lesson=current?.mode==='compose'&&current.images.length>1?'moving':current?.renderer==="ideogram"?"transform":({layers:'layers',construction:'drawing',color:'color',print:'layers',compose:'mask'})[current?.mode]||
   ({sampler_name:'sampler',scheduler:'schedule',steps:'steps',seed:'seed',cfg:'guidance',denoise:'denoise',mix:'noise',threshold:'threshold'})[key]||'fields'
  if(exact){
   const name=document.createElement('strong')
   name.textContent=current?.displayName||(current?(current.mode==='prompt'?current.prompt.slice(0,65):axisTitle(current)):title(exact))
   place.append(name)
+  if(current?.images.length>1&&!current.binned)action(place,'▷ Play field',()=>playField(current))
   if(current?.parent)action(place,'← Source image',()=>{enter(current.parentRun);inspect(view.findIndex(x=>x.file===current.parent))})
   if(current?.binned)place.append('In recycle bin')
   else if(current?.canBin)place.append(fieldActions(current))

@@ -1,6 +1,6 @@
 # Shadow Cauldron
 
-A local studio for branching image experiments. Choose an image, explore variations in a field, then follow one result into another field. Geometry and Print room work on the CPU. SDXL adds image generation through a separate Python worker and ComfyUI.
+A local studio for branching image experiments. See the [experimental roadmap](ROADMAP.md). Choose an image, explore variations in a field, then follow one result into another field. Geometry and Print room work on the CPU. SDXL adds image generation through a separate Python worker and ComfyUI.
 
 **Start with the CPU studio below.** You can create a field, choose an image and branch from it without a GPU, model download or account. The [MIT license](LICENSE) covers the studio source. Models and generated collections are separate.
 

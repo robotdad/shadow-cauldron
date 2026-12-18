@@ -809,3 +809,21 @@ body.sc :is(#detail,main,div) .scIcon[data-icon=bin]:is(:hover,:focus-visible){c
 @media(max-width:580px){
  .sc.sc .lessonSamples.editExamples .studyLink{flex-basis:45%}
 }
+
+.sc dialog.space-dialog.fieldPlayer{width:min(94vw,1120px);padding:clamp(12px,2vw,25px)}
+.sc .framePair{display:flex;gap:10px;margin:8px 0 16px;justify-content:center}
+.sc .framePair figure{flex:1;min-width:0;margin:0;max-width:55vh}
+.sc .framePair .film{position:relative;aspect-ratio:1;background:#0d0e0d}
+.sc .framePair .film img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sc .framePair .film img+img{mask-size:contain;mask-mode:luminance;mask-repeat:no-repeat;mask-position:center;object-fit:cover}
+.sc .framePair figcaption{color:#c5bda9;margin:5px 0;font-size:13px}
+.sc .fieldPlayer .row{margin-top:10px}
+.sc .fieldPlayer .transport{min-width:74px}
+.sc .fieldPlayer input[type=range]{flex:1;min-width:60px;accent-color:var(--brass)}
+.sc .fieldPlayer output{font-variant-numeric:tabular-nums}
+.sc .fieldPlayer .pickFrame{margin-left:auto}
+.sc .fieldPlayer .revealChoices{display:flex;gap:6px;overflow:auto;margin-bottom:10px}
+.sc .fieldPlayer .revealChoices button{flex:none;padding:3px}
+.sc .revealChoices img{display:block;width:66px;height:66px;object-fit:cover}
+.sc .fieldPlayer summary{color:#efcf96;cursor:pointer}
+.sc .fieldPlayer input[type=url]{width:min(100%,430px);margin-right:8px}
