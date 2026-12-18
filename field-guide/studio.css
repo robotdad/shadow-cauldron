@@ -827,3 +827,11 @@ body.sc :is(#detail,main,div) .scIcon[data-icon=bin]:is(:hover,:focus-visible){c
 .sc .revealChoices img{display:block;width:66px;height:66px;object-fit:cover}
 .sc .fieldPlayer summary{color:#efcf96;cursor:pointer}
 .sc .fieldPlayer input[type=url]{width:min(100%,430px);margin-right:8px}
+
+.sc dialog.space-dialog.motionStudy{width:min(97vw,1590px);padding:clamp(10px,2vw,24px)}
+.sc .motionLabels{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font:clamp(12px,1.5vw,18px) Georgia;color:#edca91;margin-bottom:8px}
+.sc .motionStudy video{display:block;width:100%;aspect-ratio:3;max-height:64vh;background:#080a09}
+.sc .motionStudy .row{gap:14px;margin:10px 0}
+.sc .motionStudy a{color:#edca91}
+.sc .motionStudy blockquote{margin:12px 0;font:italic 18px Georgia}
+.sc .fieldPlayer textarea{display:block;width:100%;margin:10px 0;padding:10px;font:inherit}

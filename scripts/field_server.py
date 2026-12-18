@@ -103,7 +103,15 @@ def publish(d):
             rows=[x for x in FILES.values() if x["k"]==k]
             if not rows or d["count"]!=len(rows):
                 raise ValueError("Reopen the field and check the image count.")
-    job=sharing.snapshot(STORE,rows,d.get("prompt",""))
+    if d.get("comparison") is True:
+        if len(rows)!=1 or not rows[0].get("comparison") or current.get().provider!="host":
+            raise ValueError("Choose one completed motion comparison.")
+        parent=JOBS[rows[0]["k"]]
+        if not current.get().owns(parent) or parent["status"]!="complete":
+            raise ValueError("Choose your own finished comparison.")
+        job=sharing.snapshot(STORE,rows,"",frames=parent["motion"]["frames"])
+    else:
+        job=sharing.snapshot(STORE,rows,d.get("prompt",""))
     with LOCK:
         persist(job)
         JOBS[job["id"]]=job
@@ -750,6 +758,13 @@ class Handler(SimpleHTTPRequestHandler):
                 m=d["mask"]
                 mask=comp.paint(m,comp.validate_mask(m))
                 return self.reply({"png":base64.b64encode(comp.png(mask)).decode()})
+            if self.path in ("/api/start","/api/plan") and d.get("mode")=="motion":
+                if RENDER is None:
+                    raise ValueError("Motion requires a hosted worker.")
+                from render_pool import motion_submit
+                with LOCK:
+                    result=motion_submit(RENDER.app,current.get(),d,self.path=="/api/plan")
+                return self.reply(result)
             if self.path in ("/api/start","/api/plan") and d.get("mode")=="transform":
                 if not transform_available():
                     raise ValueError("Ideogram is unavailable in this studio.")
@@ -796,6 +811,7 @@ class Handler(SimpleHTTPRequestHandler):
                     if not admin:
                         return self.reply({"error":"Admin access required"},403)
                 state=RENDER.status(admin and "detail" in parse_qs(urlsplit(self.path).query))
+                state["ltx"]=state["ltx"] and sc.provider=="host" and not sc.shared and not sc.readonly
                 state["ideogram"]=state["ideogram"] and sc.provider=="host" and not sc.readonly and not sc.shared
                 return self.reply(state)
             state=dict(ideogram=transform_available(),online=queue.online(STORE),configured=(queue.spool(STORE)/"configured").is_file())

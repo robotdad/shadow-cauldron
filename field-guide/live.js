@@ -122,10 +122,63 @@ window.onpopstate=()=>{
  const i=view.findIndex(x=>x.file===q.get('image'))
  if(i>=0)inspect(i)
 }
-function playField(job){
+function compareMotion(x){
+ stopDrift()
+ const panel=studioDialog('Compare motion')
+ panel.classList.add('motionStudy')
+ panel.insertAdjacentHTML('beforeend',`
+  <div class="motionLabels"><span>Exact reveal</span><span>SDXL edits</span><span>LTX motion</span></div>
+  <video controls muted playsinline loop preload="auto" aria-label="Synchronized motion comparison"></video>
+  <div class="row"><button type="button">Previous frame</button><button type="button">Next frame</button>
+   <output></output><select aria-label="Playback speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select></div>
+  <p>The moving mask reveals a second image over the original. SDXL redraws the masked area. LTX interprets the exact reveal as a motion guide.</p>
+  <blockquote></blockquote><div class="row"><a download="comparison.mp4">Save comparison</a><a download="motion.mp4">Save LTX clip</a></div>`)
+ const v=panel.querySelector('video'),links=panel.querySelectorAll('a')
+ links[0].href=x.comparison
+ if(x.clip)links[1].href=x.clip
+ else links[1].remove()
+ panel.querySelector('blockquote').textContent=x.prompt
+ panel.querySelector('select').onchange=e=>v.playbackRate=+e.target.value
+ const count=jobs.get(x.k).motion.frames
+ function update(){panel.querySelector('output').textContent=Math.min(count,1+Math.floor(v.currentTime*24+.001))+' / '+count}
+ panel.querySelectorAll('.row button').forEach((b,n)=>b.onclick=()=>{
+  v.pause()
+  v.currentTime=Math.max(0,Math.min(count-1,Math.floor(v.currentTime*24+.001)+(n?1:-1)))/24
+ })
+ v.ontimeupdate=v.onseeked=update
+ v.onerror=()=>panel.querySelector('output').textContent='Clip unavailable'
+ panel.addEventListener('close',()=>{v.pause();v.removeAttribute('src');v.load()})
+ if(!space.shared&&!space.readonly&&jobs.get(x.k).mine){
+  action(panel,'Share comparison…',()=>{
+   const confirm=studioDialog('Share comparison?')
+   const note=document.createElement('p')
+   note.textContent='Everyone in Shared can watch and download the three panels and the opening still. The prompt and private source fields stay in your studio.'
+   confirm.append(note)
+   const send=action(confirm,'Share comparison',async()=>{
+    send.disabled=true
+    try{
+     const result=await request('share',{file:x.file,hash:x.hash,comparison:true})
+     location.assign('/shared/'+location.pathname.slice(1)+'?run='+result.id+'&watch=1')
+    }catch(e){send.disabled=false;note.textContent=e.message}
+   })
+   confirm.showModal()
+  })
+ }
+ panel.showModal()
+ // A local media URL allows seeking on hosts without HTTP range responses.
+ fetch(x.comparison).then(r=>{if(!r.ok)throw Error();return r.blob()}).then(blob=>{
+  if(!panel.open)return
+  const url=URL.createObjectURL(blob)
+  panel.addEventListener('close',()=>URL.revokeObjectURL(url))
+  v.src=url
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)v.play().catch(()=>{})
+ }).catch(()=>v.onerror())
+}
+
+function playField(job,motion=false){
  stopDrift()
  const frames=job.images.slice(),mask=job.mode==='compose'&&frames.every(x=>x.aux)
- const panel=studioDialog(mask?'Moving mask':'Play field')
+ const panel=studioDialog(motion?'Make a motion study':mask?'Moving mask':'Play field')
  panel.classList.add('fieldPlayer')
  panel.insertAdjacentHTML('beforeend',`
   <div class="framePair">
@@ -147,7 +200,7 @@ function playField(job){
  const status=panel.querySelector('.playerStatus'),pick=panel.querySelector('.pickFrame')
  const label=right.nextElementSibling
  const memory=new Map()
- let index=0,step=1,timer=null,version=0,playing=false,reveal=null
+ let index=0,step=1,timer=null,version=0,playing=false,reveal=null,reference=null
  slider.max=frames.length-1
  speed.value=mask?4:1
  if(!mask)left.parentElement.remove()
@@ -170,7 +223,7 @@ function playField(job){
   clearTimeout(timer)
   pick.disabled=true
   try{
-   const [art,mat]=await Promise.all([load(x.file),mask?load(x.aux):null])
+   const [art,mat]=await Promise.all([load(motion?job.parent:x.file),mask?load(x.aux):null])
    if(!panel.open||token!==version)return
    index=n;slider.value=n
    if(mask)left.replaceChildren(mat)
@@ -180,7 +233,7 @@ function playField(job){
     overlay.style.maskImage='url("'+mat.src+'")'
     right.append(overlay)
    }
-   label.textContent=reveal?'Reveal over generated frame':'Generated frame'
+   label.textContent=motion?(reveal?'Exact reveal · LTX guide':'Original · choose a reveal image'):reveal?'Reveal over generated frame':'Generated frame'
    panel.querySelector('output').textContent=(n+1)+' / '+frames.length
    status.textContent=x.editStep?.title||pathLabel(job,x)
    pick.disabled=false
@@ -230,13 +283,39 @@ function playField(job){
    try{
     const {image}=await request('resolve',{url:url.value.trim()})
     if(!image?.file)throw Error()
-    reveal=(await load(image.file)).cloneNode()
+    const next=(await load(image.file)).cloneNode()
+    reveal=next;reference={file:image.file,hash:image.hash}
     message.textContent='';show(index)
    }catch{message.textContent='Choose an accessible image link from this studio.'}
    finally{apply.disabled=false}
   })
-  action(controls,'Clear',()=>{reveal=null;url.value='';message.textContent='';show(index)})
+  action(controls,'Clear',()=>{reveal=null;reference=null;url.value='';message.textContent='';show(index)})
   controls.append(message);panel.append(controls)
+  if(motion){
+   controls.open=true;pick.hidden=true
+   controls.querySelector('summary').textContent='Choose what the mask reveals'
+   controls.querySelector('p').textContent='Pick a recent field cover or paste an image link and choose Reveal.'
+   const text=document.createElement('textarea')
+   text.setAttribute('aria-label','Motion prompt')
+   text.maxLength=1200;text.rows=2
+   text.value='The pattern moves like light across the surface. Keep the camera still and preserve the background.'
+   const info=document.createElement('p')
+   info.textContent='Compare the exact reveal, SDXL edits and LTX in one silent '+((8*(frames.length-1)+1)/24).toFixed(1)+' second loop. Auto sends the images and prompt to one trusted worker.'
+   const report=document.createElement('p')
+   report.setAttribute('role','status')
+   panel.append(info,text)
+   const submit=action(panel,'Generate comparison',async()=>{
+    if(!reference||!reveal){report.textContent='Choose a reveal image first.';return}
+    if(!text.value.trim()){report.textContent='Describe how the scene should move.';return}
+    submit.disabled=true;pause();report.textContent='Preparing the guide…'
+    try{
+     const result=await request('start',{mode:'motion',run:job.id,reference,prompt:text.value.trim()})
+     location.assign(result.url)
+    }catch(e){report.textContent=e.message;submit.disabled=false}
+   })
+   submit.className='primary'
+   panel.append(report)
+  }
  }
  panel.addEventListener('close',()=>{pause();version++;memory.clear()})
  panel.showModal()
@@ -249,13 +328,19 @@ function trail(){
  place.replaceChildren()
  $('latestField').hidden=true
  const key=current?.rowAxis==='sampler_name'?current.rowAxis:current?.axis
- place.dataset.lesson=current?.mode==='compose'&&current.images.length>1?'moving':current?.renderer==="ideogram"?"transform":({layers:'layers',construction:'drawing',color:'color',print:'layers',compose:'mask'})[current?.mode]||
+ place.dataset.lesson=current?.motion?'motion':current?.mode==='compose'&&current.images.length>1?'moving':current?.renderer==="ideogram"?"transform":({layers:'layers',construction:'drawing',color:'color',print:'layers',compose:'mask'})[current?.mode]||
   ({sampler_name:'sampler',scheduler:'schedule',steps:'steps',seed:'seed',cfg:'guidance',denoise:'denoise',mix:'noise',threshold:'threshold'})[key]||'fields'
  if(exact){
   const name=document.createElement('strong')
   name.textContent=current?.displayName||(current?(current.mode==='prompt'?current.prompt.slice(0,65):axisTitle(current)):title(exact))
   place.append(name)
   if(current?.images.length>1&&!current.binned)action(place,'▷ Play field',()=>playField(current))
+  if(current?.images[0]?.comparison)action(place,'▷ Compare motion',()=>compareMotion(current.images[0])).className='primary'
+  if(current?.mode==='compose'&&current.status==='complete'&&current.mine&&!current.binned&&!current.rowAxis&&current.images.length>=2&&current.images.length<=16){
+   const make=action(place,'Make motion',()=>playField(current,true))
+   make.hidden=true
+   request('worker').then(state=>make.hidden=!state.ltx).catch(()=>{})
+  }
   if(current?.parent)action(place,'← Source image',()=>{enter(current.parentRun);inspect(view.findIndex(x=>x.file===current.parent))})
   if(current?.binned)place.append('In recycle bin')
   else if(current?.canBin)place.append(fieldActions(current))
@@ -266,7 +351,7 @@ function trail(){
  }
  const j=jobs.get(exact)
  if(space.shared&&j)el.append('Shared · '+j.author)
- if(exact&&space.user&&!space.shared&&!active(j))action(el,'Share field…',()=>offerCopy(exact))
+ if(exact&&space.user&&!space.shared&&!active(j))action(el,j?.motion?'Share opening still…':'Share field…',()=>offerCopy(exact))
  if(exact)action(el,'Copy field URL',()=>copyURL(liveURL+'?run='+encodeURIComponent(exact)))
  if(!j){
  const recent=[...jobs.values()].find(j=>!j.binned)
@@ -334,6 +419,7 @@ function detailLinks(x){
  $('offer').onclick=()=>offerCopy(x.k,x)
  showAncestry(x)
  const box=$('children');box.replaceChildren()
+ if(x.comparison)action(box,'▷ Compare motion',()=>compareMotion(x)).className='primary'
  if(live){
  const recipeLink=$('recipeLink')
  recipeLink.href='studio.html?'+new URLSearchParams({edit:'new',image:x.file})
@@ -694,6 +780,8 @@ async function boot(){
  const fromImage=lookup.get(params.get('image'))?.k
  if(jobs.has(k)||(!k&&fromImage)){exact=k||fromImage;filters(exact)}
  show('browse')
+ const movie=jobs.get(k)?.images[0]
+ if(movie?.comparison&&params.get('watch')==='1'){compareMotion(movie);return}
  const n=view.findIndex(x=>x.file===params.get('image'));if(n>=0){inspect(n);if(workEntry?.tool==='variations')branchFrom(n,workEntry.state.mode,workEntry)
  else if(params.has('draft')){
  try{

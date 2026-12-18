@@ -118,6 +118,35 @@ def run(root):
     first,last=app.JOBS[k]["images"]
     assert last["editStep"]["source"]==first["file"] and current.get().owns(app.JOBS[k])
     pool.handle("b",other)
+    k=app.start(dict(mode="compose",file=x["file"],hash=x["hash"],mask=dict(plate=dict(family="mandala")),
+                     axis="rotation",values=[0,5],target="a"))
+    client.execute(client.poll())
+    assert app.JOBS[k]["status"]=="complete"
+    capable=dict(other,ltx=edits.MOTION,state="standby",editGiB=110)
+    assert not pool.handle("b",capable)
+    params=dict(run=k,reference=dict(file=x["file"],hash=x["hash"]),prompt="Light moves",seed=3)
+    plan=edits.motion_submit(app,current.get(),params,True)
+    assert plan["frames"]==9
+    result=edits.motion_submit(app,current.get(),params,False)
+    assert not client.poll()
+    packet=pool.handle("b",capable)
+    recipe=packet["recipe"]
+    assert len(recipe["inputs"])==4
+    claim=dict(id=result["id"],attempt=packet["attempt"])
+    poster=recipe["inputs"]["guide0.png"]
+    clip=b"0000ftypstub"
+    encoded=edits.base64.b64encode(clip).decode()
+    receipt=dict(job=recipe["motion"],hashes=dict(compare=digest(clip),ltx=digest(clip)))
+    assert pool.handle("b",dict(op="image",**claim,index=0,png=poster,compare=encoded,ltx=encoded,
+                               hash=digest(edits.base64.b64decode(poster)),receipt=receipt))=={"accepted":0}
+    assert pool.handle("b",dict(op="finish",**claim))["status"]=="complete"
+    still=app.JOBS[result["id"]]["images"][0]
+    copy=app.publish(dict(file=still["file"],hash=still["hash"],comparison=True))
+    shared=app.JOBS[copy["id"]]
+    assert "comparison" in shared["images"][0] and "clip" not in shared["images"][0]
+    assert "Light moves" not in json.dumps(shared) and not app.visible(copy["id"])
+    assert app.STORE.visible(app.STORE.media(shared["images"][0]["comparison"]))
+    pool.handle("b",other)
     k=app.start(spec)
     packet=client.poll()
     assert packet
@@ -129,7 +158,7 @@ def run(root):
     app.JOBS[k]["_until"]=0
     assert not pool.handle("b",other)
     assert app.JOBS[k]["status"]=="interrupted"
-    print("Worker identity, routing, exclusivity, upload retry, Evolve, Replay, Transform, cancellation and loss passed")
+    print("Worker identity, routing, exclusivity, upload retry, Evolve, Replay, Transform, motion, private sharing, cancellation and loss passed")
 
 
 if __name__=="__main__":

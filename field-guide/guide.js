@@ -90,6 +90,10 @@ lesson('fields','In the studio','Fields & branches',
  'A field puts variations side by side. Open one image and make another field from it. Each branch remembers its source, so you can follow a promising detail without losing the other possibilities.',
  'Mixed fields draws from different experiments. Play field steps through a generated field in creation order. Drift fades in one image at a time within your filters. Remix changes the selection without pausing. Use Back to recover a passing image. In full screen, move the pointer or tap to reveal speed and playback controls.',
  'seed transform layers recipes recovery')
+lesson('motion','In the studio','Compare motion with LTX',
+ 'Open a personal Compose field with 2–16 images on a single axis. With a connected LTX worker, choose Make motion. Pick a reveal image, press Play to check the moving mask, then describe the motion and generate a comparison.',
+ 'The first panel uses the original and reveal image. The middle shows the existing SDXL edits. The last is a silent LTX interpretation guided by the first panel. Step through a frame at a time. Watch a stationary edge for drift. The controls run forward and back, but the model may change the ending.',
+ 'moving mask mandala transform',['motion'])
 lesson('transform','In the studio','Transform with Ideogram',
  'In Fields, open an image and choose Transform. Describe one change and name what should stay. Try “Fill the doorway with a night sky. Keep the stone and the shadows.” The original stays in its field.',
  'One line can make a single edit or eight variations with different seeds. For a fair comparison, put a different instruction on each line and choose Independent. Each starts from the same image with the same seed. Transform appears in your personal studio when an edit worker is connected. Busy workers take queued fields in turn.',
@@ -172,7 +176,7 @@ const hints=[
  'Compare the rough silhouette with the rendered scene. This is a recorded video technique.',
  'Follow one feature as the camera moves. LTX clips here are recorded studies. For motion you can direct today, open Constructions and play Trace, or explore a field in Drift.'
 ]
-const related=['sampler schedule seed','steps schedule seed','sampler steps noise','steps guidance fields','seed denoise steps','noise threshold','geometry seed perlin','perlin guidance','denoise geometry layers','mask guidance seed','mask layout','conditioning moving drawing','layout guidance sequence']
+const related=['sampler schedule seed','steps schedule seed','sampler steps noise','steps guidance fields','seed denoise steps','noise threshold','geometry seed perlin','perlin guidance','denoise geometry layers','mask guidance seed','motion mask layout','conditioning moving drawing','layout guidance sequence']
 topics.forEach((topic,n)=>{
  lesson(ids[n],group(n),topic[0],topic[5],hints[n],related[n],[dimensions[n]].filter(Boolean))
  lessons.get(ids[n]).archive=n
@@ -192,6 +196,7 @@ function matchField(j,d){
  const pattern=first.plate||first.print?.plate||first.printLayers?.find(l=>l.kind==='geometry')?.settings?.plate
  if(Object.hasOwn(families,d.id))return pattern?.family===d.id
  switch(d.id){
+  case 'motion':return !!j.motion
   case 'transform':return j.renderer==='ideogram'
   case 'sequence':return j.renderer==='ideogram'&&j.sequence
   case 'reference':return j.renderer==='ideogram'&&!!j.reference
@@ -296,7 +301,7 @@ function compareField(d,box,rows,query,popup,onSample){
     const a=link('',field+'&image='+encodeURIComponent(x.file),popup)
     const im=new Image()
     const v=x.params[j.axis==='printLayer'?'printLayer':axis]??(row?j.rowValues:j.values)[n]
-    const label=x.editStep?.instruction||(j.axis==='printLayer'&&!j.variation?'Print':axisLabel(axis)+' '+fmt(v))
+    const label=x.comparison?'Open comparison still':x.editStep?.instruction||(j.axis==='printLayer'&&!j.variation?'Print':axisLabel(axis)+' '+fmt(v))
     im.alt=label;im.src=x.thumb||x.file
     a.replaceChildren(im,ui('span',label));samples.append(a)
    }
@@ -309,6 +314,7 @@ function practice(d,query,sample,popup){
  const source=query.get('image')||sample?.file
  const image=source?'&image='+encodeURIComponent(source):''
  const prompts={seed:'Compare seeds',steps:'Compare step counts',sampler:'Set up samplers × steps',schedule:'Compare noise schedules',guidance:'Compare prompt influence',fields:'Set up a prompt field'}
+ if(d.id==='motion')return link('Explore mask fields','field.html',popup)
  if(d.axes.includes('edit'))return link(source?'Open image in Fields':'Choose a source image','field.html'+(source?'?image='+encodeURIComponent(source):''),popup)
  if(prompts[d.id])
   return link(prompts[d.id],'studio.html?new&lesson='+d.id,popup)

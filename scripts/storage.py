@@ -94,7 +94,10 @@ class FieldStorage:
 
     def visible(self, path):
         # Never mount an entire share as a static file directory.
-        if path.suffix not in {".png", ".json", ".jpg"} or path.parent.name not in {"images","metadata","noise","inputs"}:
+        if path.suffix==".mp4":
+            if path.parent.name!="images" or path.name not in ("compare.mp4","ltx.mp4"):
+                return False
+        elif path.suffix not in {".png", ".json", ".jpg"} or path.parent.name not in {"images","metadata","noise","inputs"}:
             return False
         folder = path.parent.parent
         return (folder.name in ("starter","seedplates") or FIELD_ID.fullmatch(folder.name)) and folder == self.folder(folder.name)

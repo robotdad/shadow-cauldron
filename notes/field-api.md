@@ -284,3 +284,23 @@ Use the signed-in studio session and normal write headers for both calls. The Py
 ### Workstation adapter
 
 Run `python scripts/ideogram_worker.py --adapter /absolute/path/to/trusted_adapter.py` alongside the local server. The operator supplies this Python adapter and separately installs the model. Only enable it for machines trusted with private artwork. The adapter receives a directory with `jobs.json` and source PNGs. Keys are ordered edit IDs. Each has a seed, caption and ordered reference filenames. Return 75 when no worker can accept the job. On admission write `assignment.json` with a host and durable job identifier. The worker calls the adapter with the same directory and `--fetch`, adding `--stop` for a stop request. Fetch returns 3 if the remote batch ended early. Publish each output as ID.png followed by ID.json containing the exact job, ordered SHA-256 sources, output sha256, seed, model revision and execution settings. Resume existing assignments without resubmitting. The studio keeps the files with the field. Clean up copies on render machines separately according to the operator's retention policy.
+
+## Hosted motion comparisons
+
+Check GET /api/worker for ltx. Use POST /api/plan or /api/start with a signed-in personal studio session. Supply the ID of a finished, single-axis Compose field with 2–16 frames. The reference can be a selected studio image URL or a file/hash pair.
+
+```json
+{
+  "mode": "motion",
+  "run": "field-0123456789ab",
+  "reference": {"file": "../runs/fields/field-abcdef012345/images/000.png", "hash": "replace-with-sha256"},
+  "prompt": "Light glides over stone. The camera stays still.",
+  "seed": 84
+}
+```
+
+Seed is optional. Pass the planned seed back to start to reproduce it. Optional target names a connected LTX worker, default auto. The server freezes 512-square input frames. A 24 fps silent loop plays a forward and backward traversal, four video frames per mask interval, ending at the initial position. The LTX result may diverge at the join. GET /api/fields returns the opening image, clip and comparison paths. Append &watch=1 to the returned field URL to open playback. A stop during inference discards the result after the current clip finishes.
+
+POST /api/share with the poster file, hash and comparison set to true explicitly shares the rendered comparison and poster. Private prompts, source URLs and the standalone clip stay in the personal studio.
+
+The optional Linux worker requires the existing hosted Transform admission setup and SHADOW_LTX_HOME pointing at a separately qualified directory with models/, venv/, render.py (deploy/ltx_batch.py), versions.txt, verified.txt, guard.py and launch.sh. Use the same GPU lock, local workload checks and memory limits. Launch from the lease directory in a guarded transient unit and wait for exit. Use the LTX 2.5 distilled BF16 split weights, convolutional VAE and Layout-to-Render IC-LoRA with ltx-pipelines 1.6.3. Review upstream terms before provisioning. Keep weights, private series copies and logs outside the repository.

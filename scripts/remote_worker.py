@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import http.client
+import io
 from ipaddress import ip_address
 import json
 import os
@@ -19,7 +20,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 import field_worker as fw
 from field_spec import cells, prompt_source, MODEL
-from render_pool import DIGEST, EDIT_REVISION, EDIT_LIMIT, digest, require
+from render_pool import MOTION, DIGEST, EDIT_REVISION, EDIT_LIMIT, digest, require
 from storage import FIELD_ID, FieldStorage
 from sweep import api, save_json, sha256
 
@@ -34,6 +35,8 @@ class Client:
         self.home=Path(config["state"]).expanduser().resolve()
         self.home.mkdir(mode=0o700,parents=True,exist_ok=True)
         root=config.get("ideogram") or os.environ.get("SHADOW_IDEOGRAM_HOME")
+        motion=os.environ.get("SHADOW_LTX_HOME")
+        self.motion=Path(motion).expanduser().resolve() if motion else None
         self.edits=Path(root).expanduser().resolve() if root else None
         self.owned=False
         self.idle=time.monotonic()
@@ -71,6 +74,8 @@ class Client:
         options={}
         if self.edits and (self.edits/"hosted-render.py").is_file():
             options["ideogram"]=EDIT_REVISION
+            if self.motion and (self.motion/"verified.txt").is_file() and (self.motion/"render.py").is_file():
+                options["ltx"]=MOTION
             if not claim and self.state=="standby":
                 try:
                     probe=subprocess.check_output(["/usr/bin/python3","guard.py","probe"],cwd=self.edits,
@@ -147,7 +152,9 @@ class Client:
         t=threading.Thread(target=beat,daemon=True)
         t.start()
         try:
-            if j.get("renderer")=="ideogram":
+            if j.get("renderer")=="ltx":
+                self.animate(j,claim,halted)
+            elif j.get("renderer")=="ideogram":
                 self.transform(j,claim,halted)
             else:
                 self.render(j,claim,halted)
@@ -233,6 +240,38 @@ class Client:
                     raise
                 time.sleep(2**retry)
         print("Delivered",payload["id"],payload["index"],flush=True)
+
+    def animate(self,j,claim,halted):
+        spec=j["motion"]
+        count=spec["count"]
+        require(self.motion and self.state=="standby" and type(count)==int and 2<=count<=16)
+        require(isinstance(spec["prompt"],str) and 1<=len(spec["prompt"])<=1200
+                and type(spec["seed"])==int and 0<=spec["seed"]<2**31)
+        path=self.motion/"series"/claim["attempt"]
+        path.mkdir(parents=True,mode=0o700)
+        for name in ("guard.py","models","venv","render.py","versions.txt","verified.txt"):
+            (path/name).symlink_to(self.motion/name)
+        for i in range(count):
+            for kind in ("guide","still"):
+                name=f"{kind}{i}.png"
+                raw=base64.b64decode(j["inputs"][name],validate=True)
+                require(digest(raw)==spec["hashes"][name])
+                with Image.open(io.BytesIO(raw)) as im:
+                    require(im.format=="PNG" and im.size==(512,512))
+                    im.verify()
+                (path/name).write_bytes(raw)
+        save_json(path/"lease.json",claim)
+        save_json(path/"motion.json",spec)
+        if halted.is_set():
+            return
+        subprocess.run(["bash",self.motion/"launch.sh","motion"],cwd=path,check=True,timeout=7350)
+        if halted.is_set():
+            return
+        def encoded(name):
+            return base64.b64encode((path/name).read_bytes()).decode()
+        self.deliver(dict(**claim,index=0,png=encoded("poster.png"),hash=sha256(path/"poster.png"),
+                          compare=encoded("compare.mp4"),ltx=encoded("ltx.mp4"),
+                          receipt=json.loads((path/"result.json").read_bytes())))
 
     def transform(self,j,claim,halted):
         jobs=j["edits"]

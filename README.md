@@ -301,3 +301,7 @@ See [Machine accounts and the hosted studio pilot](notes/host-auth.md) for the i
 ## License
 
 Shadow Cauldron is available under the [MIT License](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.txt) for the InvokeAI attribution. Model weights and external runtimes are distributed separately under their own terms.
+
+## Compare motion
+
+Open a completed single-axis Compose field of 2–16 frames in a personal hosted studio with an LTX worker. Choose **Make motion**, pick the reveal image, preview its movement and describe the motion. **Compare motion** synchronizes the exact reveal, the existing SDXL edits and a silent LTX interpretation. See [worker and API setup](notes/field-api.md#hosted-motion-comparisons).
