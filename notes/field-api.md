@@ -261,7 +261,7 @@ On an enrolled Linux studio, GET /api/worker returns workers with names and stat
 
 ## Ideogram transforms
 
-Check `GET /api/worker` for `ideogram: true`. In the personal workstation studio use `POST /api/plan` followed by `POST /api/start` with the same JSON, or pass a selected image URL to `scripts/field_client.py plan` and `start` with `--recipe` pointing at this JSON file.
+Check `GET /api/worker` for `ideogram: true`. In a personal hosted studio or the owner workstation use `POST /api/plan` followed by `POST /api/start` with the same JSON, or pass a selected image URL to `scripts/field_client.py plan` and `start` with `--recipe` pointing at this JSON file.
 
 ```json
 {
@@ -276,6 +276,10 @@ Check `GET /api/worker` for `ideogram: true`. In the personal workstation studio
 ```
 
 For direct HTTP calls add `url` (a selected image in this studio) or `file` and `hash`. The optional `reference` is another selected image URL or a file/hash object. This is image 2 throughout. One to eight instructions, up to 1200 characters each. Independent edits use a common seed by default. For one independent instruction, set `copies` from 1 to 8 to vary the seed. Omit `seed` for a random starting seed. Start returns the field id and browser URL. Use standard field status, stop and resolve. Each receipt includes the actual source hash and instructions.
+
+### Hosted workers
+
+Use the signed-in studio session and normal write headers for both calls. The Python field client is workstation-only. Hosted inputs must be PNG files up to 12 MiB each with sides from 256 to 1536 pixels. Shared and read-only sessions cannot submit edits. Each worker must be trusted with private inputs, prompts and output copies. See [the worker contract](../deploy/IDEOGRAM.md).
 
 ### Workstation adapter
 

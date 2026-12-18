@@ -803,3 +803,9 @@ body.sc :is(#detail,main,div) .scIcon[data-icon=bin]:is(:hover,:focus-visible){c
  .sc .transformChoices span{margin:0}
  .sc .transformHead small{font-size:11px}
 }
+
+.sc .lessonSamples.editExamples{flex-wrap:wrap;align-items:flex-start}
+.sc.sc .lessonSamples.editExamples .studyLink{flex:1 1 29%;text-align:left}
+@media(max-width:580px){
+ .sc.sc .lessonSamples.editExamples .studyLink{flex-basis:45%}
+}

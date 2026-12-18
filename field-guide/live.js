@@ -128,7 +128,7 @@ function trail(){
  place.replaceChildren()
  $('latestField').hidden=true
  const key=current?.rowAxis==='sampler_name'?current.rowAxis:current?.axis
- place.dataset.lesson=({layers:'layers',construction:'drawing',color:'color',print:'layers',compose:'mask'})[current?.mode]||
+ place.dataset.lesson=current?.renderer==="ideogram"?"transform":({layers:'layers',construction:'drawing',color:'color',print:'layers',compose:'mask'})[current?.mode]||
   ({sampler_name:'sampler',scheduler:'schedule',steps:'steps',seed:'seed',cfg:'guidance',denoise:'denoise',mix:'noise',threshold:'threshold'})[key]||'fields'
  if(exact){
   const name=document.createElement('strong')

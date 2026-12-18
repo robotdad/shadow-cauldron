@@ -89,7 +89,19 @@ function lesson(id,section,title,body,look,related,axes=[]){
 lesson('fields','In the studio','Fields & branches',
  'A field puts variations side by side. Open one image and make another field from it. Each branch remembers its source, so you can follow a promising detail without losing the other possibilities.',
  'Mixed fields draws from different experiments. Drift fades in one image at a time within your filters. Remix changes the selection without pausing. Use Back to recover a passing image. In full screen, move the pointer or tap to reveal speed and playback controls.',
- 'seed layers recipes recovery')
+ 'seed transform layers recipes recovery')
+lesson('transform','In the studio','Transform with Ideogram',
+ 'In Fields, open an image and choose Transform. Describe one change and name what should stay. Try “Fill the doorway with a night sky. Keep the stone and the shadows.” The original stays in its field.',
+ 'One line can make a single edit or eight variations with different seeds. For a fair comparison, put a different instruction on each line and choose Independent. Each starts from the same image with the same seed. Transform appears in your personal studio when an edit worker is connected. Busy workers take queued fields in turn.',
+ 'sequence reference mask seed',['edit'])
+lesson('sequence','In the studio','Independent or Sequence?',
+ 'Try three lines. Carve a sun into the wall. Fill the carving with gold. Let the gold melt down the stairs. Sequence passes each result to the next line. Independent tries each line on the original instead.',
+ 'Compare the edges of the doorway across the sequence. Small changes can accumulate. Open the last image you like and start another Transform there to take a different path.',
+ 'transform reference moving',['edit'])
+lesson('reference','In the studio','Borrow from a reference',
+ 'Image 1 is the picture you opened. Under Reference image & field name, pick a second image or paste its studio link. Try “Inlay the pattern from image 2 into the floor of image 1. Keep the viewpoint.” A reference can lend a material, a shape or a palette.',
+ 'Image 2 stays fixed through a sequence. For precise line placement, use a geometry layer in Print Room. Transform lets the model reinterpret the pattern. The worker receives both images and your instructions.',
+ 'transform mandala layers color',['edit'])
 lesson('recovery','In the studio','Keeping your work',
  'In progress holds editable drafts, including brush strokes. A star marks a favorite in this browser. Collect saves an image and technique notes to a configured Curiosities library.',
  'Wait for Saved to Studio before closing a draft. Save a copy to try a different direction. Restore a discarded field from the recycle bin in Studio.',
@@ -158,9 +170,9 @@ const hints=[
  'Watch when the original silhouette starts to disappear. A strength of 0.9 does not mean 90% of pixels change.',
  'Compare the first and last positions of an edit. Follow what remains stationary.',
  'Compare the rough silhouette with the rendered scene. This is a recorded video technique.',
- 'Follow one feature of the starting image as the camera moves. This is a recorded video technique.'
+ 'Follow one feature as the camera moves. LTX clips here are recorded studies. For motion you can direct today, open Constructions and play Trace, or explore a field in Drift.'
 ]
-const related=['sampler schedule seed','steps schedule seed','sampler steps noise','steps guidance fields','seed denoise steps','noise threshold','geometry seed perlin','perlin guidance','denoise geometry layers','mask guidance seed','mask layout','conditioning moving','layout guidance']
+const related=['sampler schedule seed','steps schedule seed','sampler steps noise','steps guidance fields','seed denoise steps','noise threshold','geometry seed perlin','perlin guidance','denoise geometry layers','mask guidance seed','mask layout','conditioning moving drawing','layout guidance sequence']
 topics.forEach((topic,n)=>{
  lesson(ids[n],group(n),topic[0],topic[5],hints[n],related[n],[dimensions[n]].filter(Boolean))
  lessons.get(ids[n]).archive=n
@@ -180,6 +192,9 @@ function matchField(j,d){
  const pattern=first.plate||first.print?.plate||first.printLayers?.find(l=>l.kind==='geometry')?.settings?.plate
  if(Object.hasOwn(families,d.id))return pattern?.family===d.id
  switch(d.id){
+  case 'transform':return j.renderer==='ideogram'
+  case 'sequence':return j.renderer==='ideogram'&&j.sequence
+  case 'reference':return j.renderer==='ideogram'&&!!j.reference
   case 'recipes':return !!studioStorage.getItem('shadow.run.'+j.id)
   case 'fields':return j.images.length>1&&j.mode!=='snapshot'
   case 'layers':return ['print','layers'].includes(j.mode)
@@ -265,13 +280,23 @@ function compareField(d,box,rows,query,popup,onSample){
    const list=j.images.filter((x,n)=>!other||String(x.params[other]??(row?j.values[n%j.values.length]:j.rowValues[Math.floor(n/j.values.length)]))===fixed.value)
    samples.replaceChildren()
    onSample(list[0])
+   if(j.renderer==='ideogram'){
+    samples.classList.add('editExamples')
+    for(const [file,label] of [[j.parent,'Original'],[j.reference?.file,'Reference']]){
+     if(!file)continue
+     const a=link('','field.html?image='+encodeURIComponent(file),popup)
+     const im=new Image()
+     im.alt=label;im.src=file
+     a.replaceChildren(im,ui('span',label));samples.append(a)
+    }
+   }
    for(const n of new Set([0,Math.floor(list.length/2),list.length-1])){
     const x=list[n]
     if(!x)continue
     const a=link('',field+'&image='+encodeURIComponent(x.file),popup)
     const im=new Image()
     const v=x.params[j.axis==='printLayer'?'printLayer':axis]??(row?j.rowValues:j.values)[n]
-    const label=j.axis==='printLayer'&&!j.variation?'Print':axisLabel(axis)+' '+fmt(v)
+    const label=x.editStep?.instruction||(j.axis==='printLayer'&&!j.variation?'Print':axisLabel(axis)+' '+fmt(v))
     im.alt=label;im.src=x.thumb||x.file
     a.replaceChildren(im,ui('span',label));samples.append(a)
    }
@@ -284,6 +309,7 @@ function practice(d,query,sample,popup){
  const source=query.get('image')||sample?.file
  const image=source?'&image='+encodeURIComponent(source):''
  const prompts={seed:'Compare seeds',steps:'Compare step counts',sampler:'Set up samplers × steps',schedule:'Compare noise schedules',guidance:'Compare prompt influence',fields:'Set up a prompt field'}
+ if(d.axes.includes('edit'))return link(source?'Open image in Fields':'Choose a source image','field.html'+(source?'?image='+encodeURIComponent(source):''),popup)
  if(prompts[d.id])
   return link(prompts[d.id],'studio.html?new&lesson='+d.id,popup)
  if(d.id==='recipes')return link('Preview a recipe','studio.html?library',popup)

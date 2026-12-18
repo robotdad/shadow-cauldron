@@ -130,6 +130,7 @@
  if(page==='geometry')byId('info').after(byId('info').parentElement.querySelector('.lessonLink'))
  if(page==='print')helpButton('About this layer',()=>({pigment:'color',construction:'drawing',finish:'finish',geometry:'geometry'})[byId('layerTitle').textContent.split(' ')[0].toLowerCase()]||'layers',byId('controls')?.querySelector('.bar'))
  if(page==='field'){
+  helpButton('How to Transform',()=>'transform',byId('transformDialog')?.querySelector('.transformHead div'))
   helpButton('How does this work?',()=>{
    const mode=document.querySelector('#modes .active')?.dataset.mode
    return mode==='compose'?'mask':mode==='seed'?'noise':axisTopic(byId('axis').value)||'fields'

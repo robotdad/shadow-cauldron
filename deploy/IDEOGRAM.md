@@ -1,0 +1,12 @@
+# Optional hosted Transform worker
+
+Start with a working outbound SDXL worker. Use a private installation with trusted participants. Review the [model agreement](https://github.com/ideogram-oss/ideogram4.6/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL) before provisioning. This integration assumes a Linux user service, a separately qualified BF16 runtime, and local weights. It does not grant model rights or install dependencies.
+
+1. Stop an idle render agent. Update scripts/remote_worker.py and scripts/render_pool.py together. Leave its existing coordinator pin, key and admission settings in place.
+2. In a private model directory, install deploy/ideogram_batch.py as hosted-render.py. The runner targets ideogram-oss/ideogram4.6 commit 8d4685de27e2ba222dee8c757842c923f4cbb67d with ideogram-ai/Ideogram-4.6-dev revision 3293483fef40536b15b2edbb9696ecb870432493. Verify code and weights separately before enabling. Provide weights/, venv/, verified.txt and versions.txt. The runner uses private pipeline internals. Requalify on any dependency change.
+3. Supply local guard.py and launch.sh. The guard must acquire the same exclusive GPU lock as SDXL, check local workloads and memory, and release the lock only after its child exits. A successful /usr/bin/python3 guard.py probe prints free GiB as its last token. The launcher must start a transient ideo46.service in the batch directory using systemd-run --user --collect, guard.py and the provided edit IDs. Run venv/bin/python -u render.py with those IDs under the guard, offline and resource-limited. Keep paths relative. The agent strips top-level cd lines before launch. Never accept scripts or paths from the coordinator.
+4. Set SHADOW_IDEOGRAM_HOME to the absolute model directory in the render service environment and restart it. Confirm the worker capability in the admin worker API. To disable, drain the agent and remove the variable.
+
+The coordinator assigns a whole batch to an admitted standby worker with the most reported headroom. An idle SDXL service may take three minutes to cool down. Each lease gets a new private series directory. Stop is cooperative between edits. On lost contact, the coordinator marks the lease interrupted after two minutes. Check the lease and receipts before retrying. No automatic replay.
+
+The server keeps inputs and outputs with the field. Workers also retain local copies under series for investigation. Include them in the site's private artwork retention and deletion policy.

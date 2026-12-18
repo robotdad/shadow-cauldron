@@ -236,9 +236,9 @@ Saved incantations, names and links back to the recipe live in this browser on t
 
 ## Transform an image with Ideogram
 
-On a workstation with the optional Ideogram worker running, select an image in Fields and choose **Transform**. Describe what to change and what to keep. Enter one line for a single edit or eight variations. With several lines, choose **Independent** to edit the original each time or **Sequence** to pass each result to the next step. Reference image & field name lets you pick another image or paste its studio link. Call the original image 1 and the reference image 2.
+In a personal studio with an Ideogram worker connected, select an image in Fields and choose **Transform**. Describe what to change and what to keep. Enter one line for a single edit or eight variations. With several lines, choose **Independent** to edit the original each time or **Sequence** to pass each result to the next step. Reference image & field name lets you pick another image or paste its studio link. Call the original image 1 and the reference image 2.
 
-The results arrive in a new field. **Make variations** still uses SDXL. Transform is available only to the local workstation owner with an [operator-configured adapter](notes/field-api.md#ideogram-transforms). The hosted service has no access to that adapter. Model weights, machine credentials and the adapter are separate from this repository. Review [Ideogram’s model agreement](https://github.com/ideogram-oss/ideogram4.6/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL) before enabling it.
+The results arrive in a new field. **Make variations** still uses SDXL. The [Transform API](notes/field-api.md#ideogram-transforms) supports two setups. The local owner can run an operator-configured adapter. Hosted personal studios use enrolled pull workers and keep queued jobs, inputs and results on the server. You can close your browser after submission. Model weights, machine credentials and the adapter are separate from this repository. Review [Ideogram’s model agreement](https://github.com/ideogram-oss/ideogram4.6/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL) before enabling it.
 
 ### Comparing imported edits
 
