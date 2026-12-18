@@ -33,7 +33,7 @@ def studio_work(store, sc, data, jobs, files):
             raise ValueError("Unknown field.")
         j=jobs[key]
         folder=store.folder(key)
-        if (not sc.owns(j) or j["status"] in ACTIVE or folder.parent not in (store.local,store.output)
+        if (not sc.owns(j) or j["status"] in ACTIVE or j["status"]=="importing" or folder.parent not in (store.local,store.output)
                 or folder.resolve()!=folder or folder.name!=key):
             raise ValueError("Only the creator can change a finished field in writable storage.")
         if action=="deleteField":

@@ -174,7 +174,7 @@ python scripts/import_edit.py runs/portal-5c075612f780-003-v1/receipt.json runs/
 
 Registration checks the SHA-256 of the selected parent and the edited file. The same parent, edit and story return the existing field ID. Restart the field server when idle to discover new imports. Open field.html?run=<returned-id> and select the edit.
 
-The resolve API returns the import in lineage with its story. Record the actual provider, date, creative request, decision and edit prompt. Include the thread ID for the conversation link. Keep branchPrompt separate for future local work. Evolve and Compose use the edited pixels at 768 × 768. Seed uses generation settings for a fresh geometry study. Replay requires a local workflow and is unavailable on the imported edit. The full-size PNG and receipt remain available in the field's images and metadata directories.
+The resolve API returns the import in lineage with its story. For a selected image, `creativeHistory` follows the exact edits used in that branch. An imported series can mark each cell with `editStep` containing `title`, `instruction`, `source` and `sourceHash`. Each source must be the field parent or a preceding cell in this field. Keep the original parent on the field itself and record each actual reference in the cell receipt. Record the actual provider, date, creative request, decision and edit prompt. Include the thread ID for the conversation link. Keep branchPrompt separate for future local work. Evolve and Compose use the edited pixels at 768 × 768. Seed uses generation settings for a fresh geometry study. Replay requires a local workflow and is unavailable on the imported edit. The full-size PNG and receipt remain available in the field's images and metadata directories.
 
 ## Constructions
 
@@ -258,3 +258,25 @@ Member access requires a session from the local sign-in form on localhost port 8
 ## Hosted render targets
 
 On an enrolled Linux studio, GET /api/worker returns workers with names and states. Use the current studio session and X-Studio header. POST /api/start accepts an optional target of auto or a name from that list. An explicit selection waits for that machine. Field rows expose target and the assigned worker. Only designated worker administrators can read /api/worker?detail=1. For enrollment and the separate machine protocol see [outbound workers](../deploy/workers/README.md).
+
+## Ideogram transforms
+
+Check `GET /api/worker` for `ideogram: true`. In the personal workstation studio use `POST /api/plan` followed by `POST /api/start` with the same JSON, or pass a selected image URL to `scripts/field_client.py plan` and `start` with `--recipe` pointing at this JSON file.
+
+```json
+{
+  "mode": "transform",
+  "name": "Opening the gate",
+  "sequence": true,
+  "instructions": [
+    "Inscribe a thin circle in the stone. Keep the forest unchanged.",
+    "Fill the incision with luminous amber."
+  ]
+}
+```
+
+For direct HTTP calls add `url` (a selected image in this studio) or `file` and `hash`. The optional `reference` is another selected image URL or a file/hash object. This is image 2 throughout. One to eight instructions, up to 1200 characters each. Independent edits use a common seed by default. For one independent instruction, set `copies` from 1 to 8 to vary the seed. Omit `seed` for a random starting seed. Start returns the field id and browser URL. Use standard field status, stop and resolve. Each receipt includes the actual source hash and instructions.
+
+### Workstation adapter
+
+Run `python scripts/ideogram_worker.py --adapter /absolute/path/to/trusted_adapter.py` alongside the local server. The operator supplies this Python adapter and separately installs the model. Only enable it for machines trusted with private artwork. The adapter receives a directory with `jobs.json` and source PNGs. Keys are ordered edit IDs. Each has a seed, caption and ordered reference filenames. Return 75 when no worker can accept the job. On admission write `assignment.json` with a host and durable job identifier. The worker calls the adapter with the same directory and `--fetch`, adding `--stop` for a stop request. Fetch returns 3 if the remote batch ended early. Publish each output as ID.png followed by ID.json containing the exact job, ordered SHA-256 sources, output sha256, seed, model revision and execution settings. Resume existing assignments without resubmitting. The studio keeps the files with the field. Clean up copies on render machines separately according to the operator's retention policy.

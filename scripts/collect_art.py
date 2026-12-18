@@ -44,9 +44,10 @@ def make_note(image, jobs, files, page):
     seen = set()
     while current:
         key = current["k"]
-        if key in seen:
+        if current["file"] in seen:
             raise ValueError("Circular ancestry")
-        seen.add(key)
+        seen.add(current["file"])
+        step=current.get("editStep",{})
         job = jobs.get(key, {})
         mode = job.get("mode") or ("replay" if job else "study")
         line = f"{key} / {Path(current['file']).name} · {mode} · {current['model']}"
@@ -59,7 +60,7 @@ def make_note(image, jobs, files, page):
         elif current.get("plate"):
             line += "\nGeometry " + json.dumps(current["plate"], sort_keys=True)
         if job.get("mode")=="import":
-            line += "\nReference edit prompt " + job["story"]["editPrompt"]
+            line += "\nReference edit prompt " + step.get("instruction",job["story"]["editPrompt"])
         elif not current.get("printSettings") and current.get("prompt"):
             line += "\nPrompt " + current["prompt"]
         if current.get("negative"):
@@ -69,8 +70,8 @@ def make_note(image, jobs, files, page):
         chain.append(line)
         if not job.get("parent"):
             break
-        current = files.get(job["parent"])
-        if not current or current["hash"] != job["parentHash"]:
+        current = files.get(step.get("source",job["parent"]))
+        if not current or current["hash"] != step.get("sourceHash",job["parentHash"]):
             raise ValueError("Incomplete ancestry. Check the field library.")
     link = page + "?" + urlencode(dict(run=image["k"], image=image["file"]))
     return "Shadow Cauldron · technique and ancestry\n" + link + "\n\n" + "\n\n".join(reversed(chain))

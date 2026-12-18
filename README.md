@@ -234,6 +234,16 @@ Open [Studio](http://127.0.0.1:8191/) and choose **The Second Sun** to preview t
 
 Saved incantations, names and links back to the recipe live in this browser on this origin. Prints and run records live in the local library. **Copy recipe URL** includes the prompt, notes and source reference in plain text. Treat these links as private. They depend on a matching library.
 
+## Transform an image with Ideogram
+
+On a workstation with the optional Ideogram worker running, select an image in Fields and choose **Transform**. Describe what to change and what to keep. Enter one line for a single edit or eight variations. With several lines, choose **Independent** to edit the original each time or **Sequence** to pass each result to the next step. Reference image & field name lets you pick another image or paste its studio link. Call the original image 1 and the reference image 2.
+
+The results arrive in a new field. **Make variations** still uses SDXL. Transform is available only to the local workstation owner with an [operator-configured adapter](notes/field-api.md#ideogram-transforms). The hosted service has no access to that adapter. Model weights, machine credentials and the adapter are separate from this repository. Review [Ideogram’s model agreement](https://github.com/ideogram-oss/ideogram4.6/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL) before enabling it.
+
+### Comparing imported edits
+
+In an imported edit series, open a result and press **Hold for source** to see its immediate input. Release to return to the result. Keyboard users can focus the button and hold Space. For a sequence, Creative history shows the steps that led to the selected frame. Branching or collecting an image preserves that path.
+
 ## Field storage and Curiosities
 
 The gear in the top bar opens **Settings**. **Storage** shows the configured destinations. The default is local `runs/fields`. Keep personal paths in `shadow.local.json` in the library directory (beside this README for source launches). See [the example](config/shadow.example.json). Every key is optional. Edit the existing file rather than overwriting it. Restart the studio when the queue is idle. The worker and model directories stay where they are.

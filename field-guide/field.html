@@ -88,7 +88,10 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 <section class="mount">
  <div class="predella"><button id="prev" aria-label="Previous" title="Previous (←)">←</button><small id="place"></small><button id="next" aria-label="Next" title="Next (→)">→</button>
  <button id="collectLink" aria-controls="ref" title="Save to Curiosities">Collect</button><button id="star" title="Star in this browser (S)"></button><button id="close" aria-label="Back to images" title="Close (Esc)" onclick="this.closest('dialog').close()">×</button></div>
- <div class="plate-frame"><img id="photo" alt="Selected result"></div>
+ <div class="plate-frame"><img id="photo" alt="Selected result">
+  <img id="editSource" hidden alt="Source before this edit">
+  <button id="compareEdit" type="button" hidden aria-controls="editSource" aria-pressed="false">Hold for source</button>
+ </div>
  <div id="neighbors" aria-label="Nearby images"></div>
 </section>
 <div class="folio">
@@ -96,6 +99,7 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 
  <div class="generation-actions">
   <button id="branch" class="primary" title="Open generation settings (N)">Generate field</button>
+  <button id="transformEdit" hidden>Transform</button>
   <button id="replayField" title="Use the original prompt and workflow">Replay original</button>
  </div>
  <div class="instruments" id="instruments">
@@ -118,6 +122,28 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 </div></details>
 <div class="exports"><button id="copyImage">Copy image URL</button><a id="download">Download PNG</a></div>
 </div></div></dialog>
+<dialog id="transformDialog" aria-labelledby="transformTitle">
+ <form id="transformForm">
+  <button type="button" id="leaveTransform" aria-label="Close" onclick="this.closest('dialog').close()">×</button>
+  <div class="transformHead"><img id="transformSource" alt="Original"><div><small>Ideogram 4.6 · Auto</small><h2 id="transformTitle">Transform</h2></div></div>
+  <label for="editLines">What should change?</label>
+  <textarea id="editLines" rows="4" required placeholder="Turn the stone into smoked glass. Keep the light and framing."></textarea>
+  <p>Write one edit per line, up to eight. Say what to keep, too.</p>
+  <div class="transformChoices">
+   <label><input type="radio" name="flow" value="each" checked><b id="eachLabel">One edit</b><span>Start from this image.</span></label>
+   <label><input type="radio" name="flow" value="many"><b>8 variations</b><span>One idea, different seeds.</span></label>
+   <label><input type="radio" name="flow" value="chain"><b>Sequence</b><span>Build on each result.</span></label>
+  </div>
+  <details><summary>Reference image &amp; field name</summary>
+   <p>Choose a second image from this field or paste a studio image link. Refer to the original as image 1 and the reference as image 2.</p>
+   <div id="referenceStrip"></div>
+   <input type="url" id="referenceURL" placeholder="Optional image link" aria-label="Reference image link">
+   <input id="transformName" maxlength="100" placeholder="Optional field name" aria-label="Field name">
+  </details>
+  <p id="transformHint" role="status"></p>
+  <button type="submit" class="primary" id="queueEdit">Queue edit</button>
+ </form>
+</dialog>
 <dialog id="edit"><form id="form"><small>Experiment plan</small><h2 id="editTitle"></h2><div class="row" id="parent"></div>
 <label>Name<input required maxlength="120" id="name"></label><label>Technique<select id="kind"></select></label>
 <label>Prompt<textarea required id="words"></textarea></label><label>What should change? What should stay fixed?<textarea id="intent" placeholder="Try a finer sweep around this result…"></textarea></label>

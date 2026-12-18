@@ -63,6 +63,10 @@ A file on disk or a healthy listener alone does not establish working inference.
 - Run scripts/check_studio.py for a temporary CPU library, overwrite protection, URL resolution, printing and planning with unavailable model paths. Run scripts/check_fields.py against the actual library to verify existing work. Historical diffusion checks also require the configured worker checkout, checkpoint and retained inputs. scripts/check_lab_math.py needs the original historical reference tree. Use Node syntax checks and browser walkthroughs for interface changes.
 - For image exports consider embedded prompts, inputs, private conversation history and file paths. Explicitly inspect anything intended for external sharing. A copied local URL only identifies work on this installation.
 
+## Ideogram transforms
+
+For an image link, resolve the selected file and check `GET /api/worker` for `ideogram: true`. Use the same plan/start calls as the Transform dialog. See [instructions and reference roles](notes/field-api.md#ideogram-transforms). Use one instruction per intended change. Keep the ordered list and seed in the recipe. A sequence uses the previous result. With independent edits, every instruction uses the same original. A second reference stays fixed. A requested edit may return an unchanged image, so compare hashes. When a request is uncertain inspect the existing field and assignment before retrying.
+
 ## Future boundaries
 
 Keep the UI, agent API and execution destination separable. Express the requested operation and input roles independently of a worker. Keep execution receipts specific to the backend. The current adapter assumes a local Comfy input directory and local HTTP endpoint. For hosted generation read deploy/workers/README.md and run scripts/check_remote.py. Keep worker enrollment files private. Verify the image, parent hash and receipt through the hosted studio after a deployment. Coordinate with its owner. A local task grants no remote administration authority.

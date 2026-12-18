@@ -45,6 +45,30 @@ for suffix in ['field-guide/studio.html','field-guide/studio.js','field-guide/st
     path=Path(handler.translate_path('/diffusion-experiments/'+suffix+'?a=b')).resolve()
     assert path.is_file() and app.allowed(path)
 x=next(iter(app.FILES.values()))
+# Siblings with the same field ID can have distinct parents inside that field.
+def imported(name,source):
+    return dict(k='series',file=name,hash=name,params={},model='Test',editStep=dict(
+        title=name,instruction='Edit '+name,source=source['file'],sourceHash=source['hash']))
+first=imported('first',x)
+second=imported('second',first)
+third=imported('third',x)
+app.remember(dict(id='series',mode='import',parent=x['file'],parentHash=x['hash'],
+    story=dict(title='Series',editPrompt='Default'),images=[first,second,third]))
+assert [e['hash'] for e in app.creative_history(second)]==['first','second']
+assert [e['hash'] for e in app.creative_history(third)]==['third']
+assert app.creative_history(second)[1]['parentHash']=='first'
+note=app.collect_art.make_note(second,app.JOBS,app.FILES,'studio')
+assert note.index('Edit first')<note.index('Edit second') and 'Edit third' not in note
+third['editStep']['sourceHash']='changed'
+try:
+    app.creative_history(third)
+except ValueError:
+    pass
+else:
+    raise AssertionError('Accepted an edit with a mismatched source')
+del app.JOBS['series']
+for item in (first,second,third):
+    del app.FILES[item['file']]
 request=dict(action='save', file=x['file'], hash=x['hash'], settings=dict(plate=x['plate'],palette='Orchid'))
 out=app.print_request(request)
 y=app.resolve(out['url'])['image']
@@ -131,6 +155,18 @@ source=Image.new('RGB',(240,300),'navy')
 render=app.printroom.render_layers
 assert render(source,[dict(l,visible=False) for l in layers]).tobytes()==source.tobytes()
 assert render(source,layers).tobytes()!=render(source,layers[::-1]).tobytes()
+import ideogram_worker as edits
+def dry(**options):
+    return edits.submit(app.STORE,app.current.get(),lambda ref:x,dict(mode='transform',**options),True,app.remember)
+assert dry(instructions=['Moss'],copies=8)['count']==8
+assert dry(instructions=['Ice','Snow'],sequence=True)['sequence']
+for bad in [dict(instructions=[]),dict(instructions=['Moss'],copies=9),dict(instructions=['Moss'],copies=2,sequence=True),
+            dict(instructions=['A'],reference='same image'),dict(instructions=['A'],host='untrusted')]:
+    try:
+        dry(**bad)
+    except ValueError:
+        continue
+    raise AssertionError('Invalid edit accepted')
 matrix=app.print_request(dict(request,action='field',row='finish',settings=settings))
 rows=app.resolve(matrix['url'])['images']
 assert len(rows)==24

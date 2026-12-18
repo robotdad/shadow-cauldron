@@ -5,12 +5,12 @@ const axes={printLayer:'Print layer',hue:'Hue',temperature:'Temperature',saturat
 const choices={plateRatio:["1:1","2:1","3:2","4:3","5:4","5:3","7:4","8:5","9:8","7:5","9:5","11:6","11:8","13:8","13:9","15:8"],sampler_name:samplerNames,scheduler:['normal','karras','exponential','simple']}
 const active=j=>j&&['queued','running','stopping'].includes(j.status)
 const total=j=>j.values.length*(j.rowValues?.length||1)
-const axisTitle=j=>j.mode==='layers'?(j.variation?'Print · layer '+(j.index+1)+' · '+j.variation:'Layered print'):j.mode==='snapshot'?'Shared by '+j.author:j.mode==='import'?j.story.title+' · Imagegen':(j.mode&&j.mode!=='replay'?j.mode+' · ':'')+(j.rowAxis?axes[j.rowAxis]+' × '+axes[j.axis]:axes[j.axis])
+const axisTitle=j=>j.mode==='layers'?(j.variation?'Print · layer '+(j.index+1)+' · '+j.variation:'Layered print'):j.mode==='snapshot'?'Shared by '+j.author:j.mode==='import'?j.story.title+' · '+j.story.provider:(j.mode&&j.mode!=='replay'?j.mode+' · ':'')+(j.rowAxis?axes[j.rowAxis]+' × '+axes[j.axis]:axes[j.axis])
 const cellLabel=(j,n)=>[j.rowAxis?j.rowValues[Math.floor(n/j.values.length)]:null,j.values[n%j.values.length]].filter(v=>v!=null).join(' / ')
-const pathLabel=(j,x)=>j.mode==='layers'?(j.variation?j.variation[0].toUpperCase()+j.variation.slice(1)+' · '+x.params.printLayer:'Layered print'):j.mode==='snapshot'?'Shared by '+j.author+' · '+x.params.position:j.mode==='print'?[x.params.palette,x.params.finish,...(x.printSettings?.region==='plate'?['Geometry alone']:[x.params.blend,Math.round(100*x.params.opacity)+'% opacity'])].join(' · '):j.mode==='import'?j.story.title:[j.rowAxis,j.axis].filter(Boolean).map(k=>axes[k]+' '+String(x.params[k]).replaceAll('_',' ')).join(' × ')
+const pathLabel=(j,x)=>j.mode==='layers'?(j.variation?j.variation[0].toUpperCase()+j.variation.slice(1)+' · '+x.params.printLayer:'Layered print'):j.mode==='snapshot'?'Shared by '+j.author+' · '+x.params.position:j.mode==='print'?[x.params.palette,x.params.finish,...(x.printSettings?.region==='plate'?['Geometry alone']:[x.params.blend,Math.round(100*x.params.opacity)+'% opacity'])].join(' · '):j.mode==='import'?(x.editStep?.title||j.story.title):[j.rowAxis,j.axis].filter(Boolean).map(k=>axes[k]+' '+String(x.params[k]).replaceAll('_',' ')).join(' × ')
 const fieldTitle=j=>j.displayName||axisTitle(j)
 const liveTitle=k=>jobs.get(k)?.displayName||defaultTitle(k)
-const defaultTitle=k=>jobs.get(k)?.mode==='import'?'Imagegen reference edit':jobs.has(k)?axisTitle(jobs.get(k))+' · '+k.slice(-5):''
+const defaultTitle=k=>jobs.get(k)?.mode==='import'?jobs.get(k).story.title:jobs.has(k)?axisTitle(jobs.get(k))+' · '+k.slice(-5):''
 let manualSize=false
 $('size').addEventListener('input',()=>manualSize=true)
 if(live)option($('family'),'Generated fields','generated')
@@ -37,6 +37,16 @@ function storyText(j){
  const s=j.story
  return [s.title,s.provider,s.date,'User request: '+s.request,s.decision,s.followUp,s.returnRequest,'Edit prompt: '+s.editPrompt,s.thread&&'codex://threads/'+s.thread].filter(Boolean).join('\n')
 }
+function editSequence(x){
+ const steps=[]
+ while(x?.editStep&&steps.length<jobs.get(x.k).images.length){
+  steps.push(x)
+  const source=lookup.get(x.editStep.source)
+  if(source?.k!==x.k)break
+  x=source
+ }
+ return steps.reverse()
+}
 function showAncestry(x){
  const box=$('ancestry'),chain=ancestors(x.k),edits=chain.filter(j=>j.story)
  box.replaceChildren();box.hidden=!edits.length&&!chain.some(j=>['print','construction','color','layers'].includes(j.mode))
@@ -46,17 +56,31 @@ function showAncestry(x){
  }
  add('small','Creative history')
  const film=add('div','');film.className='film'
- for(const item of [...chain.filter(j=>j.parent).map(j=>lookup.get(j.parent)),x]){
+ const path=[...chain.filter(j=>j.parent).map(j=>lookup.get(j.parent)),x]
+ for(const item of path.flatMap(value=>value.editStep?editSequence(value):[value])){
  const j=jobs.get(item.k)
  const a=add('a','',film);a.href=imageURL(item)
  if(item===x)a.setAttribute('aria-current','true')
  const img=new Image();img.src=item.thumb||item.file;img.alt=''
- a.append(img,j?.displayName||(j?.mode==='import'?j.story.title:j?.mode==='seed'?'Geometry · SDXL':j?axisTitle(j):title(item.k)))
+ a.append(img,item.editStep?.title||j?.displayName||(j?.mode==='import'?j.story.title:j?.mode==='seed'?'Geometry · SDXL':j?axisTitle(j):title(item.k)))
  a.title=item.model+' · '+item.file
  }
  for(const j of edits){
  const s=j.story,src=lookup.get(j.parent)
  if(src.plate&&src.params.mix!=null)add('p',patternName(src.plate)+' · mix '+src.params.mix+' · seed '+src.params.seed)
+ const selected=path.find(item=>item.k===j.id)
+ if(selected?.editStep){
+  const steps=editSequence(selected)
+  add('small',s.provider+' · '+s.title)
+  add('p',s.decision)
+  for(const {editStep:step} of steps){
+   const entry=add('details','')
+   entry.open=step===selected.editStep
+   add('summary',step.title,entry)
+   add('p',step.instruction,entry)
+  }
+  continue
+ }
  add('blockquote',s.request)
  const more=add('details','')
  add('summary','Conversation & edit prompt',more)
@@ -69,7 +93,10 @@ function showAncestry(x){
  if(x.imported&&!x.snapshot)add('p','Original '+x.params.width+' × '+x.params.height+' · SDXL branches use a 768 × 768 copy.')
 }
 function lineage(x){
- return ancestors(x.k).map((j,i,a)=>(j.story?storyText(j)+'\n':'')+pathLabel(j,lookup.get(a[i+1]?.parent||x.file))+(j.parent?' from '+j.parent:' from prompt · '+j.prompt)).join('\n')
+ return ancestors(x.k).map((j,i,a)=>{
+ const item=lookup.get(a[i+1]?.parent||x.file)
+ if(item?.editStep)return [j.story.title,item.model,...editSequence(item).map(y=>y.editStep.title+' · '+y.editStep.instruction)].join('\n')
+ return (j.story?storyText(j)+'\n':'')+pathLabel(j,item)+(j.parent?' from '+j.parent:' from prompt · '+j.prompt)}).join('\n')
 }
 async function request(route,body){
  const r=await studioFetch('/api/'+route,body?{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(body)}:{cache:'no-store'})
@@ -460,7 +487,7 @@ async function refresh(first=false){
  if(id!==seq)return
  $('offline').hidden=true
  if(!first)for(const j of data)if(jobs.has(j.id))j.images=jobs.get(j.id).images.concat(j.images)
- const rev=JSON.stringify(data.map(j=>[j.id,j.status,j.images.length,j.binned,j.displayName]))
+ const rev=JSON.stringify(data.map(j=>[j.id,j.status,j.images.length,j.binned,j.displayName,j.worker]))
  if(!first&&rev===revision)return
  if(!first){
   const removed=new Set([...jobs.keys()].filter(k=>!data.some(j=>j.id===k)))
@@ -477,6 +504,64 @@ async function refresh(first=false){
  else{trail();if($('detail').open){imageTitle(view[cur]);detailLinks(view[cur])}if($('sweep').open)count()}
 }
 function offline(){ $('offline').hidden=false;$('offline').textContent='Field service unavailable. Reconnecting…' }
+if(live)request('worker').then(state=>{$('transformEdit').hidden=!state.ideogram}).catch(()=>{})
+function openTransform(){
+ const x=view[cur],form=$('transformForm'),dialog=$('transformDialog')
+ const lineInput=$('editLines'),ref=$('referenceURL'),submit=$('queueEdit'),hint=$('transformHint')
+ const lines=()=>lineInput.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
+ const draftKey=storagePrefix+'transform.'+x.file
+ const saved=JSON.parse(sessionStorage.getItem(draftKey)||'{}')
+ form.reset()
+ form.querySelector('details').open=!!saved.reference
+ $('transformSource').src=x.thumb||x.file
+ lineInput.value=saved.text||''
+ $('transformName').value=saved.name||''
+ ref.value=saved.reference||''
+ form.elements.flow.value=saved.flow||'each'
+ const strip=$('referenceStrip')
+ strip.replaceChildren()
+ for(const item of view.filter(y=>y.k===x.k&&y.file!==x.file).slice(0,24)){
+  const b=workButton('',()=>{ref.value=ref.value===imageURL(item)?'':imageURL(item);update()})
+  b.title=item.editStep?.title||'Use reference '+(strip.children.length+1)
+  const img=new Image()
+  img.alt=b.title;img.src=item.thumb||item.file
+  b.dataset.url=imageURL(item);b.append(img);strip.append(b)
+ }
+ function update(){
+  const n=lines().length
+  const many=form.querySelector('[value=many]')
+  many.disabled=n>1
+  if(many.checked&&many.disabled)form.elements.flow.value='each'
+  const flow=form.elements.flow.value
+  const count=flow==='many'?8:n
+  $('eachLabel').textContent=n>1?'Independent':'One edit'
+  for(const b of strip.children)b.setAttribute('aria-pressed',String(ref.value===b.dataset.url))
+  const issue=n>8?'Use up to eight lines.':flow==='chain'&&n<2?'Add a second line for the next step.':lines().some(s=>s.length>1200)?'Shorten each line to 1,200 characters.':''
+  hint.textContent=issue||'Auto picks an available worker. Your selected images and instructions go to that machine.'
+  submit.disabled=!n||!!issue
+  submit.textContent=count>1?'Queue '+count+' edits':'Queue edit'
+  try{sessionStorage.setItem(draftKey,JSON.stringify({text:lineInput.value,name:$('transformName').value,reference:ref.value,flow}))}catch{}
+ }
+ form.oninput=update
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(submit.disabled)return
+  const flow=form.elements.flow.value,name=$('transformName').value.trim()
+  const body={mode:'transform',file:x.file,hash:x.hash,instructions:lines(),copies:flow==='many'?8:1,sequence:flow==='chain'}
+  if(name)body.name=name
+  if(ref.value)body.reference=ref.value
+  submit.disabled=true;hint.textContent='Queuing edits…'
+  try{
+   const result=await request('start',body)
+   sessionStorage.removeItem(draftKey)
+   location.assign(result.url)
+  }catch(err){hint.textContent=err.message;submit.disabled=false}
+ }
+ update()
+ dialog.showModal()
+ lineInput.focus()
+}
+$('transformEdit').onclick=openTransform
 async function boot(){
  if(live){
  try{await refresh(true)}catch{offline()}

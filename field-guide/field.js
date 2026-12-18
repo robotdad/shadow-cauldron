@@ -304,7 +304,7 @@ $('pickSource').onclick=()=>{
 $('cancelSource').onclick=()=>$('sourceChoice').hidden=true
 function imageTitle(x){
  const j=jobs.get(x.k)
- $('title').textContent=j?.displayName||(j?.mode==='prompt'?'Explore this image':j?pathLabel(j,x):title(x.k))
+ $('title').textContent=x.editStep?.title||j?.displayName||(j?.mode==='prompt'?'Explore this image':j?pathLabel(j,x):title(x.k))
 }
 function tileHTML(x,n){return `<div class="tile"><button aria-label="Inspect ${title(x.k).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button title="Toggle local save" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
 function render(){
@@ -388,7 +388,7 @@ function recipe(x){return [title(x.k),imageURL(x),lineage(x),technique(x),x.mode
 function describePlate(x){
  const p=x.params,g=x.plate,d=x.printSettings
  const color=jobs.get(x.k)?.mode==='color'?jobs.get(x.k):null
- $('medium').textContent=x.printLayers?'Layered print':color?'Color field':d?'Pigment print':x.snapshot?'Shared by '+jobs.get(x.k).author:x.starter?'Geometry':x.imported?'Reference edit':'SDXL study'
+ $('medium').textContent=x.printLayers?'Layered print':color?'Color field':d?'Pigment print':x.snapshot?'Shared by '+jobs.get(x.k).author:x.starter?'Geometry':x.editStep?x.model:x.imported?'Reference edit':'SDXL study'
  const details=x.printLayers?[['Layers',x.printLayers.length],['Varying',jobs.get(x.k)?.variation?x.printLayers[jobs.get(x.k).index].kind:'None']]:color?[[axes[color.axis],p[color.axis]+(color.axis==='hue'?'°':'%')],['Surface',d.region==='image'?'Image':d.region==='plate'?g.family:'Print'],['Palette',p[color.axis]===0?'Base':'Variation']]:
  d?[['Palette',d.palette],['Finish',d.finish],['Layer',d.region==='plate'?'Plate':d.blend]]:
  (x.starter&&g)?[['Shape',g.family],['Ratio',g.ratio],['Depth',g.depth]]:
@@ -409,12 +409,41 @@ function describePlate(x){
   img.src=view[i].thumb||view[i].file;img.alt='Image '+(i+1)
   if(i===cur)b.setAttribute('aria-current','true')
   b.onclick=()=>inspect(i)
-  b.title=title(view[i].k)+' · '+(i+1)
+  b.title=(view[i].editStep?.title||title(view[i].k))+' · '+(i+1)
   b.append(img);strip.append(b)
  }
  strip.hidden=view.length<2
  if(restoreFocus)strip.querySelector('[aria-current]').focus({preventScroll:true})
 }
+// Compare against the immediate source without changing the selected branch.
+const compareEdit=$('compareEdit'),editSource=$('editSource')
+function compareSource(active){
+ active=active&&!compareEdit.hidden&&editSource.complete&&editSource.naturalWidth>0
+ editSource.hidden=!active
+ compareEdit.setAttribute('aria-pressed',String(active))
+ compareEdit.textContent=active?'Source':'Hold for source'
+}
+function prepareComparison(x){
+ compareEdit.hidden=true
+ compareSource(false)
+ const source=x.editStep&&lookup.get(x.editStep.source)
+ if(!source||source.hash!==x.editStep.sourceHash)return
+ editSource.onload=()=>{if(view[cur]===x)compareEdit.hidden=false}
+ editSource.src=source.file
+}
+compareEdit.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return
+ compareEdit.setPointerCapture(e.pointerId)
+ compareSource(true)
+}
+compareEdit.onkeydown=e=>{
+ if(e.key===' '||e.key==='Enter'){e.preventDefault();compareSource(true)}
+}
+compareEdit.onkeyup=e=>{if(e.key===' '||e.key==='Enter')compareSource(false)}
+for(const event of ['pointerup','pointercancel','lostpointercapture','blur'])
+ compareEdit.addEventListener(event,()=>compareSource(false))
+$('detail').addEventListener('close',()=>compareSource(false))
+window.addEventListener('blur',()=>compareSource(false))
 function inspect(n){
  stopDrift()
  if(!$('sourceChoice').hidden){
@@ -424,6 +453,7 @@ function inspect(n){
  }
  cur=(n+view.length)%view.length
  const x=view[cur]
+ prepareComparison(x)
  describePlate(x);rememberImage(x);detailLinks(x);$('photo').src=x.file;$('place').textContent=(cur+1)+' / '+view.length
  const job=jobs.get(x.k)
  imageTitle(x)

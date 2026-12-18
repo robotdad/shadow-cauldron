@@ -64,7 +64,8 @@ def verify():
             continue
         if x.get("imported"):
             record=json.loads((app.STORE.media(x["meta"])).read_text(encoding="utf8"))
-            assert record["asset"]==x and app.sha256(app.ROOT/record["original"])==x["hash"]
+            original=app.STORE.media(record["originalRef"]) if "originalRef" in record else app.ROOT/record["original"]
+            assert record["asset"]==x and app.sha256(original)==x["hash"]
             graphs[x["file"]]=None
             continue
         with Image.open(path) as image:
@@ -106,8 +107,15 @@ def verify():
                 assert all(x["printSettings"][k]==v for k,v in changes.items())
             continue
         if j.get("mode")=="import":
-            record=json.loads((app.STORE.media(j["images"][0]["meta"])).read_text(encoding="utf8"))
-            assert record["story"]==j["story"] and record["receipt"]["source_sha256"]==j["parentHash"]
+            sources={j["parent"]:j["parentHash"]}
+            for item in j["images"]:
+                record=json.loads(app.STORE.media(item["meta"]).read_text(encoding="utf8"))
+                step=item.get("editStep",{})
+                source=step.get("source",j["parent"])
+                digest=step.get("sourceHash",j["parentHash"])
+                assert sources[source]==digest==record["receipt"]["source_sha256"]
+                assert record["story"]==j["story"]
+                sources[item["file"]]=item["hash"]
             continue
         grid = list(app.cells(j))
         if j['status'] == 'complete':

@@ -41,9 +41,9 @@ def exclusive(store, name="transition", wait=True):
         yield
 
 
-def online(store):
+def online(store,renderer="renderer"):
     try:
-        with exclusive(store,"renderer",False):
+        with exclusive(store,renderer,False):
             return False
     except BlockingIOError:
         return True
@@ -90,7 +90,7 @@ def recover(store):
     with exclusive(store):
         for path in store.manifests():
             j=read(store,path.parent.name)
-            if j["status"] not in ACTIVE:
+            if j.get("renderer")=="ideogram" or j["status"] not in ACTIVE:
                 continue
             if j["status"]=="queued" and j.get("queueVersion")==1 and not j["images"]:
                 ticket(store,j).touch()

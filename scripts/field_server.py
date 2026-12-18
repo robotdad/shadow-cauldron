@@ -48,7 +48,7 @@ def refresh():
     # Only active manifests can change outside this process.
     with LOCK:
         for j in list(JOBS.values()):
-            if j["status"] in ACTIVE:
+            if j["status"] in ACTIVE or j["status"]=="importing":
                 remember(queue.read(STORE,j["id"]))
 
 
@@ -180,7 +180,10 @@ def resolve(url):
         j = JOBS[k]
         chain.append({key:v for key,v in j.items() if key not in ("images","_until","_attempt")})
         k = j["parentRun"]
-    return dict(run=run, draft=draft, image=FILES.get(file), images=[] if file else rows, lineage=chain[::-1])
+    result=dict(run=run, draft=draft, image=FILES.get(file), images=[] if file else rows, lineage=chain[::-1])
+    if file and any(item.get("mode")=="import" for item in chain):
+        result["creativeHistory"]=creative_history(FILES[file])
+    return result
 
 
 def normalize(d):
@@ -288,6 +291,41 @@ def spec(d):
     return x,axes
 
 
+def transform_available():
+    sc=current.get()
+    return (sc.operator and sc.area=="owner" and not sc.readonly and RENDER is None
+            and queue.online(STORE,"ideogram"))
+
+
+def creative_history(image):
+    """Trace the selected cell through independent edits and in-field sequences."""
+    chain=[]
+    seen=set()
+    while image and image.get("k") in JOBS:
+        field=JOBS[image["k"]]
+        source=field["parent"]
+        if image["file"] in seen:
+            raise ValueError("Circular edit history.")
+        seen.add(image["file"])
+        if field.get("mode")=="import":
+            step=image.get("editStep",{})
+            source=step.get("source",source)
+            story=field["story"]
+            if step:
+                story=dict(story,title=step["title"],editPrompt=step["instruction"])
+            chain.append(dict(field=field["id"],model=image["model"],hash=image["hash"],
+                parent=source,parentHash=step.get("sourceHash",field["parentHash"]),story=story))
+            parent=image_for(source)
+            if not parent or parent["hash"]!=chain[-1]["parentHash"]:
+                raise ValueError("Cannot verify the source of this edit.")
+            if source!=field["parent"] and parent["k"]!=field["id"]:
+                raise ValueError("Unexpected reference outside this field.")
+            image=parent
+        else:
+            image=image_for(source) if source else None
+    return chain[::-1]
+
+
 def start(d):
     with LOCK:
         d = normalize(d)
@@ -298,6 +336,7 @@ def start(d):
             axes.update(target=d.get("target","auto"),requiresLab=x.get("params",{}).get("noise_kind")=="geometry")
         elif not (queue.spool(STORE)/"configured").is_file():
             raise ValueError("Start the SDXL worker with python scripts/field_worker.py in the ComfyUI environment after setting up ComfyUI. See AGENTS.md. Geometry and Print room work on CPU.")
+        history=creative_history(x)
         key = "field-" + uuid.uuid4().hex[:12]
         path = STORE.create(key)
         for sub in ("images", "noise", "graphs", "metadata", "inputs"):
@@ -307,17 +346,8 @@ def start(d):
         j = dict(**current.get().stamp(),id=key, parent=x["file"], parentRun=x["k"], parentHash=x["hash"],
                  **axes, created=datetime.now(timezone.utc).isoformat(),
                  status="queued", queueVersion=1, images=[])
-        chain=[]
-        ancestor=x["k"]
-        while ancestor in JOBS:
-            previous=JOBS[ancestor]
-            if previous.get("mode")=="import":
-                edit=previous["images"][0]
-                chain.append(dict(field=ancestor,model=edit["model"],hash=edit["hash"],
-                    parent=previous["parent"],parentHash=previous["parentHash"],story=previous["story"]))
-            ancestor=previous["parentRun"]
-        if chain:
-            j["creativeHistory"]=chain[::-1]
+        if history:
+            j["creativeHistory"]=history
         queue.enqueue(STORE,j)
         remember(j)
         return key
@@ -718,6 +748,19 @@ class Handler(SimpleHTTPRequestHandler):
                 m=d["mask"]
                 mask=comp.paint(m,comp.validate_mask(m))
                 return self.reply({"png":base64.b64encode(comp.png(mask)).decode()})
+            if self.path in ("/api/start","/api/plan") and d.get("mode")=="transform":
+                if not transform_available():
+                    raise ValueError("Ideogram is unavailable in this studio.")
+                from ideogram_worker import submit
+                with LOCK:
+                    def source(ref):
+                        if isinstance(ref,str):
+                            return resolve(ref).get("image")
+                        image=image_for(ref["file"])
+                        if image and image["hash"]==ref["hash"]:
+                            return image
+                    result=submit(STORE,current.get(),source,d,self.path=="/api/plan",remember)
+                return self.reply(result)
             if self.path == "/api/plan":
                 x, axes = spec(normalize(d))
                 return self.reply(dict(parent=x["file"],hash=x["hash"],count=len(list(cells(axes))),**axes))
@@ -752,7 +795,7 @@ class Handler(SimpleHTTPRequestHandler):
                         return self.reply({"error":"Admin access required"},403)
                     return self.reply(RENDER.status(True))
                 return self.reply(RENDER.status())
-            state=dict(online=queue.online(STORE),configured=(queue.spool(STORE)/"configured").is_file())
+            state=dict(ideogram=transform_available(),online=queue.online(STORE),configured=(queue.spool(STORE)/"configured").is_file())
             if sc.operator:
                 with LOCK:
                     state["activeAcrossStudios"]=sum(j["status"] in ACTIVE for j in JOBS.values())
@@ -801,7 +844,7 @@ class Handler(SimpleHTTPRequestHandler):
                 row.pop("_attempt",None)
                 row.pop("_until",None)
                 row["mine"]=sc.owns(row)
-                row["canBin"]=not sc.readonly and row["mine"] and row["status"] not in ACTIVE and STORE.folder(row["id"]).parent in (STORE.output,STORE.local)
+                row["canBin"]=not sc.readonly and row["mine"] and row["status"] not in ACTIVE and row["status"]!="importing" and STORE.folder(row["id"]).parent in (STORE.output,STORE.local)
                 if not sc.operator and row.get("error"):
                     row["error"]="Generation failed. Ask the host to check the worker."
             return self.reply(data)
