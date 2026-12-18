@@ -89,7 +89,11 @@ function lesson(id,section,title,body,look,related,axes=[]){
 lesson('fields','In the studio','Fields & branches',
  'A field puts variations side by side. Open one image and make another field from it. Each branch remembers its source, so you can follow a promising detail without losing the other possibilities.',
  'Mixed fields draws from different experiments. Play field steps through a generated field in creation order. Drift fades in one image at a time within your filters. Remix changes the selection without pausing. Use Back to recover a passing image. In full screen, move the pointer or tap to reveal speed and playback controls.',
- 'seed transform layers recipes recovery')
+ 'seed transform layers recipes recovery motion design')
+lesson('design','In the studio','Design and compare revisions',
+ 'Open a still and choose Design. Pick a related image and drag the divider to see what changed. Continue from any version or take a saved image into Motion.',
+ 'For an external edit, expand Image Design to download a clean PNG. Choose one or more revisions from your local workspace. Previewing stays in the browser. Save one revision with a note to create a personal branch.',
+ 'fields transform motion mask')
 lesson('motion','In the studio','Direct motion with LTX',
  'Open a still on a hosted field and choose Motion. Describe an action and what stays still. Add up to four more guiding images in playback order. Try one image for freedom, or two for a specific ending. For a moving mask, open a personal Compose field with 2–16 images on a single axis. With a connected LTX worker, choose Make motion. Pick a reveal image, press Play to check the moving mask, then describe the motion and generate a comparison.',
  'In a mask comparison, the first panel uses the original and reveal image. The middle shows the existing SDXL edits. The last is a silent LTX interpretation guided by the first panel. Step through a frame at a time. Watch a stationary edge for drift. The controls run forward and back, but the model may change the ending.',

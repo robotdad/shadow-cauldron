@@ -516,22 +516,75 @@ function liveDesk(){
  }
 }
 function exchangeDesign(x){
- const panel=studioDialog('Image Design')
+ const panel=studioDialog('Design')
+ panel.classList.add('designSpace')
  panel.insertAdjacentHTML('beforeend',`
-  <p>Take a clean PNG into your local Image Design workspace. The prompt and generation record stay here.</p>
-  <button type="button" class="takeDesign">Download PNG</button>
-  <h3>Bring a revision back</h3>
-  <p>Choose an edited PNG to branch from this image. The original stays in place.</p>
-  <div class="row"><img width="100" alt="Original"><span>→</span><img width="100" hidden alt="Revision"></div>
-  <label>Revision · up to 12 MiB<input type="file" accept="image/png"></label>
-  <label>What changed?<textarea maxlength="1200" rows="3" placeholder="Describe the edit and how you made it"></textarea></label>
-  <button type="button" class="primary" disabled>Save as a branch</button>
-  <p role="status"></p>`)
- const [original,preview]=panel.querySelectorAll('img'),status=panel.querySelector('[role=status]')
- const picker=panel.querySelector('input'),notes=panel.querySelector('textarea')
- const save=panel.querySelector('.primary'),take=panel.querySelector('.takeDesign')
- const source={file:x.file,hash:x.hash}
- original.src=x.thumb||x.file
+  <div class="proof"><img alt="Source"><img hidden alt="Selected revision"><i hidden></i></div>
+  <input type="range" min="0" max="100" value="50" aria-label="Before and after" hidden>
+  <p class="caption"></p><div class="choices"></div>
+  <div class="row designActions"></div>
+  <details><summary>Image Design · exchange PNG revisions</summary>
+   <p>Download the original for your local Image Design workspace. Choose one or several edited PNGs to compare here. Only the version you save is uploaded.</p>
+   <button type="button" class="takeDesign">Download PNG</button>
+   <label>Revisions · up to 12 MiB each<input type="file" multiple accept="image/png"></label>
+  </details>
+  <div class="commit" hidden>
+   <label>What changed?<textarea maxlength="1200" rows="2" placeholder="Describe the edit and how you made it"></textarea></label>
+   <button type="button" class="primary">Save to my studio</button>
+  </div><p role="status"></p>`)
+ const q=s=>panel.querySelector(s)
+ const [original,preview]=panel.querySelectorAll('img'),status=q('[role=status]')
+ const picker=q('[type=file]'),notes=q('textarea'),save=q('.primary'),take=q('.takeDesign')
+ const source={file:x.file,hash:x.hash},slider=q('[type=range]'),choices=q('.choices')
+ const tools=q('.designActions'),caption=q('.caption'),urls=[]
+ let selectedFile=null,busy=false
+ original.src=x.file
+ slider.oninput=()=>{
+  preview.style.clipPath='inset(0 0 0 '+slider.value+'%)'
+  q('i').style.left=slider.value+'%'
+ }
+ function choose(item,label,button){
+  if(busy)return
+  for(const b of choices.children)b.setAttribute('aria-pressed',String(b===button))
+  const different=item.file!==x.file
+  selectedFile=item.local||null
+  q('.commit').hidden=!selectedFile
+  preview.hidden=slider.hidden=q('i').hidden=!different
+  if(different)preview.src=item.file
+  slider.oninput()
+  caption.textContent=different?'Left · starting image   /   Right · '+label:'Choose a related image or bring in a revision to compare.'
+  tools.replaceChildren()
+  if(selectedFile)return
+  if(different){
+   const a=document.createElement('a')
+   a.href=imageURL(item)+'&design=1';a.textContent='Continue from this version →';tools.append(a)
+  }else{
+   if(!$('transformEdit').hidden)action(tools,'Describe an edit',()=>{panel.close();openTransform()})
+   action(tools,'Paint a mask',()=>{panel.close();branchFrom(cur,'compose')})
+  }
+  if(space.provider==='host')action(tools,'Motion',()=>directMotion(item))
+ }
+ function add(item,label){
+  const b=action(choices,'',()=>choose(item,label,b))
+  const img=new Image()
+  img.alt=label;img.loading='lazy';img.src=item.thumb||item.file
+  b.append(img);b.title=label
+  return b
+ }
+ const start=add(x,'Starting image'),job=jobs.get(x.k)
+ const parent=lookup.get(job?.parent)
+ if(parent)add(parent,'Parent')
+ if(job?.sharedDesignSource){
+  const a=document.createElement('a')
+  a.href='/shared/'+location.pathname.slice(1)+'?image='+encodeURIComponent(job.sharedDesignSource)
+  a.textContent='Open Shared original ↗';panel.append(a)
+ }
+ for(const j of jobs.values()){
+  if(j.binned||!(j.parent===x.file||j.id===x.k))continue
+  for(const item of j.images)if(item.file!==x.file)add(item,item.editStep?.instruction||j.displayName||j.story?.title||fieldTitle(j))
+ }
+ start.click()
+ panel.addEventListener('close',()=>urls.forEach(url=>URL.revokeObjectURL(url)))
  take.onclick=async()=>{
   take.disabled=true
   try{
@@ -542,23 +595,28 @@ function exchangeDesign(x){
   }catch(e){status.textContent=e.message}
   finally{take.disabled=false}
  }
- let url
- panel.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url)})
  picker.onchange=()=>{
-  if(url)URL.revokeObjectURL(url)
-  preview.hidden=true;save.disabled=true
-  const file=picker.files[0]
-  if(!file)return
-  if(file.type!=='image/png'||file.size>12*1024*1024){status.textContent='Choose a PNG up to 12 MiB.';return}
-  const parent=/^sc-([a-f0-9]{64})/i.exec(file.name)
-  if(parent&&parent[1]!==x.hash){status.textContent='This revision belongs to another original.';return}
-  url=URL.createObjectURL(file);preview.src=url;preview.hidden=false
-  status.textContent='';save.disabled=false
+  status.textContent=''
+  let first
+  for(const file of picker.files){
+   const match=/^sc-([a-f0-9]{64})(?:-(v[0-9]+))?/i.exec(file.name)
+   if(file.type!=='image/png'||file.size>12*1024*1024||match&&match[1]!==x.hash){
+    status.textContent='Skipped incompatible files. Choose PNGs for this source up to 12 MiB.'
+    continue
+   }
+   const url=URL.createObjectURL(file)
+   urls.push(url)
+   const b=add({file:url,local:file},match?.[2]||file.name)
+   first ||= b
+  }
+  first?.click()
+  first?.scrollIntoView({block:'nearest'})
  }
  save.onclick=async()=>{
-  const note=notes.value.trim(),file=picker.files[0]
+  const note=notes.value.trim(),file=selectedFile
+  if(!file)return
   if(!note){notes.focus();status.textContent='Add a short note about the change.';return}
-  picker.disabled=save.disabled=true
+  busy=picker.disabled=save.disabled=true
   try{
    let upload,offset=0
    while(offset<file.size&&panel.open){
@@ -571,7 +629,7 @@ function exchangeDesign(x){
     offset=result.offset;upload=result.upload
    }
   }catch(e){status.textContent=e.message}
-  finally{picker.disabled=save.disabled=false}
+  finally{busy=picker.disabled=save.disabled=false}
  }
  panel.showModal()
 }
@@ -580,7 +638,7 @@ function detailLinks(x){
  $('motionEdit').hidden=!live||space.readonly||space.provider!=='host'
  $('motionEdit').textContent=x.clip&&!x.comparison?'▷ Play motion':'Motion'
  $('motionEdit').onclick=()=>x.clip&&!x.comparison?playMotion(x):directMotion(x)
- $('exchangeDesign').hidden=!live||space.shared||space.readonly||!(space.provider==='host'||location.origin==='http://127.0.0.1:8191')
+ $('exchangeDesign').hidden=!live||space.readonly||!(space.provider==='host'||location.origin==='http://127.0.0.1:8191')
  $('exchangeDesign').onclick=()=>exchangeDesign(x)
  $('offer').hidden=!space.user||space.shared
  $('offer').onclick=()=>offerCopy(x.k,x)
@@ -952,7 +1010,7 @@ async function boot(){
  if(jobs.has(k)||(!k&&fromImage)){exact=k||fromImage;filters(exact)}
  show('browse')
  if(params.get('watch')==='1'&&jobs.get(k)?.motion){pendingMovie=k;watchClip();return}
- const n=view.findIndex(x=>x.file===params.get('image'));if(n>=0){inspect(n);if(workEntry?.tool==='variations')branchFrom(n,workEntry.state.mode,workEntry)
+ const n=view.findIndex(x=>x.file===params.get('image'));if(n>=0){inspect(n);if(params.get('design')==='1'&&!$('exchangeDesign').hidden)exchangeDesign(view[n]);else if(workEntry?.tool==='variations')branchFrom(n,workEntry.state.mode,workEntry)
  else if(params.has('draft')){
  try{
  const ref=await request('resolve',{url:liveURL+'?'+params.toString()})

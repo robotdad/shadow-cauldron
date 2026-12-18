@@ -588,8 +588,8 @@ def design_request(data):
     import io
     import time
     sc=current.get()
-    if sc.shared or sc.readonly or not (sc.operator or sc.provider=="host"):
-        raise ValueError("Use a personal studio.")
+    if sc.readonly or not (sc.operator or sc.provider=="host"):
+        raise ValueError("Choose a writable studio.")
     with LOCK:
         x=image_for(data["file"])
         if not x or x["hash"]!=data["hash"]:
@@ -664,14 +664,18 @@ def design_request(data):
                    meta=root+"/metadata/000.json",hash=sha256(dest),model=story["provider"],
                    prompt=story["branchPrompt"] or note.strip(),imported=True,
                    branchDefaults=x.get("branchDefaults",x["params"]),params=dict(width=w,height=h))
-        job=dict(**sc.stamp(),id=field,mode="import",axis="edit",values=[story["title"]],
+        from dataclasses import replace
+        destination=replace(sc,shared=False)
+        job=dict(**destination.stamp(),id=field,mode="import",axis="edit",values=[story["title"]],
                  rowAxis=None,rowValues=[],parent=x["file"],parentHash=x["hash"],parentRun=x["k"],
                  created=created,story=story,designVersion=version,status="complete",images=[entry])
+        if sc.shared:
+            job.update(parent=None,parentHash=None,parentRun=None,sharedDesignSource=x["file"])
         save_json(folder/"metadata/000.json",dict(asset=entry,story=story,source=x["file"],
                   source_sha256=x["hash"],revision_sha256=version))
         queue.persist(STORE,job)
         remember(job)
-    return dict(id=field,url=page_url()+"?"+urlencode(dict(run=field,image=entry["file"])))
+    return dict(id=field,url=destination.origin+URL+"?"+urlencode(dict(run=field,image=entry["file"],design=1)))
 
 
 class Handler(SimpleHTTPRequestHandler):

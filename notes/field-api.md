@@ -309,7 +309,7 @@ The optional Linux worker requires the existing hosted Transform admission setup
 
 ## Image Design exchange
 
-POST /api/design with action export, file and hash in a personal studio. Save the base64 png under the returned name. To import an explicitly selected still PNG, send action return, the original file and hash, note, byte offset starting at zero, base64 chunk (512 KiB raw recommended), and last (boolean). Pass the returned upload token on subsequent requests. Uploads are session-bound and expire after two minutes of inactivity. Limit 12 MiB and 4096 pixels per side. The final response contains id and url of an independent descendant. The imported file hash and the normalized studio hash are recorded separately. No workspace paths or credentials are needed.
+POST /api/design for personal originals or /shared/api/design for Shared originals with action export, file and hash. Returns from Shared create a personal field with a link to the original. Save the base64 png under the returned name. To import an explicitly selected still PNG, send action return, the original file and hash, note, byte offset starting at zero, base64 chunk (512 KiB raw recommended), and last (boolean). Pass the returned upload token on subsequent requests. Uploads are session-bound and expire after two minutes of inactivity. Limit 12 MiB and 4096 pixels per side. The final response contains id and url of an independent descendant. The imported file hash and the normalized studio hash are recorded separately. No workspace paths or credentials are needed.
 
 ## Hosted stars
 

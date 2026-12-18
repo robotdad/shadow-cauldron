@@ -312,14 +312,15 @@ Open a completed single-axis Compose field of 2–16 frames in a personal hosted
 
 ## Local Image Design exchange
 
-In a personal field, open a still and choose **Image Design → Download PNG**. The clean file omits prompts and generation metadata. Keep its original filename for the optional [Image Design](https://github.com/DavidKoleczek/image-design-smart-tool) bridge. From a source checkout with uv, use these commands with your actual paths and downloaded filename.
+Open a personal or Shared still and choose **Design**. Compare related images with the slider. For external revisions, expand **Image Design** and choose **Download PNG**. The clean file omits prompts and generation metadata. Keep its original filename for the optional [Image Design](https://github.com/DavidKoleczek/image-design-smart-tool) bridge. From a source checkout with uv, use these commands with your actual paths and downloaded filename.
 
 ```sh
 uv run scripts/design_bridge.py send studies/tide.png downloads/sc-HASH.png --workspace my-art
 uv run scripts/design_bridge.py revise studies/tide.png edited.png --workspace my-art
 uv run scripts/design_bridge.py return studies/tide.png out --workspace my-art
+uv run scripts/design_bridge.py compare studies/tide.png revisions --workspace my-art
 ```
 
-Send starts a local Image Design history. Revise makes the supplied PNG the current version. You can also work directly in Image Design. Return writes a separate PNG, optionally from an earlier version with --version v2. Open the original in Shadow Cauldron, choose Image Design, select this file, describe the changes and save the branch. The original and the local history stay intact. The browser also accepts an ordinary still PNG selected by hand. Check the parent preview carefully when using unnamed files.
+Send starts a local Image Design history. Revise makes the supplied PNG the current version. You can also work directly in Image Design. Return writes a separate PNG, optionally from an earlier version with --version v2. Compare exports saved versions that differ from the first import. In Design, select one or several PNGs, compare them, describe the chosen change and save it to your personal studio. The original and the local history stay intact. The browser also accepts an ordinary still PNG selected by hand. Check the parent preview carefully when using unnamed files.
 
 The bridge uses a pinned Python 3.13 library without cloud extras. No provider login or remote model calls are needed. Keep the local workspace, including .image-design and .shadow-cauldron, private. Only the selected file and your note return to the studio. The browser checks the parent hash in bridge filenames. This is a manual exchange, not proof of authorship.

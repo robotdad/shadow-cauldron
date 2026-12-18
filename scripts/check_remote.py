@@ -175,6 +175,19 @@ def run(root):
     copy=app.publish(dict(file=movie["file"],hash=movie["hash"],clip=True))
     shared=app.JOBS[copy["id"]]
     assert shared["images"][0]["clip"] and "Fly" not in json.dumps(shared)
+    token=current.set(Studio("test",True,"studio.test","nonce","host",False))
+    try:
+        public=shared["images"][0]
+        ref=dict(file=public["file"],hash=public["hash"])
+        original=app.design_request(dict(action="export",**ref))
+        branch=app.design_request(dict(action="return",**ref,note="My private design",chunk=original["png"],offset=0,last=True))
+        assert not app.visible(branch["id"]) and "/shared/" not in branch["url"]
+        draft=edits.motion_submit(app,current.get(),dict(keyframes=[ref],prompt="Wind"),False)
+        assert not app.visible(draft["id"]) and "/shared/" not in draft["url"]
+    finally:
+        current.reset(token)
+    assert app.visible(branch["id"]) and app.visible(draft["id"])
+    app.stop(app.JOBS[draft["id"]])
     pool.handle("b",other)
     k=app.start(spec)
     packet=client.poll()

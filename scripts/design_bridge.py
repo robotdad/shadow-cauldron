@@ -16,7 +16,7 @@ from PIL import Image
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["send", "revise", "return"])
+    parser.add_argument("action", choices=["send", "revise", "return", "compare"])
     parser.add_argument("name", help="Workspace image name, e.g. studies/surf.png")
     parser.add_argument("path", type=Path, help="Input PNG for send/revise, output folder for return")
     parser.add_argument("--workspace", type=Path, required=True)
@@ -33,21 +33,33 @@ def main():
         return links / (hashlib.sha256(item.id.encode()).hexdigest()+".json")
 
     with tempfile.TemporaryDirectory() as temp:
-        if args.action == "return":
-            item = lib.view_image(name, version=args.version, frames_output=Path(temp), workspace=root)
-            if not item.id or len(item.viewed.frames)!=1:
+        if args.action in ("return", "compare"):
+            item = lib.view_image(name, workspace=root)
+            if not item.id or not record(item).is_file():
                 parser.error("Choose a linked still image.")
             link = json.loads(record(item).read_text(encoding="utf8"))
-            version = args.version or item.current or "working"
-            if not re.fullmatch(r"v[0-9]+|working",version):
-                parser.error("Unknown version.")
-            data = (Path(temp)/"frame-0.png").read_bytes()
+            versions = [args.version]
+            if args.action == "compare":
+                if args.version:
+                    parser.error("Use return for a single version.")
+                versions = [v.id for v in item.versions if v.sha256 != link["initial"]]
+                if not versions:
+                    parser.error("This image has no saved revisions yet.")
             args.path.mkdir(parents=True, exist_ok=True)
-            out = args.path / f"sc-{link['parent']}-{version}-{hashlib.sha256(data).hexdigest()[:12]}.png"
-            if not out.exists() or out.read_bytes()!=data:
-                with out.open("xb") as f:
-                    f.write(data)
-            print(out)
+            for requested in versions:
+                with tempfile.TemporaryDirectory(dir=temp) as frames:
+                    view = lib.view_image(name, version=requested, frames_output=Path(frames), workspace=root)
+                    if view.id != item.id or len(view.viewed.frames)!=1:
+                        parser.error("Choose a linked still image.")
+                    version = requested or view.current or "working"
+                    if not re.fullmatch(r"v[0-9]+|working",version):
+                        parser.error("Unknown version.")
+                    data = (Path(frames)/"frame-0.png").read_bytes()
+                out = args.path / f"sc-{link['parent']}-{version}-{hashlib.sha256(data).hexdigest()[:12]}.png"
+                if not out.exists() or out.read_bytes()!=data:
+                    with out.open("xb") as f:
+                        f.write(data)
+                print(out)
             return
         parent = re.fullmatch(r"sc-([0-9a-f]{64})(?: \(\d+\))?\.png",args.path.name)
         if args.action=="send" and not parent:
