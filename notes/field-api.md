@@ -309,14 +309,13 @@ The optional Linux worker requires the existing hosted Transform admission setup
 
 POST /api/design with action export, file and hash in a personal studio. Save the base64 png under the returned name. To import an explicitly selected still PNG, send action return, the original file and hash, note, byte offset starting at zero, base64 chunk (512 KiB raw recommended), and last (boolean). Pass the returned upload token on subsequent requests. Uploads are session-bound and expire after two minutes of inactivity. Limit 12 MiB and 4096 pixels per side. The final response contains id and url of an independent descendant. The imported file hash and the normalized studio hash are recorded separately. No workspace paths or credentials are needed.
 
-## Hosted stars and collections
+## Hosted stars
 
 Use the signed-in tab's normal work endpoint and headers. POST to `/api/work` in Personal or `/shared/api/work` in Shared. The host determines the studio and author. Read-only previews cannot use these actions.
 
 - Send `{"action":"favorites"}` to list visible selections. Personal returns only this account's selections. Shared includes every contributor's shared picks.
 - Send `{"action":"favorite","items":[{"file":"…","hash":"…"}],"on":true}` for a star. Copy the file and hash from that studio's fields response. Set on to false to remove only the caller's selection. Repeating an operation is safe.
-- Add a nonempty `collection` string of up to 64 characters to manage a named list independently of stars. The shared editorial shortlist uses `"collection":"Website candidates"`. Selecting an image never publishes it. Each contributor can withdraw their own nomination. Empty lists disappear except for the built-in shortlist.
-- Responses contain `items` with file, hash, run, user, added and collection. An empty collection denotes a star. Group by file and hash to see all supporters. Filter by user for one artist's stars. A field in the bin is omitted until restored.
-- Open `field.html?collection=Website%20candidates` under the Shared field guide. In Fields, Starred offers a member and collection selector. Observations and plans remain browser data. Older tab-local backups can be imported from Experiments when their references still match. Shared imports ask before adding attributed stars.
+- Use file, hash, run, user and added from each item. Group by file and hash to see who starred an image. A field in the bin is omitted until restored.
+- Open `field.html?stars=1` under the Shared field guide for everyone's starred images. Observations and plans remain browser data. Older tab-local backups can be imported from Experiments when their references still match. Shared imports ask before adding attributed stars.
 
 Include the favorites directory inside runs/fields in studio backups. Its indexes contain selections, never copies of the artwork.

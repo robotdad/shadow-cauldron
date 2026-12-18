@@ -28,9 +28,9 @@ def check(root):
     assert len(pick(a, shared)) == 1
     assert "note" not in pick(b)[0]
     assert len(pick(b, shared)) == 2
-    assert len(pick(b, shared, collection="Website candidates")) == 3
-    assert len(pick(a, shared, False, collection="Website candidates")) == 3
-    assert len(pick(a, shared, False)) == 2
+    assert {row["user"] for row in pick(a)} == {"a", "b"}
+    assert [row["user"] for row in pick(a, shared, False)] == ["b"]
+    assert pick(a) == pick(b)
     for actor, item in [(a, secret), (other, secret), (private, shared),
                         (a, dict(shared, hash="stale")), (Studio("a", True, provider="host", readonly=True), shared)]:
         try:
@@ -41,10 +41,10 @@ def check(root):
     jobs["one"]["binned"] = True
     assert not pick(a)
     del jobs["one"]["binned"]
-    assert len(pick(a)) == 2
+    assert len(pick(a)) == 1
     del files["a.png"]
     assert not pick(b)
-    print("Favorite persistence, attribution, isolation, collections, bin and deletion passed")
+    print("Favorite persistence, attribution, isolation, bin and deletion passed")
 
 
 if __name__ == "__main__":

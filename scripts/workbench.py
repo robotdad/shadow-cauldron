@@ -38,14 +38,8 @@ def favorites(store, sc, data, jobs, files):
         return x["k"] == "seedplates" or (job and sc.sees(job) and not job.get("binned"))
 
     if data["action"] == "favorite":
-        name = data.get("collection", "")
-        if not isinstance(name, str) or len(name) > 64 or type(data.get("on")) is not bool:
-            raise ValueError("Choose a collection and whether to include the image.")
-        name = " ".join(name.split())
-        if not name and "collection" in data:
-            raise ValueError("Choose a collection name.")
-        if name.casefold() == "website candidates":
-            name = "Website candidates"
+        if "collection" in data or type(data.get("on")) is not bool:
+            raise ValueError("Choose whether to star the image.")
         items = data["items"]
         if not isinstance(items, list) or not 1 <= len(items) <= 2000:
             raise ValueError("Select up to 2000 images.")
@@ -53,19 +47,19 @@ def favorites(store, sc, data, jobs, files):
         if len(refs) != len(items):
             raise ValueError("Select distinct, available images from this studio.")
         def mine(row):
-            return (row["user"] == sc.user and row["collection"] == name
+            return (row["user"] == sc.user and not row.get("collection")
                     and (row["file"], row["hash"]) in refs)
         if data["on"]:
             present = {row["file"] for row in rows if mine(row)}
             rows.extend(dict(file=x["file"], hash=x["hash"], user=sc.user,
-                             collection=name, added=now()) for x in items if x["file"] not in present)
+                             collection="", added=now()) for x in items if x["file"] not in present)
         else:
             rows = [row for row in rows if not mine(row)]
         directory.mkdir(exist_ok=True, parents=True)
         temp = path.with_suffix(".tmp")
         temp.write_text(json.dumps(rows, allow_nan=False), encoding="utf8")
         temp.replace(path)
-    return dict(items=[dict(row, run=files[row["file"]]["k"]) for row in rows if visible(row)])
+    return dict(items=[dict(row, run=files[row["file"]]["k"]) for row in rows if not row.get("collection") and visible(row)])
 
 
 def studio_work(store, sc, data, jobs, files):

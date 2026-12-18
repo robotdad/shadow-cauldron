@@ -74,9 +74,6 @@ async function home(){
  }
  promptField()
  if(accountPicks){
-  const link=node('a',space.shared?websiteList:'My collections')
-  link.href=space.shared?'field.html?collection='+encodeURIComponent(websiteList):'field.html?stars=1'
-  el('startHere').append(link)
   try{await syncPicks()}catch{tell('Could not load stars. Retrying…')}
  }
  lightTable()
@@ -490,7 +487,8 @@ function lightTable(){
   const recent=jobs.flatMap(j=>[...j.images].reverse())
   const all=[...recent,...catalog]
   const byFile=new Map(all.map(x=>[x.file,x]))
-  const favorites=Object.keys(saved).reverse().map(f=>byFile.get(f)).filter(x=>x&&saved[x.file].hash===x.hash)
+  const files=sharedStars?[...starMembers.keys()]:Object.keys(saved)
+  const favorites=files.reverse().map(f=>byFile.get(f)).filter(x=>x&&(sharedStars||saved[x.file].hash===x.hash))
   const starButton=el('feeds').lastElementChild
   starButton.textContent=(favorites.length?'★':'☆')+' Starred'+(favorites.length?' '+favorites.length:'')
   if(feed==='stars')return favorites
@@ -535,7 +533,9 @@ function lightTable(){
    const branch=node('a','＋','make')
    branch.title='Start a recipe with this image';branch.setAttribute('aria-label',branch.title)
    branch.href=url('studio',{edit:'new',image:x.file})
-   frame.append(open,star,branch);wall.append(frame)
+   frame.append(open,star,branch)
+   if(sharedStars&&feed==='stars')creditStars(frame,x.file)
+   wall.append(frame)
   }
   if(!set.length){
    const link=node('a','Open Fields and tap ☆ on an image ↗','empty')

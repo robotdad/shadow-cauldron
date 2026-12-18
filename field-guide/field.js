@@ -19,7 +19,7 @@ window.addEventListener('storage',e=>{
  if($('detail').open)starLabel()
  else if(page==='plans')desk()
  else render()
- $('saved').textContent='Starred · '+Object.keys(saved).length
+ starCount()
 })
 function persist(){
  try{
@@ -27,7 +27,7 @@ function persist(){
   studioStorage.setItem(key,JSON.stringify(state))
  }
  catch{alert('Storage unavailable. Export a backup before leaving this page.')}
- $('saved').textContent='Starred · '+Object.keys(saved).length
+ starCount()
 }
 function restore(d){
  if(!Array.isArray(d.plans)||!d.saved||d.plans.some(p=>!p.id||typeof p.name!=='string'||!p.kind||!p.prompt||!p.status||(p.file&&(!lookup.has(p.file)||lookup.get(p.file).hash!==p.hash)))||Object.entries(d.saved).some(([f,x])=>!lookup.has(f)||lookup.get(f).hash!==x.hash))throw Error('Backup does not match these studies')
@@ -54,85 +54,37 @@ function filters(k){
  $('family').value=group(k)||'';$('subject').value=subject(k)
 }
 filters(exact)
-let pickFilter='mine',pickFiles=new Set(),oldStars={}
-function listNames(){
- return [...new Set([...(space.shared?[websiteList]:[]),...picks.map(r=>r.collection).filter(Boolean)])]
+let oldStars={}
+function starCount(){
+ $('saved').textContent='Starred · '+(accountPicks?starMembers.size:Object.keys(saved).length)
 }
-function renderPickBar(){
- const panel=$('pickBar')
- panel.hidden=!accountPicks||page!=='saved'
- if(panel.hidden)return
- const menu=$('pickFilter')
- menu.replaceChildren(new Option('My stars','mine'))
- if(space.shared){
-  menu.add(new Option('Everyone’s stars','all'))
-  for(const user of new Set(picks.filter(r=>!r.collection).map(r=>r.user))){
-   if(user!==space.user)menu.add(new Option('★ '+user,'user:'+user))
-  }
- }
- for(const name of listNames())menu.add(new Option(name,'list:'+name))
- if(!Array.from(menu.options).some(o=>o.value===pickFilter))menu.add(new Option(pickFilter.slice(5),pickFilter))
- menu.value=pickFilter
- pickFiles=new Set(picks.filter(r=>r.collection?pickFilter==='list:'+r.collection:
-  pickFilter==='all'||pickFilter==='user:'+r.user||(pickFilter==='mine'&&r.user===space.user)).map(r=>r.file))
- $('pickHint').textContent=pickFilter==='list:'+websiteList?'Shortlist only. Nothing is published.':
-  space.shared?'Members can see stars and collections.':'Only you can see these selections.'
- $('olderPicks').hidden=!Object.keys(oldStars).length
-}
-function showPicks(){
- resetRoute()
- if(pickFilter.startsWith('list:'))history.replaceState(null,'','?collection='+encodeURIComponent(pickFilter.slice(5)))
- exact='';filters('');show('saved')
-}
-$('pickFilter').onchange=e=>{pickFilter=e.target.value;showPicks()}
 function applyPicks(){
  saved=myStars()
  for(const [file,row] of Object.entries(saved))row.note=notes.get(file)||''
- $('saved').textContent='Starred · '+Object.keys(saved).length
+ starCount()
  if($('detail').open)starLabel()
  else if(page!=='plans'&&!wallCols)render()
 }
 function drawPicks(x){
  if(!accountPicks)return
- const area=$('pickPanel'),rows=picks.filter(r=>r.file===x.file)
- area.hidden=false
- const people=rows.filter(r=>!r.collection).map(r=>r.user)
- $('starPeople').textContent=space.shared?(people.length?'★ '+people.join(', '):'Stars here are visible to studio members.'):'Only you can see your stars and collections.'
- const buttons=$('pickLists')
- buttons.replaceChildren()
- for(const name of listNames()){
-  const members=rows.filter(r=>r.collection===name).map(r=>r.user)
-  const mine=members.includes(space.user)
-  const b=workButton((mine?'✓ ':'＋ ')+name,()=>changePick(x,!mine,name))
-  b.setAttribute('aria-pressed',String(mine))
-  b.title=mine?'Remove my selection':'Add my selection'
-  const wrap=document.createElement('div');wrap.append(b)
-  if(space.shared&&members.length)wrap.append(document.createTextNode(' · '+members.join(', ')))
-  buttons.append(wrap)
- }
+ const people=starMembers.get(x.file)
+ $('starPeople').hidden=!sharedStars||!people
+ $('starPeople').textContent=people&&sharedStars?'★ Starred by '+people.join(', '):''
  $('pickMessage').textContent=''
 }
 const pendingPicks=new Set()
-async function changePick(x,on,collection){
- const key=JSON.stringify([x.file,collection])
+async function changePick(x,on){
+ const key=x.file
  if(pendingPicks.has(key))return
  pendingPicks.add(key)
  try{
-  await setPick(x,on,collection)
+  await setPick(x,on)
   applyPicks()
-  if(collection&&$('detail').open&&view[cur]?.file===x.file)$('pickPanel').querySelector('details').open=false
-  if(!collection&&!$('detail').open)notify(on?(space.shared?'Starred in Shared':'Starred in Personal'):'Star removed')
+  if(!$('detail').open)notify(on?(space.shared?'Starred in Shared':'Starred in Personal'):'Star removed')
  }catch(e){
   if($('detail').open)$('pickMessage').textContent='Could not save. '+e.message
   else notify('Could not save. '+e.message)
  }finally{pendingPicks.delete(key)}
-}
-$('makeList').onsubmit=e=>{
- e.preventDefault()
- const name=$('listName').value.trim()
- if(!name)return
- changePick(view[cur],true,name)
- $('listName').value=''
 }
 async function importStars(stars){
  const items=Object.entries(stars).map(([file,x])=>({file,hash:x.hash}))
@@ -157,17 +109,17 @@ async function startPicks(){
 
 function show(p){
  page=p
- $('pickBar').hidden=true
+ $('olderPicks').hidden=true
  $('sourceChoice').hidden=true
  if(p==='plans'){leaveWall();stopDrift();$('discovery').hidden=true}
  for(const k of ['browse','saved','plans'])$(k).classList.toggle('active',p===k)
  $('fieldTools').hidden=p==='plans'
  $('zoom').hidden=p==='plans'||!jobs.get(exact)?.rowAxis
  $('field').hidden=p==='plans';$('desk').hidden=p!=='plans'
- $('saved').textContent='Starred · '+Object.keys(saved).length
+ starCount()
  if(p==='plans')desk();else render()
 }
-for(const k of ['browse','saved','plans'])$(k).onclick=()=>{resetRoute();exact='';filters('');show(k)}
+for(const k of ['browse','saved','plans'])$(k).onclick=()=>{resetRoute();if(k==='saved'&&accountPicks)history.replaceState(null,'','?stars=1');exact='';filters('');show(k)}
 $('family').onchange=$('subject').onchange=()=>{resetRoute();exact='';render()}
 $('help').onclick=()=>$('keys').showModal()
 // Keep a mix stable through polling, opening an image and returning to the gallery.
@@ -227,7 +179,10 @@ function canDrift(timer){
 function swapTiles(a,b){
  const tiles=$('tiles').children
  ;[view[a],view[b]]=[view[b],view[a]]
- for(const n of [a,b])tiles[n].outerHTML=tileHTML(view[n],n)
+ for(const n of [a,b]){
+  tiles[n].outerHTML=tileHTML(view[n],n)
+  if(page==='saved'&&sharedStars)creditStars(tiles[n],view[n].file)
+ }
 }
 async function driftStep(){
  const timer=driftTimer
@@ -418,8 +373,8 @@ function imageTitle(x){
 function tileHTML(x,n,solo=false){return `<div class="tile"><button aria-label="Inspect ${title(x.k).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${solo?x.file:x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button data-star title="${starHint(!!saved[x.file])}" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
 function render(){
  trail()
- renderPickBar()
- view=all.filter(x=>(exact||!jobs.get(x.k)?.binned)&&(page!=='saved'||(accountPicks?pickFiles.has(x.file):saved[x.file]))&&(!exact||x.k===exact)&&(!$('family').value||(jobs.has(x.k)?'generated':group(x.k))===$('family').value)&&(!$('subject').value||subject(ancestors(x.k)[0]?.parentRun||x.k)===$('subject').value))
+ $('olderPicks').hidden=page!=='saved'||!Object.keys(oldStars).length
+ view=all.filter(x=>(exact||!jobs.get(x.k)?.binned)&&(page!=='saved'||(accountPicks?starMembers.has(x.file):saved[x.file]))&&(!exact||x.k===exact)&&(!$('family').value||(jobs.has(x.k)?'generated':group(x.k))===$('family').value)&&(!$('subject').value||subject(ancestors(x.k)[0]?.parentRun||x.k)===$('subject').value))
  $('count').textContent=view.length+(view.length===1?' image':' images')+(exact&&!jobs.has(exact)?' · '+exact:'')
  orderGallery()
  const job=jobs.get(exact)
@@ -427,6 +382,7 @@ function render(){
  const solo=view.length===1&&!job?.rowAxis&&(!active(job)||total(job)===1)
  $('tiles').classList.toggle('singleImage',solo)
  $('tiles').innerHTML=view.map((x,n)=>tileHTML(x,n,solo)).join('')||'<p style="grid-column:1/-1;padding:24px">No images here yet. Try another filter or star an image in the field.</p>'
+ if(page==='saved'&&sharedStars)view.forEach((x,i)=>creditStars($('tiles').children[i],x.file))
  const samplerMatrix=job&&[job.axis,job.rowAxis].sort().join()==='sampler_name,steps'
  $('tiles').classList.toggle('samplerGrid',!!samplerMatrix)
  if(samplerMatrix){
@@ -461,7 +417,7 @@ function render(){
  if(wallCols)fitWall()
  if(!view.length&&page==='saved'&&accountPicks){
   const empty=$('tiles').firstElementChild
-  empty.textContent=pickFilter.startsWith('list:')?'No selections yet. Open an image and choose “'+pickFilter.slice(5)+'”. ':'No stars here yet. Open an image and choose ☆. '
+  empty.textContent='No stars here yet. Open an image and choose ☆. '
   empty.append(workButton('Browse images',()=>$('browse').click()))
  }
  if(job&&!view.length)$('tiles').replaceChildren()
@@ -573,8 +529,6 @@ function inspect(n){
  }
  cur=(n+view.length)%view.length
  const x=view[cur]
- $('listName').value=''
- $('pickPanel').querySelector('details').open=false
  prepareComparison(x)
  describePlate(x);rememberImage(x);detailLinks(x);$('photo').src=x.file;$('place').textContent=(cur+1)+' / '+view.length
  const job=jobs.get(x.k)

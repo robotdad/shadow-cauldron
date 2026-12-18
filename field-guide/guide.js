@@ -107,7 +107,7 @@ lesson('reference','In the studio','Borrow from a reference',
  'Image 2 stays fixed through a sequence. For precise line placement, use a geometry layer in Print Room. Transform lets the model reinterpret the pattern. The worker receives both images and your instructions.',
  'transform mandala layers color',['edit'])
 lesson('recovery','In the studio','Keeping your work',
- 'In progress holds editable drafts, including brush strokes. Signed-in hosted studios save stars to your account. In Shared, members see each other’s stars. Use Starred to browse collections. Local stars stay in this browser. Collect saves an image and technique notes to a configured Curiosities library.',
+ 'In progress holds editable drafts, including brush strokes. Signed-in hosted studios save stars to your account. In Shared, Starred shows everyone’s favorites and who starred each image. Local stars stay in this browser. Collect saves an image and technique notes to a configured Curiosities library.',
  'Wait for Saved to Studio before closing a draft. Save a copy to try a different direction. Restore a discarded field from the recycle bin in Studio.',
  'fields layers')
 lesson('recipes','In the studio','Incantations',

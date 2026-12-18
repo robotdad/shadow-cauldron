@@ -155,23 +155,37 @@ async function workAPI(action,params={},leaving=false){
 }
 // Hosted favorites are account data. Never include observations or drafts in a shared pick.
 const accountPicks=space.provider==='host'&&!space.readonly
-const websiteList='Website candidates'
+const sharedStars=accountPicks&&space.shared
+const starMembers=new Map()
 let picks=[],pickSerial=Promise.resolve()
 function syncPicks(action='favorites',data={}){
  const call=pickSerial.then(async()=>{
   const result=await workAPI(action,data,action==='favorite'&&data.items.length===1)
   const changed=JSON.stringify(result.items)!==JSON.stringify(picks)
   picks=result.items
+  starMembers.clear()
+  for(const {file,user} of picks){
+   if(!starMembers.has(file))starMembers.set(file,[])
+   starMembers.get(file).push(user)
+  }
   return changed
  })
  pickSerial=call.catch(()=>{})
  return call
 }
-function setPick(x,on,collection){
- return syncPicks('favorite',{items:[{file:x.file,hash:x.hash}],on,collection})
+function setPick(x,on){
+ return syncPicks('favorite',{items:[{file:x.file,hash:x.hash}],on})
 }
 function myStars(){
- return Object.fromEntries(picks.filter(r=>r.user===space.user&&!r.collection).map(r=>[r.file,{hash:r.hash}]))
+ return Object.fromEntries(picks.filter(r=>r.user===space.user).map(r=>[r.file,{hash:r.hash}]))
+}
+function creditStars(tile,file){
+ const people=starMembers.get(file)
+ if(!people?.length)return
+ const label=document.createElement('span')
+ label.className='starCredit'
+ label.textContent='★ '+people.join(', ')
+ tile.append(label)
 }
 function starHint(on){
  if(on)return 'Remove star'
