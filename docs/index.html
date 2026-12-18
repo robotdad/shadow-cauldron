@@ -13,13 +13,29 @@
 <div class="lead">
 <div class="kicker">An open source art studio</div>
 <h1>Shadow<br>Cauldron</h1>
-<p>Start with an image. Change one thing and see a field of possibilities. Follow a variation into a new print, a drawing or a moving image.</p>
+<p>Draw a pattern or start with an image. Change one thing and see a field of possibilities. Follow a variation into a print, a painting or a moving image.</p>
 <div class="cta"><a class="primary" href="guide.html">Explore the field guide <span>→</span></a><a href="#install">Run locally ↓</a></div>
 </div>
 <div class="exhibit">
 <div class="orbit" aria-hidden="true"></div>
-<div class="print"><img id="crane" src="art/design-4.webp" alt="A black crane suspends a fine golden pendant beneath a constellation in a blue sun"></div>
-<div class="legend"><span>Change the sun</span><div id="inks" role="group" aria-label="Sun treatment"><button aria-pressed="false">Red</button><button aria-pressed="false">Cobalt</button><button aria-pressed="true">Stars</button></div></div>
+<div class="print"><img id="plume" src="art/geometry-6.webp" alt="Gold outlines of a lotus opening into blue and green feathered petals"></div>
+<div class="legend"><div><small>Lotus to plumage</small><a id="stage" href="guide.html#geometry">Gilded petals ↗</a></div>
+<div id="steps" role="group" aria-label="Explore the lotus variations">
+<button aria-label="Original drawing" aria-pressed="false"><img src="art/geometry-5.webp" alt=""></button>
+<button aria-label="Gilded petals" aria-pressed="true"><img src="art/geometry-6.webp" alt=""></button>
+<button aria-label="Feather scales" aria-pressed="false"><img src="art/geometry-7.webp" alt=""></button>
+<button aria-label="Peacock eye" aria-pressed="false"><img src="art/geometry-8.webp" alt=""></button>
+</div></div>
+</div>
+</section>
+<section class="sacred" id="geometry">
+<div class="rule"><div class="kicker">Sacred geometry</div><a href="guide.html#geometry">Explore geometry ↗</a></div>
+<div class="compass">
+<a href="guide.html#rosette"><img src="art/rosette-1.webp" alt="Six golden circles around a seventh on dark teal"><span>Seed of Life</span></a>
+<a href="guide.html#vesica"><img src="art/vesica-1.webp" alt="A lens formed by two overlapping blue discs"><span>Vesica piscis</span></a>
+<a href="guide.html#phase"><img src="art/phase-3.webp" alt="Rings of violet and gold petals turning around a common center"><span>Lotus mandala</span></a>
+<a href="guide.html#recipes"><img src="art/recipes-2.webp" alt="A garnet inlay edged in gold triangles"><span>Radial inlay</span></a>
+<a href="guide.html#harmonic"><img src="art/ratio-3.webp" alt="A continuous line woven into a five by three knot"><span>Harmonic curve</span></a>
 </div>
 </section>
 <section id="studies">
@@ -30,6 +46,11 @@
 <a href="guide.html#conditioning"><video poster="art/conditioning-1.webp" src="art/conditioning-2.mp4" muted playsinline loop preload="none" aria-label="Wind lifts the silk over a figure in the desert"></video><small>03 &nbsp; / &nbsp; Motion</small><h2>Direct the wind <span>↗</span></h2><p>Give a length of silk a starting pose. Then give it a place to return to.</p></a>
 </div>
 </section>
+<section class="branch craneStudy">
+<div class="exhibit"><div class="print"><img id="crane" src="art/design-4.webp" alt="A black crane suspends a golden pendant beneath a constellation in a blue sun" loading="lazy"></div>
+<div class="legend"><span>Change the sun</span><div id="inks" role="group" aria-label="Sun treatment"><button aria-pressed="false">Red</button><button aria-pressed="false">Cobalt</button><button aria-pressed="true">Stars</button></div></div></div>
+<div><small>Selection &amp; ink</small><h2>One sky, three suns.</h2><p>The crane holds a thread between its beak and a compass drawing. Change the sun from vermilion to cobalt and watch how the weight shifts between the two circles.</p><a href="guide.html#design">See the selection →</a></div>
+</section>
 <section class="branch">
 <div class="strip"><img loading="lazy" src="art/fields-1.webp" alt="Greenhouse on a sea stack"><img loading="lazy" src="art/fields-2.webp" alt="Sunset over the greenhouse"><img loading="lazy" src="art/fields-3.webp" alt="A graphic print with breaking waves"><img loading="lazy" src="art/fields-4.webp" alt="An orange lantern on a crag"></div>
 <div><small>Fields &amp; branches</small><h2>Keep the paths you took.</h2><p>Each field holds related variations. Choose one image to start a branch and keep the original field to come back to. Star your favorites or share a copy with another artist in your studio.</p><a href="guide.html#fields">Follow this branch →</a></div>
@@ -38,6 +59,14 @@
 </main>
 <footer><span>Shadow Cauldron</span><a href="https://github.com/robotdad/shadow-cauldron">Source code · MIT ↗</a></footer>
 <script>
+const plume=document.querySelector('#plume'),stages=document.querySelectorAll('#steps button')
+const descriptions=['An off-center lotus constructed from gold lines on teal','Gold outlines of a lotus opening into blue and green feathered petals','Overlapping layers of fine peacock feathers','A green peacock eye at the heart of a blue and gold flower']
+stages.forEach((b,i)=>b.onclick=()=>{
+ plume.src=b.querySelector('img').src
+ plume.alt=descriptions[i]
+ document.querySelector('#stage').textContent=b.getAttribute('aria-label')+' ↗'
+ stages.forEach(n=>n.setAttribute('aria-pressed',String(n===b)))
+})
 const sun=document.querySelector('#crane'),buttons=document.querySelectorAll('#inks button')
 buttons.forEach((b,i)=>b.onclick=()=>{
  sun.src='art/design-'+[1,3,4][i]+'.webp'

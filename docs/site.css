@@ -66,3 +66,28 @@ footer{padding:28px 0 40px;border-top:1px solid var(--line);font-size:14px;color
  .works h2{font-size:34px}.branch,#install{padding:40px 0}#install{flex-direction:column;align-items:start}
  .legend{justify-content:space-between}#inks button{padding:6px 8px}
 }
+#steps,.compass{display:flex;align-items:center;gap:8px}
+#steps button{width:clamp(46px,4vw,64px);padding:3px;border:1px solid transparent;background:none}
+#steps button[aria-pressed=true],#steps button:hover{border-color:var(--gold)}
+#steps img{aspect-ratio:1}
+#stage{display:block;font:21px var(--serif);margin-top:4px}
+.compass{align-items:start;justify-content:space-between;gap:3%;padding:14px 0 5vw}
+.compass a{width:18%;display:grid;gap:16px;text-align:center;font:clamp(16px,1.7vw,26px) var(--serif)}
+.compass img{border-radius:50%;width:100%;aspect-ratio:1;outline:1px solid #635238;outline-offset:5px}
+.compass a:hover img{outline-color:var(--gold)}
+.craneStudy{grid-template-columns:1fr 1.25fr}
+.craneStudy+.branch{margin-top:0}
+@media(max-width:850px){
+ .compass{flex-wrap:wrap;justify-content:center;gap:30px 6%;padding:12px 0 44px}
+ .compass a{width:28%;font-size:16px}
+ .legend small{font-size:10px}
+ #stage{font-size:17px}
+ #steps{gap:3px}
+ #steps button{width:clamp(39px,5vw,44px)}
+}
+@media(max-width:700px){
+ .craneStudy{grid-template-columns:1fr}
+ #steps button{width:clamp(36px,11.6vw,58px)}
+ .sacred .rule{flex-wrap:wrap}
+ .compass a{font-size:15px}
+}
