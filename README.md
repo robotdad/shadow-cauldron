@@ -150,8 +150,8 @@ the original recipe. Evolve starts from the displayed pixels. Compose lets you
 paint an edit or protection mask, set a rotation center and vary its geometry.
 The green preview shows the base mask. Axis settings override it per cell.
 
-Use Copy image URL, Copy field URL or Copy draft URL to work with an agent on
-Ducasse. Draft links save a snapshot without rendering. See the
+Use **Share → Copy link**, **Copy field URL** or **Copy draft URL** to work with an agent on
+the same installation. Draft links save a snapshot without rendering. See the
 [field API and CLI guide](notes/field-api.md) for exact interaction details.
 
 On December 13, field-d05264d6cc63 varied radial copies and denoise on a painted
@@ -172,7 +172,7 @@ The full-screen button beside the speed starts Drift. Move the pointer or tap on
 
 ### In progress
 
-Open Studio to resume or rename any number of unfinished prompts, image variations, layered prints, drawings, patterns, color studies and incantations. Compose drafts include editable brush and eraser strokes, the pattern and its placement. Edits autosave after a short pause. **Save draft** checkpoints immediately and **Save a copy** starts a separate version. Wait for **Saved to Studio** before closing a tab, especially with a large drawing or an unreliable connection. Resuming a draft never starts a render.
+Open Studio to resume or rename any number of unfinished prompts, image variations, layered prints, drawings, patterns, color studies, Design edits and Motion sequences. Design keeps the instruction, selection and feathering. Motion keeps the ordered sources, title, direction and destination. Compose drafts include editable brush and eraser strokes, the pattern and its placement. Edits autosave after a short pause. **Save draft** checkpoints immediately and **Save a copy** starts a separate version. Wait for **Saved to Studio** before closing a tab, especially with a large drawing or an unreliable connection. Resuming a draft never starts a render.
 
 Drafts are private to the current account and studio, including in shared spaces. Use Studio on another device signed into the same server to pick up a draft. If another session has updated it, use **Save a copy** to preserve both versions. Drafts live under the server library's `runs/fields/work`. Include this folder in backups even when field output uses another disk.
 
@@ -192,13 +192,13 @@ Select a layer and choose **Vary this layer**. For a Construction, pick a figure
 
 ## Palettes and color fields
 
-Open [Palettes](http://127.0.0.1:8191/diffusion-experiments/field-guide/studio.html?palettes) from the studio to try five-color harmonies without a source image. Choose a starting hue or shuffle, then tap a strip to see it on a rosette. Edit individual stops, reverse the order or use the result in an incantation.
+Open [Palettes](http://127.0.0.1:8191/diffusion-experiments/field-guide/studio.html?palettes) from the studio to try five-color harmonies without a source image. Choose a starting hue or shuffle, then tap a strip to see it on a rosette. Edit individual stops or reverse the order.
 
 Choose **Vary colors** on an image or vary a palette from the Print room. The first tile uses the base palette. Seven more vary hue, temperature, saturation or pigment balance. Image maps dark to light pixels through the five stops with 86% tint by default. Geometry uses a fixed pattern. Current print keeps the Print room settings. Tap a tile to inspect or save its colors and choose **Use as base** to start a new comparison from that tile.
 
 **Generate field of 8** saves the whole comparison. **Compare colors** on the saved field reopens the same eight palettes. Switch the surface to see them on another image or geometry. Geometry alone uses the studio's source record for ancestry and branching defaults without including its pixels.
 
-In Constructions, Incantations and the Print room, **Explore palettes** samples the image locally or starts from a color. **Opposite** rotates the strongest sampled hue by 180 degrees. **Contrast along line** in Constructions compares candidate inks against the lightness of the original pixels along the selected path. This estimates contrast before any other ink or transparency is applied.
+In Constructions and the Print room, **Explore palettes** samples the image locally or starts from a color. **Opposite** rotates the strongest sampled hue by 180 degrees. **Contrast along line** in Constructions compares candidate inks against the lightness of the original pixels along the selected path. This estimates contrast before any other ink or transparency is applied.
 
 Star a strip to reuse it in Library. The 32 most recent stars stay in this browser and studio, limited to the current session for hosted accounts. Saved artwork records its applied colors independently.
 
@@ -228,11 +228,9 @@ See [geometry recipes and controls](notes/field-api.md#geometry-fields).
 
 [Between Woods](http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html?run=field-a49724ac05e7) connects a local SDXL geometry study to an OpenAI reference edit and [two local variations](http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html?run=field-bf1a89655061). Select an image and open Creative history to revisit the source, conversation and prompt. See [reference edit registration](notes/field-api.md#bringing-a-reference-edit-into-the-field) for the import procedure.
 
-## Incantations
+## Previously saved recipes
 
-Open [Studio](http://127.0.0.1:8191/) and choose **The Second Sun** to preview tangent circles. Change the ratio, depth or rotation, then use **Make 24 prints** to compare six palettes and four finishes on the CPU. Choose one result to prepare an editable five-image denoise sweep. Only **Generate** submits it to the local SDXL worker. With the seams option enabled, inspect a result in the same browser and choose **Reapply seams** to compare a Screen layer with the generated image.
-
-**Use in incantation** starts with an inspected source or construction. **Geometry only** keeps the source as a settings reference. Other coverage choices blend the source pixels. Try **Vesica piscis** at 1:1 for a lens mask, or **Compass rose** at depth one for a six-circle construction.
+Incantations are on hold. Use **Saved recipes** in Studio if this browser contains saved versions. Existing recipe links still open. For new work, branch from an image or start with Geometry or Print room.
 
 Saved incantations, names and links back to the recipe live in this browser on this origin. Prints and run records live in the local library. **Copy recipe URL** includes the prompt, notes and source reference in plain text. Treat these links as private. They depend on a matching library.
 
@@ -260,7 +258,9 @@ The gear in the top bar opens **Settings**. **Storage** shows the configured des
 
 Use the studio menu to switch between **Personal** and **Shared**. Shared has its own URLs under `/shared/`. Opening both in different tabs is safe. The studio in the URL determines where a prompt, print or branch will land. All members of this one shared studio can see, download and branch from all shared work, including work shared before they joined. Only the creator can cancel or stop a job. All studios use the same serial GPU queue. The queue display only includes fields in the current studio.
 
-In Personal choose **Share field** on a finished field, or **Share image or field** on an image. Review the count and optionally write a prompt. Each share creates an independent field containing new PNGs. Private text, earlier fields, masks, workflows, settings and embedded metadata stay out of the copy. Visible text in the image remains visible. The host retains a private origin record. Evolve, Compose, geometry, or print from the shared image. Replay becomes available on new diffusion descendants. Shared descendants include their own prompts, settings and ancestry. There is no automatic sync or recall.
+Use **Share** from the image inspector or clip player. **Save PNG** and **Save MP4** create a file on your device. **Share via device** appears where the browser can send that file to another app. **Copy image** or **Copy frame** places pixels on the clipboard where supported. **Copy link** preserves the existing access permissions.
+
+In Personal choose **Add field to Shared** on a finished field, or **Share → Add image or field to Shared** on an image. Review the count and optionally write a prompt. Each share creates an independent field containing new PNGs. Private text, earlier fields, masks, workflows, settings and embedded metadata stay out of the copy. Visible text in the image remains visible. The host retains a private origin record. Evolve, Compose, geometry, or print from the shared image. Replay becomes available on new diffusion descendants. Shared descendants include their own prompts, settings and ancestry. There is no automatic sync or recall.
 
 ### NAS sign-in on Windows
 
@@ -306,7 +306,9 @@ Shadow Cauldron is available under the [MIT License](LICENSE). See [third-party 
 
 ## Motion
 
-Select a still in a hosted field and choose **Motion**. Describe a visible action. Use one image for an open ending or add up to four more guiding stills from your current studio. Reorder them with the arrows. The silent clip is 57 frames at 24 fps. LTX takes a square center crop. Shared inputs default to personal output. Choosing Shared publishes the prompt too. Use Share clip from a personal result to share only the video and opening still.
+Choose **Motion** in the main navigation or from a hosted field. Select a starting image. Describe a visible action. Use one image for an open ending or add up to four more guiding stills from your current studio. Reorder them with the arrows. **Preview order** cycles through the guides without starting a render. The silent clip is 57 frames at 24 fps. LTX takes a square center crop. Shared inputs default to personal output. Choosing Shared publishes the prompt too. Use **Share → Add to Shared** from a personal clip to share the video and opening still with the prompt kept private.
+
+Pause a clip and choose **Edit frame** or **Use frame as guide** to save a still in your personal studio and open it in Design or Motion. Choose **Edit guides** when the original sequence is available. **Make another take** starts fresh from the opening still.
 
 ## Compare motion
 
@@ -314,9 +316,11 @@ Open a completed single-axis Compose field of 2–16 frames in a personal hosted
 
 ## Design with local models
 
-Open a hosted still and choose **Design**. Type an instruction and choose **Apply edit**. Use Brush, Box, Lasso or Wand to limit the change. Erase, Invert, Undo and Clear refine the selection. A blank selection means the whole picture. Ideogram proposes an edit from your text and the original. Identify the subject in the text. The worker blends the proposal inside your selection, saves a revision through Image Design and returns it to My studio. The result reopens for another edit. Compare with previous and Reuse selection work across revisions.
+Choose **Design** from the navigation or open it from a hosted still. Type an instruction and choose **Apply edit**. Use Brush, Box, Lasso, Wand or Geometry to limit the change. Erase, Invert, Undo and Clear refine the selection. A blank selection means the whole picture. Ideogram proposes an edit from your text and the original. Identify the subject in the text. The worker blends the proposal inside your selection, saves a revision through Image Design and returns it to My studio. The result reopens for another edit. Compare with previous and Reuse selection work across revisions.
 
 The model sees the full picture. Adding a subject to a small, empty area can miss the selection. No external agent, cloud provider, PNG transfer by hand or API key is needed. See [the field API](notes/field-api.md#local-design) for worker setup.
+
+From Geometry, Print room or Constructions, **Open in…** saves a rendered still for Design or Motion. Print room can render the visible composite or the base with a selected layer. Return to the original draft to keep editing its layers.
 
 ## Optional Image Design exchange
 
