@@ -1,4 +1,4 @@
-"""Outbound-only SDXL worker. One whole field per lease, one Comfy prompt at a time."""
+"""Outbound-only SDXL and optional Ideogram worker. One field per lease."""
 import argparse
 import base64
 import hashlib
@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 import field_worker as fw
 from field_spec import cells, prompt_source, MODEL
-from render_pool import DIGEST, digest, require
+from render_pool import DIGEST, EDIT_REVISION, EDIT_LIMIT, digest, require
 from storage import FIELD_ID, FieldStorage
 from sweep import api, save_json, sha256
 
@@ -33,6 +33,8 @@ class Client:
         self.address=str(ip_address(address)) if address else None
         self.home=Path(config["state"]).expanduser().resolve()
         self.home.mkdir(mode=0o700,parents=True,exist_ok=True)
+        root=config.get("ideogram") or os.environ.get("SHADOW_IDEOGRAM_HOME")
+        self.edits=Path(root).expanduser().resolve() if root else None
         self.owned=False
         self.idle=time.monotonic()
         self.lab=False
@@ -66,7 +68,17 @@ class Client:
             conn.close()
 
     def poll(self,**claim):
-        return self.request("poll",protocol=1,depth=self.depth,state=self.state,
+        options={}
+        if self.edits and (self.edits/"hosted-render.py").is_file():
+            options["ideogram"]=EDIT_REVISION
+            if not claim and self.state=="standby":
+                try:
+                    probe=subprocess.check_output(["/usr/bin/python3","guard.py","probe"],cwd=self.edits,
+                                                  stderr=subprocess.DEVNULL,timeout=8,text=True)
+                    options["editGiB"]=float(probe.strip().split()[-1])
+                except (OSError,ValueError,IndexError,subprocess.SubprocessError):
+                    pass  # A failed admission probe never enables an edit.
+        return self.request("poll",protocol=1,depth=self.depth,state=self.state,**options,
                             digest=DIGEST,lab=self.lab,**claim)
 
     def admitted(self):
@@ -135,7 +147,10 @@ class Client:
         t=threading.Thread(target=beat,daemon=True)
         t.start()
         try:
-            self.render(j,claim,halted)
+            if j.get("renderer")=="ideogram":
+                self.transform(j,claim,halted)
+            else:
+                self.render(j,claim,halted)
             self.request("finish",**claim)
         except Exception as exc:
             print("Field interrupted",j["id"],type(exc).__name__,flush=True)
@@ -206,15 +221,66 @@ class Client:
                          png=base64.b64encode((path/f"images/{i:03d}.png").read_bytes()).decode(),
                          noise=base64.b64encode(noise.read_bytes()).decode() if noise.exists() else None,
                          receipt=receipt["prompt_id"])
-            for retry in range(4):
-                try:
-                    require(self.request("image",**payload)["accepted"]==i)
-                    break
-                except OSError:
-                    if retry==3:
-                        raise
-                    time.sleep(2**retry)
-            print("Delivered",j["id"],i,flush=True)
+            self.deliver(payload)
+
+    def deliver(self,payload):
+        for retry in range(4):
+            try:
+                require(self.request("image",**payload)["accepted"]==payload["index"])
+                break
+            except OSError:
+                if retry==3:
+                    raise
+                time.sleep(2**retry)
+        print("Delivered",payload["id"],payload["index"],flush=True)
+
+    def transform(self,j,claim,halted):
+        jobs=j["edits"]
+        keys=[f"edit{i}" for i in range(len(jobs))]
+        require(self.edits and self.state=="standby" and 1<=len(keys)<=EDIT_LIMIT and list(jobs)==keys)
+        require(set(j["inputs"]) in ({"source"},{"source","reference"}))
+        for i,key in enumerate(keys):
+            cell=jobs[key]
+            refs=cell["references"]
+            require(refs[0]=="source.png" or (i>0 and refs[0]==keys[i-1]+".png"))
+            require(refs[1:]==(["reference.png"] if "reference" in j["inputs"] else []))
+            require(type(cell["seed"])==int and 0<=cell["seed"]<2**32 and
+                    isinstance(cell["caption"],str) and 1<=len(cell["caption"])<=1200)
+        path=self.edits/"series"/claim["attempt"]
+        out=path/"work"
+        path.mkdir(parents=True,mode=0o700)
+        out.mkdir()
+        for name,data in j["inputs"].items():
+            raw=base64.b64decode(data["png"],validate=True)
+            require(digest(raw)==data["hash"])
+            (out/(name+".png")).write_bytes(raw)
+        save_json(path/"jobs.json",jobs)
+        save_json(path/"lease.json",claim)
+        for name in ("guard.py","venv","weights","versions.txt","verified.txt"):
+            (path/name).symlink_to(self.edits/name)
+        (path/"render.py").symlink_to(self.edits/"hosted-render.py")
+        # Run the operator's guarded transient unit inside this private batch.
+        launch=(self.edits/"launch.sh").read_text().splitlines()
+        (path/"launch.sh").write_text("\n".join(line for line in launch if not line.startswith("cd "))+"\n")
+        if halted.is_set():
+            return
+        subprocess.run(["bash","launch.sh",*keys],cwd=path,check=True,timeout=30)
+        try:
+            for i,key in enumerate(keys):
+                receipt=out/(key+".json")
+                while not receipt.exists():
+                    if halted.is_set():
+                        return
+                    unit=subprocess.run(["systemctl","--user","show","ideo46.service",
+                                         "-p","WorkingDirectory","--value"],capture_output=True,text=True,timeout=10)
+                    if unit.stdout.strip()!=str(path) and not receipt.exists():
+                        raise RuntimeError("Guarded batch ended early")
+                    time.sleep(2)
+                raw=(out/(key+".png")).read_bytes()
+                self.deliver(dict(**claim,index=i,hash=digest(raw),png=base64.b64encode(raw).decode(),
+                                  receipt=json.loads(receipt.read_bytes())))
+        finally:
+            (path/"STOP").touch()
 
 
 def main():

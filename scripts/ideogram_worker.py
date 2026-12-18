@@ -1,132 +1,16 @@
 """Optional workstation renderer. A trusted operator adapter handles machine access."""
 import argparse
-from datetime import datetime, timezone
 import json
 from pathlib import Path
-import secrets
-import shutil
 import subprocess
 import sys
 import time
 import traceback
-import uuid
 
-from PIL import Image
+from render_pool import submit, stage, append_image
 
 import field_queue as queue
 from storage import STORE
-from sweep import save_json, sha256
-
-MODEL = "Ideogram 4.6 dev"
-LIMIT = 8
-
-
-def submit(store, studio, source, request, preview, remember):
-    allowed = {"mode", "url", "file", "hash", "instructions", "sequence", "copies", "seed", "reference", "name"}
-    if set(request) - allowed or ("url" in request and ("file" in request or "hash" in request)):
-        raise ValueError("Unexpected transform options.")
-    parent = source(request.get("url", request))
-    ref = source(request["reference"]) if "reference" in request else None
-    if not parent or ("reference" in request and (not ref or ref["file"] == parent["file"])):
-        raise ValueError("Choose a source and, optionally, a different reference image.")
-    lines = request.get("instructions")
-    copies = request.get("copies", 1)
-    sequence = request.get("sequence", False)
-    if (not isinstance(lines, list) or not 1 <= len(lines) <= LIMIT or
-            any(not isinstance(s, str) or not 1 <= len(s.strip()) <= 1200 for s in lines)):
-        raise ValueError("Describe 1 to 8 edits, each up to 1200 characters.")
-    if (type(sequence) is not bool or type(copies) is not int or not 1 <= copies <= LIMIT or
-            (copies > 1 and (len(lines) != 1 or sequence))):
-        raise ValueError("Use copies with one independent instruction only.")
-    seed = request.get("seed")
-    if seed is not None and (type(seed) is not int or not 0 <= seed <= 2**32 - LIMIT):
-        raise ValueError("Choose a non-negative 32-bit seed with room for 8 variations.")
-    name = request.get("name", lines[0].strip()[:60])
-    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
-        raise ValueError("Use a name of up to 100 characters.")
-    lines = [s.strip() for s in lines] * copies
-    plan = dict(parent=parent["file"], hash=parent["hash"], model=MODEL, count=len(lines),
-                instructions=lines, sequence=sequence, reference=ref and ref["file"], seed=seed)
-    if preview:
-        return plan
-    seed = secrets.randbelow(2**31) if seed is None else seed
-    defaults = parent.get("branchDefaults", parent["params"])
-    base = {k: defaults[k] for k in ("seed", "steps", "cfg", "scheduler", "sampler_name")}
-    key = "field-" + uuid.uuid4().hex[:12]
-    now = datetime.now(timezone.utc).isoformat()
-    story = dict(title=name.strip(), provider=MODEL, date=now[:10], request=lines[0],
-                 decision="Each edit uses the previous result." if sequence else "Each edit starts from the original image.",
-                 editPrompt="\n".join(lines), branchPrompt=parent.get("prompt", ""))
-    values = [str(i+1)+" · "+line[:60] for i, line in enumerate(lines)]
-    job = dict(**studio.stamp(), id=key, renderer="ideogram", mode="import", story=story,
-               axis="edit", values=values, rowAxis=None, rowValues=[], parent=parent["file"],
-               parentHash=parent["hash"], parentRun=parent["k"], created=now, status="queued",
-               displayName=name.strip(), images=[], instructions=lines, sequence=sequence,
-               reference=ref and dict(file=ref["file"], hash=ref["hash"]), branchDefaults=base,
-               seeds=[seed+i if copies > 1 else seed for i in range(len(lines))])
-    folder = store.create(key)
-    for part in ("images", "metadata", "inputs"):
-        (folder / part).mkdir()
-    for image, filename in [(parent,"source.png"),(ref,"reference.png")]:
-        if image:
-            target = folder / "inputs" / filename
-            shutil.copyfile(store.media(image["file"]), target)
-            if sha256(target) != image["hash"]:
-                raise ValueError("The input changed. Reload the field.")
-    with queue.exclusive(store):
-        queue.persist(store, job)
-        (queue.spool(store)/(key+".ideogram")).touch()
-    remember(job)
-    return dict(id=key, url=studio.origin+"/diffusion-experiments/field-guide/field.html?run="+key)
-
-
-def stage(folder, job):
-    cells = {}
-    for i, line in enumerate(job["instructions"]):
-        refs = [f"edit{i-1}.png" if job["sequence"] and i else "source.png"]
-        if job["reference"]:
-            refs.append("reference.png")
-        cells[f"edit{i}"] = dict(seed=job["seeds"][i], references=refs, caption=line)
-    save_json(folder / "jobs.json", cells)
-    return cells
-
-
-def append_image(store, job, folder, cells):
-    i = len(job["images"])
-    key = f"edit{i}"
-    png = folder / (key + ".png")
-    receipt = json.loads((folder / (key + ".json")).read_bytes())
-    if (receipt["job"] != cells[key] or receipt["sha256"] != sha256(png) or
-            receipt["sources"] != [sha256(folder / f) for f in cells[key]["references"]]):
-        raise ValueError("Render receipt mismatch")
-    source, digest = job["parent"], job["parentHash"]
-    if i and job["sequence"]:
-        prior = job["images"][-1]
-        source, digest = prior["file"], prior["hash"]
-    if receipt["sources"][0] != digest:
-        raise ValueError("Edit parent mismatch")
-    path = store.folder(job["id"])
-    prefix = "../runs/fields/" + job["id"]
-    filename = f"{i:03}"
-    dst = path / "images" / (filename+".png")
-    with Image.open(png) as im:
-        if im.format != "PNG" or im.width*im.height > 4096*4096:
-            raise ValueError("Invalid edit output")
-        width, height = im.size
-        im.thumbnail((320,320))
-        im.convert("RGB").save(dst.with_suffix(".jpg"),quality=94)
-    shutil.copyfile(png, dst)
-    step = dict(title=job["values"][i], instruction=job["instructions"][i], source=source, sourceHash=digest)
-    entry = dict(k=job["id"], file=f"{prefix}/images/{filename}.png", thumb=f"{prefix}/images/{filename}.jpg",
-                 meta=f"{prefix}/metadata/{filename}.json", hash=receipt["sha256"], model=MODEL,
-                 prompt=job["story"]["branchPrompt"] or step["instruction"], imported=True, editStep=step,
-                 branchDefaults=job["branchDefaults"], params=dict(width=width,height=height,seed=receipt["seed"],steps=12))
-    if job["reference"]:
-        entry["aux"] = prefix+"/inputs/reference.png"
-    receipt.update(source=source, source_sha256=digest)
-    save_json(path / "metadata" / (filename+".json"), dict(receipt=receipt,story=job["story"],asset=entry,
-              originalRef=f"{prefix}/inputs/{key}.png"))
-    queue.record(store,job["id"],image=entry)
 
 
 def process(store, adapter, job):

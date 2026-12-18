@@ -90,6 +90,34 @@ def run(root):
         client.execute(client.poll())
         assert app.JOBS[k]["status"]=="complete"
         x=app.JOBS[k]["images"][0]
+    import render_pool as edits
+    plan=edits.submit(app.STORE,current.get(),lambda ref:x,
+                      dict(instructions=["Turn to bronze","Add rain"],sequence=True),False,app.remember)
+    k=plan["id"]
+    assert not client.poll() and not pool.handle("b",other)
+    packet=pool.handle("b",dict(other,state="standby",ideogram=edits.EDIT_REVISION,editGiB=100))
+    assert app.transform_available()
+    recipe=packet["recipe"]
+    claim=dict(id=k,attempt=packet["attempt"])
+    source=recipe["inputs"]["source"]
+    assert recipe["edits"]["edit1"]["references"]==["edit0.png"]
+    for i,cell in enumerate(recipe["edits"].values()):
+        receipt=dict(job=cell,seed=cell["seed"],sha256=source["hash"],sources=["wrong"],
+                     model="ideogram-ai/Ideogram-4.6-dev",revision=edits.EDIT_REVISION,
+                     preset="V4_6_TURBO_12",snapback=True)
+        payload=dict(op="image",**claim,index=i,receipt=receipt,**source)
+        try:
+            pool.handle("b",payload)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Wrong ancestry accepted")
+        receipt["sources"]=[source["hash"]]
+        assert pool.handle("b",payload)==pool.handle("b",payload)=={"accepted":i}
+    assert pool.handle("b",dict(op="finish",**claim))["status"]=="complete"
+    first,last=app.JOBS[k]["images"]
+    assert last["editStep"]["source"]==first["file"] and current.get().owns(app.JOBS[k])
+    pool.handle("b",other)
     k=app.start(spec)
     packet=client.poll()
     assert packet
@@ -101,7 +129,7 @@ def run(root):
     app.JOBS[k]["_until"]=0
     assert not pool.handle("b",other)
     assert app.JOBS[k]["status"]=="interrupted"
-    print("Worker identity, routing, exclusivity, upload retry, Evolve, Replay, cancellation and loss passed")
+    print("Worker identity, routing, exclusivity, upload retry, Evolve, Replay, Transform, cancellation and loss passed")
 
 
 if __name__=="__main__":

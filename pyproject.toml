@@ -51,6 +51,7 @@ include = [
   "/scripts/field_spec.py",
   "/scripts/field_worker.py",
   "/scripts/ideogram_worker.py",
+  "/scripts/render_pool.py",
   "/scripts/geometry.py",
   "/scripts/host_auth.py",
   "/scripts/hosted_server.py",

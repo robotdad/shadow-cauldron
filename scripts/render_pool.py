@@ -1,4 +1,4 @@
-"""Hosted, pull-only SDXL coordinator. No ComfyUI access or remote shell."""
+"""Hosted, pull-only field coordinator. No ComfyUI access or remote shell."""
 import base64
 import hashlib
 import hmac
@@ -12,7 +12,10 @@ import time
 from PIL import Image
 import field_queue as queue
 from field_spec import MODEL, cells
-from sweep import save_json
+from datetime import datetime, timezone
+import shutil
+import uuid
+from sweep import save_json, sha256
 
 DIGEST = "e6bb9ea85bbf7bf6478a7c6d18b71246f22e95d41bcdd80ed40aa212c33cfeff"
 TTL = 120
@@ -27,6 +30,143 @@ def require(ok):
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+EDIT_MODEL = "Ideogram 4.6 dev"
+EDIT_LIMIT = 8
+
+
+def submit(store, studio, source, request, preview, remember):
+    allowed = {"mode", "url", "file", "hash", "instructions", "sequence", "copies", "seed", "reference", "name"}
+    if set(request) - allowed or ("url" in request and ("file" in request or "hash" in request)):
+        raise ValueError("Unexpected transform options.")
+    parent = source(request.get("url", request))
+    ref = source(request["reference"]) if "reference" in request else None
+    if not parent or ("reference" in request and (not ref or ref["file"] == parent["file"])):
+        raise ValueError("Choose a source and, optionally, a different reference image.")
+    lines = request.get("instructions")
+    copies = request.get("copies", 1)
+    sequence = request.get("sequence", False)
+    if (not isinstance(lines, list) or not 1 <= len(lines) <= EDIT_LIMIT or
+            any(not isinstance(s, str) or not 1 <= len(s.strip()) <= 1200 for s in lines)):
+        raise ValueError("Describe 1 to 8 edits, each up to 1200 characters.")
+    if (type(sequence) is not bool or type(copies) is not int or not 1 <= copies <= EDIT_LIMIT or
+            (copies > 1 and (len(lines) != 1 or sequence))):
+        raise ValueError("Use copies with one independent instruction only.")
+    seed = request.get("seed")
+    if seed is not None and (type(seed) is not int or not 0 <= seed <= 2**32 - EDIT_LIMIT):
+        raise ValueError("Choose a non-negative 32-bit seed with room for 8 variations.")
+    name = request.get("name", lines[0].strip()[:60])
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
+        raise ValueError("Use a name of up to 100 characters.")
+    lines = [s.strip() for s in lines] * copies
+    plan = dict(parent=parent["file"], hash=parent["hash"], model=EDIT_MODEL, count=len(lines),
+                instructions=lines, sequence=sequence, reference=ref and ref["file"], seed=seed)
+    if studio.provider == "host":
+        for image in (parent,ref):
+            if image:
+                path = store.media(image["file"])
+                with Image.open(path) as im:
+                    if (im.format != "PNG" or min(im.size)<256 or max(im.size)>1536 or
+                            path.stat().st_size > 12*1024*1024):
+                        raise ValueError("Choose a PNG with sides between 256 and 1536 pixels, up to 12 MB.")
+    if preview:
+        return plan
+    seed = secrets.randbelow(2**31) if seed is None else seed
+    defaults = parent.get("branchDefaults", parent["params"])
+    base = {k: defaults[k] for k in ("seed", "steps", "cfg", "scheduler", "sampler_name")}
+    key = "field-" + uuid.uuid4().hex[:12]
+    now = datetime.now(timezone.utc).isoformat()
+    story = dict(title=name.strip(), provider=EDIT_MODEL, date=now[:10], request=lines[0],
+                 decision="Each edit uses the previous result." if sequence else "Each edit starts from the original image.",
+                 editPrompt="\n".join(lines), branchPrompt=parent.get("prompt", ""))
+    values = [str(i+1)+" · "+line[:60] for i, line in enumerate(lines)]
+    job = dict(**studio.stamp(), id=key, renderer="ideogram", mode="import", story=story,
+               axis="edit", values=values, rowAxis=None, rowValues=[], parent=parent["file"],
+               parentHash=parent["hash"], parentRun=parent["k"], created=now, status="queued",
+               displayName=name.strip(), images=[], instructions=lines, sequence=sequence,
+               reference=ref and dict(file=ref["file"], hash=ref["hash"]), branchDefaults=base,
+               seeds=[seed+i if copies > 1 else seed for i in range(len(lines))])
+    folder = store.create(key)
+    for part in ("images", "metadata", "inputs"):
+        (folder / part).mkdir()
+    for image, filename in [(parent,"source.png"),(ref,"reference.png")]:
+        if image:
+            target = folder / "inputs" / filename
+            shutil.copyfile(store.media(image["file"]), target)
+            if sha256(target) != image["hash"]:
+                raise ValueError("The input changed. Reload the field.")
+    with queue.exclusive(store):
+        queue.persist(store, job)
+        if studio.provider != "host":
+            (queue.spool(store)/(key+".ideogram")).touch()
+    remember(job)
+    return dict(id=key, url=studio.origin+"/diffusion-experiments/field-guide/field.html?run="+key)
+
+
+def stage(folder, job):
+    cells = {}
+    for i, line in enumerate(job["instructions"]):
+        refs = [f"edit{i-1}.png" if job["sequence"] and i else "source.png"]
+        if job["reference"]:
+            refs.append("reference.png")
+        cells[f"edit{i}"] = dict(seed=job["seeds"][i], references=refs, caption=line)
+    save_json(folder / "jobs.json", cells)
+    return cells
+
+
+def append_image(store, job, folder, cells):
+    i = len(job["images"])
+    key = f"edit{i}"
+    png = folder / (key + ".png")
+    receipt = json.loads((folder / (key + ".json")).read_bytes())
+    if (receipt["job"] != cells[key] or receipt["sha256"] != sha256(png) or
+            receipt["sources"] != [sha256(folder / f) for f in cells[key]["references"]]):
+        raise ValueError("Render receipt mismatch")
+    source, digest = job["parent"], job["parentHash"]
+    if i and job["sequence"]:
+        prior = job["images"][-1]
+        source, digest = prior["file"], prior["hash"]
+    if receipt["sources"][0] != digest:
+        raise ValueError("Edit parent mismatch")
+    path = store.folder(job["id"])
+    prefix = "../runs/fields/" + job["id"]
+    filename = f"{i:03}"
+    dst = path / "images" / (filename+".png")
+    with Image.open(png) as im:
+        if im.format != "PNG" or im.width*im.height > 4096*4096:
+            raise ValueError("Invalid edit output")
+        width, height = im.size
+        im.thumbnail((320,320))
+        im.convert("RGB").save(dst.with_suffix(".jpg"),quality=94)
+    shutil.copyfile(png, dst)
+    step = dict(title=job["values"][i], instruction=job["instructions"][i], source=source, sourceHash=digest)
+    entry = dict(k=job["id"], file=f"{prefix}/images/{filename}.png", thumb=f"{prefix}/images/{filename}.jpg",
+                 meta=f"{prefix}/metadata/{filename}.json", hash=receipt["sha256"], model=EDIT_MODEL,
+                 prompt=job["story"]["branchPrompt"] or step["instruction"], imported=True, editStep=step,
+                 branchDefaults=job["branchDefaults"], params=dict(width=width,height=height,seed=receipt["seed"],steps=12))
+    if job["reference"]:
+        entry["aux"] = prefix+"/inputs/reference.png"
+    receipt.update(source=source, source_sha256=digest)
+    save_json(path / "metadata" / (filename+".json"), dict(receipt=receipt,story=job["story"],asset=entry,
+              originalRef=f"{prefix}/inputs/{key}.png"))
+    if job.get("worker"):
+        entry["worker"] = job["worker"]
+    return queue.record(store,job["id"],image=entry)
+
+
+EDIT_REVISION = "3293483fef40536b15b2edbb9696ecb870432493"
+
+
+def edit_recipe(path, job):
+    inputs = path / "inputs"
+    data = dict(id=job["id"], renderer="ideogram", edits=stage(inputs, job), inputs={})
+    for label, expected in [("source",job["parentHash"]),("reference",(job["reference"] or {}).get("hash"))]:
+        if expected:
+            raw = (inputs / (label+".png")).read_bytes()
+            require(digest(raw)==expected)
+            data["inputs"][label] = dict(hash=expected, png=base64.b64encode(raw).decode())
+    return data
 
 
 class Pool:
@@ -65,16 +205,22 @@ class Pool:
                 state = "offline" if not online else "rendering" if job else w["state"]
                 row = dict(name=name, state=state)
                 if detailed:
-                    row.update(seen=w.get("seen"), model=MODEL if w.get("digest")==DIGEST else None,
+                    row.update(ideogram=online and w.get("ideogram",False), seen=w.get("seen"), model=MODEL if w.get("digest")==DIGEST else None,
                                geometry=w.get("lab",False), seconds=self.samples.get(name),
                                queue=w.get("depth"), job=job["id"] if job else None)
                 result.append(row)
-            return dict(configured=bool(self.config), online=any(w["state"] in
+            available = any(w["ideogram"] and time.time()-w["seen"]<35 for w in self.workers.values())
+            return dict(ideogram=available, configured=bool(self.config), online=any(w["state"] in
                         ("ready","rendering","standby") for w in result), workers=result)
 
     def pick(self,j):
         need_lab = j["mode"]=="seed" or (j["mode"]=="replay" and j.get("requiresLab"))
         busy = {row["worker"] for row in self.jobs()}
+        if j.get("renderer")=="ideogram":
+            candidates = [(w["headroom"],n) for n,w in self.workers.items() if n not in busy
+                          and time.time()-w["seen"]<35 and w["ideogram"] and w["headroom"]>0
+                          and w["state"]=="standby" and not w["depth"]]
+            return max(candidates)[1] if candidates else None
         eligible = [(self.samples.get(n,20) + (45 if w["state"]=="standby" else 0),n)
                     for n,w in self.workers.items() if n not in busy
                     and j.get("target","auto") in ("auto",n) and time.time()-w["seen"] < 35
@@ -85,7 +231,10 @@ class Pool:
     def poll(self,name,d):
         require(d.get("protocol")==1 and d["state"] in ("ready","busy","standby","unavailable"))
         require(type(d["depth"])==int and d["depth"]>=0)
+        headroom=d.get("editGiB",0)
+        require(type(headroom) in (int,float) and 0<=headroom<=65536)
         self.workers[name] = dict(seen=time.time(),state=d["state"] if d["digest"]==DIGEST else "unavailable",
+                                  ideogram=d.get("ideogram")==EDIT_REVISION, headroom=headroom,
                                   depth=d["depth"],digest=d["digest"],lab=d.get("lab") is True)
         if d.get("attempt"):
             j=self.app.JOBS.get(d["id"])
@@ -98,17 +247,19 @@ class Pool:
         if any(j["worker"]==name for j in self.jobs()):
             return {}
         for j in sorted((row for row in self.app.JOBS.values() if row["status"]=="queued"
-                         and row.get("mode") in MODES),key=lambda row:row["created"]):
+                         and (row.get("mode") in MODES or row.get("renderer")=="ideogram")),key=lambda row:row["created"]):
             if self.pick(j)!=name:
                 continue
-            if d["state"]=="standby":
+            if d["state"]=="standby" and j.get("renderer")!="ideogram":
                 return {"wake":True}
             path=self.store.folder(j["id"])
             recipe={key:j[key] for key in ("id","mode","values","axis","rowValues","rowAxis",
                     "prompt","negative","base","mix","plate","denoise","parentHash","geometry") if key in j}
             if j["mode"]=="compose":
                 recipe["mask"]=json.loads((path/"inputs/paint.json").read_text(encoding="utf8"))
-            if j["parent"]:
+            if j.get("renderer")=="ideogram":
+                recipe=edit_recipe(path,j)
+            elif j["parent"]:
                 x=self.app.FILES[j["parent"]]
                 require(x["hash"]==j["parentHash"])
                 raw=self.store.media(x["file"]).read_bytes()
@@ -134,6 +285,19 @@ class Pool:
         require(i<len(changes))
         raw=base64.b64decode(d["png"],validate=True)
         require(digest(raw)==d["hash"])
+        if j.get("renderer")=="ideogram":
+            folder=self.store.folder(j["id"])/"inputs"
+            receipt=d["receipt"]
+            require(receipt["revision"]==EDIT_REVISION and receipt["seed"]==j["seeds"][i]
+                    and receipt["model"]=="ideogram-ai/Ideogram-4.6-dev"
+                    and receipt["preset"]=="V4_6_TURBO_12" and receipt["snapback"] is True)
+            with Image.open(io.BytesIO(raw)) as img, Image.open(folder/"source.png") as src:
+                require(img.format=="PNG" and img.size==src.size)
+                img.load()
+            (folder/f"edit{i}.png").write_bytes(raw)
+            save_json(folder/f"edit{i}.json",receipt)
+            self.app.remember(append_image(self.store,j,folder,stage(folder,j)))
+            return {"accepted":i}
         with Image.open(io.BytesIO(raw)) as img:
             require(img.format=="PNG" and img.size==(768,768))
             img.load()

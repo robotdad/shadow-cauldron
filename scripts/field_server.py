@@ -293,7 +293,9 @@ def spec(d):
 
 def transform_available():
     sc=current.get()
-    return (sc.operator and sc.area=="owner" and not sc.readonly and RENDER is None
+    if RENDER is not None:
+        return sc.provider=="host" and not sc.shared and not sc.readonly and RENDER.status()["ideogram"]
+    return (sc.operator and sc.area=="owner" and not sc.readonly
             and queue.online(STORE,"ideogram"))
 
 
@@ -751,7 +753,7 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path in ("/api/start","/api/plan") and d.get("mode")=="transform":
                 if not transform_available():
                     raise ValueError("Ideogram is unavailable in this studio.")
-                from ideogram_worker import submit
+                from render_pool import submit
                 with LOCK:
                     def source(ref):
                         if isinstance(ref,str):
@@ -793,8 +795,9 @@ class Handler(SimpleHTTPRequestHandler):
                 if route=="/api/worker" and "detail" in parse_qs(urlsplit(self.path).query):
                     if not admin:
                         return self.reply({"error":"Admin access required"},403)
-                    return self.reply(RENDER.status(True))
-                return self.reply(RENDER.status())
+                state=RENDER.status(admin and "detail" in parse_qs(urlsplit(self.path).query))
+                state["ideogram"]=state["ideogram"] and sc.provider=="host" and not sc.readonly and not sc.shared
+                return self.reply(state)
             state=dict(ideogram=transform_available(),online=queue.online(STORE),configured=(queue.spool(STORE)/"configured").is_file())
             if sc.operator:
                 with LOCK:
