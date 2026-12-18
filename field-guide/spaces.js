@@ -214,9 +214,10 @@ async function openWork(id){
  const entry=await workAPI('open',{id})
  if(entry.binned)throw Error('Restore this study first.')
  sessionStorage.setItem(workKey+id,JSON.stringify(entry))
- const pages={drawing:'construction',recipe:'studio',print:'print',patterns:'geometry',colors:'studio',variations:'field',prompt:'studio'}
+ const pages={design:'field',motion:'field',drawing:'construction',recipe:'studio',print:'print',patterns:'geometry',colors:'studio',variations:'field',prompt:'studio'}
  const args=new URLSearchParams(entry.state.search||'')
  if(entry.file)args.set('image',entry.file)
+ if(['motion','design'].includes(entry.tool))args.set('workspace',entry.tool)
  if(entry.tool==='recipe')args.set('editWork','1')
  if(entry.tool==='prompt')args.set('new','1')
  args.set('work',id)
@@ -303,6 +304,39 @@ function decorateIcon(button,kind,label){
 }
 function iconButton(kind,label,fn){
  return decorateIcon(workButton('',fn),kind,label)
+}
+function handoffButtons(anchor,render,layerName){
+ if(parent!==window||space.readonly||!anchor)return
+ const b=workButton('Open in…',()=>{
+  const panel=studioDialog('Save a copy and continue')
+  const note=document.createElement('p')
+  note.textContent=(space.shared?'This copy goes to Shared. ':'')+'Save the visible work as a still image. Your editable original stays here.'
+  panel.append(note)
+  const select=document.createElement('select')
+  select.setAttribute('aria-label','What to render')
+  select.add(new Option('Visible composite','all'))
+  if(layerName?.()){
+   select.add(new Option('Base + '+layerName(),'one'))
+   panel.append(select)
+  }
+  for(const tool of ['design','motion']){
+   const go=workButton(tool==='motion'?'Motion':'Design',async()=>{
+    for(const button of panel.querySelectorAll('button'))button.disabled=true
+    try{
+     const result=await render(select.value)
+     const url=new URL(result.url,location.href)
+     url.searchParams.set('workspace',tool)
+     location.assign(url.href)
+    }catch(e){
+     for(const button of panel.querySelectorAll('button'))button.disabled=false
+     note.textContent=e.message
+    }
+   })
+   panel.append(go)
+  }
+  panel.showModal()
+ })
+ anchor.after(b)
 }
 function studioDialog(title){
  const panel=document.createElement('dialog')

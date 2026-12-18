@@ -340,6 +340,7 @@ async function openDrawing(){
   if(!ref.construction){index=job.index;$('axis').value=job.axis}
  }
  if(!printPicker){
+  handoffButtons($('create'),()=>post('print',{action:'save',file:source.file,hash:source.hash,layers:[{kind:'construction',figures:layers}]}))
   if(draft){index=draft.index;$('axis').value=draft.axis}
   else if(link.searchParams.has('resume'))throw Error('This drawing is no longer in this tab. Return to the source image to start again.')
  }

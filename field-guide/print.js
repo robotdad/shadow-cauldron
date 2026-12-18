@@ -448,6 +448,12 @@ async function init(){
  lab=Palettes.mount({root:$('paletteLab'),image:()=>x,presets:config.palettes,apply:setColors})
  for(const name of [...config.axes.palette,'Custom'])$('palette').add(new Option(name,name))
  $('studyTools').hidden=$('printEditor').hidden=false
+ handoffButtons($('save'),async mode=>{
+  if(!stack.length)throw Error('Add a layer to save a print first.')
+  const layers=mode==='one'?[layer()]:stack
+  if(!layers[0])throw Error('Choose a layer first.')
+  return print('save',layers)
+ },()=>layer()?layerName(layer()):'')
  refresh()
  if(study?.variation){
   figure=study.figure||0

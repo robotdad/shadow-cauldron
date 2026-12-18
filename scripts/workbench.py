@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from storage import FIELD_ID
 from field_queue import ACTIVE, read, persist
 
-TOOLS = {"prompt","variations","print","drawing","recipe","patterns","colors"}
+TOOLS = {"motion","design","prompt","variations","print","drawing","recipe","patterns","colors"}
 
 
 def now():

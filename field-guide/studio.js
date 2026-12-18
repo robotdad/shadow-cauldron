@@ -48,7 +48,15 @@ async function home(){
  el('recipes').querySelector('h2').hidden=full
  if(full)document.title='Incantations · Shadow Cauldron'
  const saved=library()
- const recipes=[...saved,...presets]
+ el('recipes').hidden=!full
+ if(!full){
+  if(saved.length){
+   const libraryLink=node('a','','Saved recipes')
+   libraryLink.href='?library';el('startHere').append(libraryLink)
+  }
+  el('ledger').classList.add('recentOnly')
+ }
+ const recipes=full?[...saved,...presets]:[]
  for(const [i,r] of recipes.slice(0,full?undefined:3).entries()){
   const a=node('a','','spell'),g=r.settings.plate
   a.href=url('studio',{recipe:JSON.stringify(r)})

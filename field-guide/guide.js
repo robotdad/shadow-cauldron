@@ -91,11 +91,11 @@ lesson('fields','In the studio','Fields & branches',
  'Mixed fields draws from different experiments. Play field steps through a generated field in creation order. Drift fades in one image at a time within your filters. Remix changes the selection without pausing. Use Back to recover a passing image. In full screen, move the pointer or tap to reveal speed and playback controls.',
  'seed transform layers recipes recovery motion design')
 lesson('design','In the studio','Design with local edits',
- 'Open a still and choose Design. Describe what to change and choose Apply edit. Leave the image unmarked to edit everything. For a precise edit, paint with Brush, drag a Box, draw a closed Lasso or tap a connected color with Wand. Erase trims the selection.',
+ 'Open Design and choose a recent or starred image. You can also start from Fields. Describe what to change and choose Apply edit. Leave the image unmarked to edit everything. For a precise edit, paint with Brush, drag a Box, draw a closed Lasso or tap a connected color with Wand. Erase trims the selection.',
  'Name the object in your request. Ideogram sees the full picture. Only the highlighted part of its proposal is kept. Soft edge blends inward. Lower Wand tolerance to select fewer colors. Revisions save to your personal studio, even from Shared. Compare with previous, reuse the selection or continue from an earlier version.',
  'fields transform motion mask')
 lesson('motion','In the studio','Direct motion with LTX',
- 'Open a still on a hosted field and choose Motion. Describe an action and what stays still. Add up to four more guiding images in playback order. Try one image for freedom, or two for a specific ending. For a moving mask, open a personal Compose field with 2–16 images on a single axis. With a connected LTX worker, choose Make motion. Pick a reveal image, press Play to check the moving mask, then describe the motion and generate a comparison.',
+ 'Open Motion and choose a starting still. Use Preview order to check your guides before rendering. Describe an action and what stays still. Add up to four more guiding images in playback order. Try one image for freedom, or two for a specific ending. For a moving mask, open a personal Compose field with 2–16 images on a single axis. With a connected LTX worker, choose Make motion. Pick a reveal image, press Play to check the moving mask, then describe the motion and generate a comparison.',
  'In a mask comparison, the first panel uses the original and reveal image. The middle shows the existing SDXL edits. The last is a silent LTX interpretation guided by the first panel. Step through a frame at a time. Watch a stationary edge for drift. The controls run forward and back, but the model may change the ending.',
  'moving mask mandala transform',['motion'])
 lesson('transform','In the studio','Transform with Ideogram',
@@ -114,9 +114,9 @@ lesson('recovery','In the studio','Keeping your work',
  'In progress holds editable drafts, including brush strokes. Signed-in hosted studios save stars to your account. In Shared, Starred shows everyone’s favorites and who starred each image. Local stars stay in this browser. Collect saves an image and technique notes to a configured Curiosities library.',
  'Wait for Saved to Studio before closing a draft. Save a copy to try a different direction. Restore a discarded field from the recycle bin in Studio.',
  'fields layers')
-lesson('recipes','In the studio','Incantations',
- 'An incantation is a recipe you can apply to different images. It combines a geometric pattern, a way of printing it, and an optional prompt for a new interpretation.',
- 'Change the source while keeping the pattern. Notice how a line that vanishes against a bright sky reappears in shadow. Save incantation keeps the recipe in this browser.',
+lesson('recipes','Image & ink','Printing geometry',
+ 'Keep a pattern fixed while you change its colors. Look at the smallest spaces between lines to judge the contrast.',
+ 'Choose a pattern in Geometry and explore palettes. Use Open in… to save the plate and continue in Design or Motion.',
  'geometry layers color')
 lesson('layers','Image & ink','Printing in layers',
  'The original sits at the bottom. Pigment maps its light and dark areas to a palette. Geometry adds a pattern, Construction adds your own lines, and Finish changes the surface.',

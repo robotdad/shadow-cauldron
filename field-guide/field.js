@@ -370,7 +370,7 @@ function imageTitle(x){
  const j=jobs.get(x.k)
  $('title').textContent=x.editStep?.title||j?.displayName||(j?.mode==='prompt'?'Explore this image':j?pathLabel(j,x):title(x.k))
 }
-function tileHTML(x,n,solo=false){return `<div class="tile"><button aria-label="Inspect ${title(x.k).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${solo?x.file:x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button data-star title="${starHint(!!saved[x.file])}" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
+function tileHTML(x,n,solo=false){return `<div class="tile"><button aria-label="Inspect ${title(x.k).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${solo?x.file:x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button title="Edit, animate or share" aria-label="Image actions" onclick="imageActions(${n})">…</button><button data-star title="${starHint(!!saved[x.file])}" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
 function render(){
  trail()
  $('olderPicks').hidden=page!=='saved'||!Object.keys(oldStars).length

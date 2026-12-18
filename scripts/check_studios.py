@@ -61,6 +61,15 @@ def verify():
                 return app.JOBS[key]["images"][0]
             private=branch("alice",seed)
             a=asset(private)
+            for tool, state in [("design", dict(mask="sample", prompt="Dye the silk")),
+                                ("motion", dict(frames=[a["file"]], prompt="Lift the silk"))]:
+                draft_id = ("d" if tool == "design" else "a") * 32
+                call("alice", "/api/work", dict(action="save", id=draft_id, version=0,
+                     title=tool, file=a["file"], tool=tool, state=state))
+                request = dict(action="open", id=draft_id)
+                assert call("alice", "/api/work", request)["state"] == state
+                call("bob", "/api/work", request, 400)
+                call("alice", "/shared/api/work", request, 400)
             assert not call("bob","/api/fields")
             ref=dict(file=a["file"],hash=a["hash"])
             for k in ("file","meta","thumb"):

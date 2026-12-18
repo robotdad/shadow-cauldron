@@ -455,7 +455,8 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
 }
 
 .sc .studio-toggle,.sc #offer{background:#172623;color:#a4d8c1;border:1px solid #46665a;border-radius:6px;font:14px system-ui;cursor:pointer;padding:9px 12px;white-space:nowrap}
-.sc #offer{width:100%;margin-top:12px}
+.sc #detail .predella #offer{width:auto;margin:0 4px;padding:5px 8px;font:14px system-ui}
+.sc #detail .predella{flex-wrap:wrap}
 .sc dialog.space-dialog{box-sizing:border-box;width:min(440px,94vw);height:auto;max-height:90dvh;overflow:auto;padding:26px;background:#181c1b;color:#f5ead6;border:1px solid #545348;border-radius:14px;box-shadow:0 24px 90px #000a;font:15px/1.5 system-ui}
 .sc dialog.space-dialog::backdrop{background:#040909bd}
 .sc .space-dialog h2{font:30px Georgia;margin:8px 0 18px}
@@ -914,3 +915,41 @@ body.sc-field:has(#field:not([hidden]) #tiles.singleImage)>*{flex-shrink:0}
 .sc .designSpace .designEditor textarea{min-height:66px;height:4.6em}
 .sc .designSpace .selectionTools{gap:4px}
 .sc .designSpace .selectionTools button{padding:6px 9px}
+
+/* Source selection and tools shared by the still and film workspaces. */
+.sc .instrumentSwitch,.sc #recipeLink,.sc #toRecipe,.sc #useColors,.sc #createRecipe,
+.sc #detail .exports,.sc.inWorkspace :is(#fieldBar,#field,#desk,#chosen,#tiles,#olderPicks){display:none!important}
+.sc #ledger.recentOnly{display:block}
+.sc .sc-links{gap:clamp(12px,1.7vw,32px)}
+.sc .workspaceBar,.sc .studioTools{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:12px 0}
+.sc .studioTools{gap:22px;border-bottom:1px solid #454034;padding-bottom:16px}
+.sc .studioTools a,.sc .workspaceBar a{color:var(--brass,#ecc588);text-decoration:none}
+.sc .workspaceBar h2{margin:0 18px 0 0;font:32px Georgia,serif}
+.sc .workspaceBar select{width:auto;max-width:min(300px,100%)}
+.sc .sourceDesk{margin:0 auto;padding:12px 4vw 64px;max-width:1850px}
+.sc .sourceDesk p{font-size:15px;color:#c6c0b2}
+.sc .sourceGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,44%),1fr));gap:9px}
+.sc .sourceGrid>div{position:relative}
+.sc .sourceGrid button:first-child{display:block;border:0;padding:0;width:100%;overflow:hidden;border-radius:5px}
+.sc .sourceGrid img{width:100%;aspect-ratio:1;display:block;object-fit:cover;transition:transform .3s}
+.sc .sourceGrid button:hover img{transform:scale(1.035)}
+.sc .sourcePlay{position:absolute;bottom:8px;left:8px}
+.sc .sendSheet>button:not(:first-child){display:block;width:100%;text-align:left;margin:6px 0}
+.sc .sendSheet>button[hidden]{display:none}
+.sc .workspaceBar [aria-pressed=true]{background:#e2bd82;color:#171711}
+.sc .space-dialog .workActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0;font-size:13px}
+.sc .workspaceBar button,.sc .space-dialog .workActions button{min-height:36px;padding:6px 11px}
+.sc .workspaceBar a{margin-right:auto}
+.sc .tile .tools{flex-wrap:wrap}
+@media(max-width:1080px){
+ .sc .sc-nav{flex-wrap:wrap;height:auto;min-height:62px;gap:10px}
+ .sc .sc-nav .sc-links{display:none}
+ .sc .sc-nav .instrumentSwitch{display:inline-block!important;max-width:140px;width:auto;padding:7px;background:#211f21;color:#ecd2a4;border:1px solid #564939;border-radius:5px}
+}
+@media(max-width:610px){
+ .sc .sc-nav .instrumentSwitch{order:4;max-width:100%;width:100%}
+ .sc .sourceDesk .workspaceBar h2{width:100%}
+ .sc .workspaceBar select{max-width:100%}
+}
+
+.sc .guideStill{display:block;width:100%;max-height:60vh;object-fit:contain}

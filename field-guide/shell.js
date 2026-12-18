@@ -59,9 +59,10 @@
  const logo='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 19h40M6 20a18 18 0 0036 0M10 19l14 24 14-24M10 37L24 9l14 28zM24 3v42M18 9h12"/><circle cx="24" cy="22" r="14"/><circle cx="24" cy="22" r="4"/></svg>'
  const nav=document.createElement('div')
  nav.className='sc-nav'
- const links=[['studio','Studio'],['field','Fields'],['studio.html?library','Incantations'],['geometry','Geometry'],['print','Print room']]
+ const workspace=page==='field'&&new URLSearchParams(location.search).get('workspace')
+ const links=[['studio','Studio'],['field','Fields'],['field.html?workspace=design','Design'],['field.html?workspace=motion','Motion'],['geometry','Geometry'],['print','Print room']]
  const library=page==='studio'&&['library','edit','recipe','resume','editWork'].some(k=>new URLSearchParams(location.search).has(k))
- nav.innerHTML='<a href="studio.html" class="sc-brand" aria-label="Shadow Cauldron home">'+logo+'Shadow Cauldron</a><div class="sc-links">'+links.map(([url,name])=>'<a href="'+(url.includes('?')?url:url+'.html')+'" '+((library?url.includes('?'):page===url)?'aria-current="page"':'')+'>'+name+'</a>').join('')+'</div><div class="sc-end"><span>Local studio</span><a href="index.html" title="Field guide" aria-label="Field guide"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg></a></div>'
+ nav.innerHTML='<a href="studio.html" class="sc-brand" aria-label="Shadow Cauldron home">'+logo+'Shadow Cauldron</a><div class="sc-links">'+links.map(([url,name])=>'<a href="'+(url.includes('?')?url:url+'.html')+'" '+((workspace?url.endsWith('='+workspace):page===url)?'aria-current="page"':'')+'>'+name+'</a>').join('')+'</div><div class="sc-end"><span>Local studio</span><a href="index.html" title="Field guide" aria-label="Field guide"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg></a></div>'
  const book=nav.querySelector('.sc-end a')
  book.title='Browse the full field guide'
  if(page==='index')book.setAttribute('aria-current','page')
@@ -69,18 +70,26 @@
  const marks=[
   '<circle cx="12" cy="12" r="9"/><path d="m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/>',
   '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
-  '<path d="m12 2 9 16H3zM3 6h18l-9 16z"/>',
+  '<path d="M3 21l2-7L17 2l5 5-12 12zM5 14l5 5M14 5l5 5"/>',
+  '<circle cx="12" cy="12" r="9"/><path d="M9 7l8 5-8 5z"/>',
   '<circle cx="8.5" cy="12" r="7"/><circle cx="15.5" cy="12" r="7"/>',
   '<path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/>'
  ]
  nav.querySelectorAll('.sc-links a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35">'+marks[i]+'</svg>'))
+ const switcher=document.createElement('select')
+ switcher.className='instrumentSwitch'
+ switcher.setAttribute('aria-label','Workspace')
+ switcher.add(new Option('Workspaces',''))
+ for(const a of nav.querySelectorAll('.sc-links a'))switcher.add(new Option(a.textContent,a.href,false,a.hasAttribute('aria-current')))
+ switcher.onchange=()=>{if(switcher.value)location.assign(switcher.value)}
+ nav.querySelector('.sc-links').after(switcher)
  document.body.prepend(nav)
  const query=new URLSearchParams(location.search)
  const image=query.get('image')
  const view=page==='studio'?(query.has('palettes')?'colors':library?'recipes':'studio'):page
  const desks={
   studio:['fields','Start with a prompt or open an image to explore variations.'],
-  field:['fields','Open an image to draw, recolor or branch into a new field.'],
+  field:workspace==='motion'?['motion','Choose an opening image, arrange guides and direct the movement.']:workspace==='design'?['design','Choose an image and describe a change to all or part of it.']:['fields','Open an image to draw, recolor or branch into a new field.'],
   recipes:['recipes','An incantation is a reusable recipe for combining a pattern, color and an optional AI interpretation.'],
   colors:['color','Try one palette eight ways, then pick a result to use as your new base.'],
   geometry:['geometry','Choose a pattern to see it up close, layer it on an image or use it as a mask.'],

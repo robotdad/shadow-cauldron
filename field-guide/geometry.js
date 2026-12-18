@@ -87,6 +87,21 @@ function paletteSettings(g){
 }
 async function setupPalettes(){
  const config=await (await studioFetch('/api/print')).json()
+ handoffButtons($('printRoom'),async()=>{
+  // A plate-only print ignores the pixels of its required base.
+  let base=source||(typeof studies!=='undefined'&&studies.seedplates?.[0])
+  if(!base){
+   const res=await studioFetch('/api/fields')
+   base=(await res.json()).find(j=>!j.binned&&j.images.length)?.images[0]
+   if(!base&&typeof studies!=='undefined')base=studies.seedplates?.[0]
+  }
+  if(!base)throw Error('Open Geometry from an image to save a plate.')
+  const settings=painted()?paletteSettings(current):{plate:current,palette:'Custom',colors:['#070707','#444444','#888888','#cccccc','#ffffff'],region:'plate',finish:'flat'}
+  const result=await studioFetch('/api/print',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify({action:'save',file:base.file,hash:base.hash,settings})})
+  const data=await result.json()
+  if(!result.ok)throw Error(data.error)
+  return data
+ })
  if(origin){
   const url=new URL('field.html?'+new URLSearchParams({image:origin}),location.href)
   const result=await studioFetch('/api/resolve',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify({url:url.href})})
@@ -224,7 +239,7 @@ if(printPicker){
  $('where').textContent='Choose this pattern to return to the print. Cancel leaves the layers unchanged.'
 }
 $('printRoom').hidden=parent!==window&&!printPicker
-$('printRoom').textContent=printPicker?'Use in print':q.has('print')?'Return to print':'Print room'
+$('printRoom').textContent=printPicker?(q.has('selection')?'Use as selection':'Use in print'):q.has('print')?'Return to print':'Print room'
 if(!printPicker&&!prior){
  $('printRoom').textContent=origin?'Layer on image':'Layer on an image…'
 }

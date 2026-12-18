@@ -122,7 +122,7 @@ window.onpopstate=()=>{
  const i=view.findIndex(x=>x.file===q.get('image'))
  if(i>=0)inspect(i)
 }
-function directMotion(x){
+function directMotion(x,initial=[x],resume=null){
  const panel=studioDialog('Motion')
  panel.classList.add('directMotion')
  panel.insertAdjacentHTML('beforeend',`
@@ -136,7 +136,7 @@ function directMotion(x){
   <label class="destination">Save to <select><option value="personal">My studio</option><option value="shared">Shared · everyone sees the clip and prompt</option></select></label>
   <p>Silent · 2.4 seconds · 512 × 512 center crop · LTX 2.5</p>
   <p role="status"></p>`)
- const frames=[x],strip=panel.querySelector('.frames'),list=panel.querySelector('.choices')
+ const frames=initial.slice(),strip=panel.querySelector('.frames'),list=panel.querySelector('.choices')
  const picker=panel.querySelector('details'),select=picker.querySelector('select'),message=panel.querySelector('[role=status]')
  panel.querySelector('.destination').hidden=!space.shared
  const thumb=(item,title)=>{
@@ -162,15 +162,47 @@ function directMotion(x){
  for(const j of [...jobs.values()].filter(j=>j.images.length&&!j.binned).sort((a,b)=>b.created.localeCompare(a.created))){
   select.add(new Option(j.displayName||axisTitle(j)+' · '+j.id.slice(-5),j.id))
  }
+ const starters=all.filter(i=>i.starter&&!jobs.has(i.k))
+ if(starters.length)select.add(new Option('Starting patterns','seedplates'))
  select.value=x.k
  select.onchange=()=>{
   list.replaceChildren()
-  jobs.get(select.value)?.images.forEach((item,i)=>{
+  ;(select.value==='seedplates'?starters:jobs.get(select.value)?.images||[]).forEach((item,i)=>{
    const b=action(list,'',()=>{if(frames.length<5)frames.push(item);picker.open=false;draw()})
    b.append(thumb(item,'Add image '+(i+1)))
   })
  }
+ const direction=panel.querySelector('textarea'),nameInput=panel.querySelector('input'),destination=panel.querySelector('.destination select')
+ if(resume){
+  direction.value=resume.state.prompt
+  nameInput.value=resume.state.name||''
+  destination.value=space.shared&&resume.state.destination==='shared'?'shared':'personal'
+ }
  select.onchange();draw()
+ workspaceControls(panel,x,'motion')
+ const preview=action(panel,'Preview order',()=>{
+  const demo=studioDialog('Guide order')
+  const still=new Image()
+  still.className='guideStill'
+  const label=document.createElement('p')
+  demo.append(still,label)
+  let index=0
+  function tick(){
+   still.src=frames[index].file
+   label.textContent='Still '+(index+1)+' of '+frames.length+' · Preview only'
+   index=(index+1)%frames.length
+  }
+  tick()
+  const timer=setInterval(tick,950)
+  demo.addEventListener('close',()=>clearInterval(timer))
+  demo.showModal()
+ })
+ strip.after(preview)
+ const saveDraft=watchWork('motion',panel,()=>({
+  file:frames[0].file,title:nameInput.value||direction.value||'Motion',
+  state:{frames:frames.map(f=>f.file),prompt:direction.value,name:nameInput.value,destination:destination.value}
+ }),resume)
+ panel.addEventListener('close',saveDraft,{once:true})
  const button=action(panel,'Generate motion',async()=>{
   const text=panel.querySelector('textarea'),prompt=text.value.trim()
   if(!prompt){message.textContent='Describe a movement first.';text.focus();return}
@@ -184,27 +216,17 @@ function directMotion(x){
  })
  button.className='primary'
  panel.showModal()
- request('worker').then(w=>{if(!w.keyframes)message.textContent='No compatible LTX worker is connected. Try again when one comes online.'}).catch(()=>{})
+ request('worker').then(w=>{if(!w.keyframes)message.textContent='No compatible LTX worker is connected. You can still prepare a draft.'}).catch(()=>{})
 }
 
 function playMotion(x){
  if(x.comparison)return compareMotion(x)
- const panel=studioDialog(jobs.get(x.k).displayName||'Motion')
+ const panel=studioDialog(jobs.get(x.k)?.displayName||'Motion')
  panel.classList.add('directMotion')
- panel.insertAdjacentHTML('beforeend','<video muted loop playsinline controls aria-label="LTX clip"></video><p></p><a download="motion.mp4">Save clip</a>')
+ panel.insertAdjacentHTML('beforeend','<video muted loop playsinline controls aria-label="LTX clip"></video><p></p>')
  const v=panel.querySelector('video')
  panel.querySelector('p').textContent=x.prompt
- panel.querySelector('a').href=x.clip
- if(!space.shared&&!space.readonly&&jobs.get(x.k).mine){
-  const share=action(panel,'Share clip…',async()=>{
-   if(!confirm('Share the silent video and opening still with everyone? Your prompt stays private.'))return
-   share.disabled=true
-   try{
-    const result=await request('share',{file:x.file,hash:x.hash,clip:true})
-    location.assign('/shared/'+location.pathname.slice(1)+'?run='+result.id+'&watch=1')
-   }catch(e){share.disabled=false;panel.querySelector('p').textContent=e.message}
-  })
- }
+ playerTools(panel,x,v)
  panel.onclose=()=>{v.pause();URL.revokeObjectURL(v.src);panel.remove()}
  panel.showModal()
  fetch(x.clip).then(r=>{if(!r.ok)throw Error();return r.blob()}).then(blob=>{
@@ -234,7 +256,7 @@ function compareMotion(x){
   <p>The moving mask reveals a second image over the original. SDXL redraws the masked area. LTX interprets the exact reveal as a motion guide.</p>
   <blockquote></blockquote><div class="row"><a download="comparison.mp4">Save comparison</a><a download="motion.mp4">Save LTX clip</a></div>`)
  const v=panel.querySelector('video'),links=panel.querySelectorAll('a')
- links[0].href=x.comparison
+ links[0].remove()
  if(x.clip)links[1].href=x.clip
  else links[1].remove()
  panel.querySelector('blockquote').textContent=x.prompt
@@ -248,22 +270,7 @@ function compareMotion(x){
  v.ontimeupdate=v.onseeked=update
  v.onerror=()=>panel.querySelector('output').textContent='Clip unavailable'
  panel.addEventListener('close',()=>{v.pause();v.removeAttribute('src');v.load()})
- if(!space.shared&&!space.readonly&&jobs.get(x.k).mine){
-  action(panel,'Share comparison…',()=>{
-   const confirm=studioDialog('Share comparison?')
-   const note=document.createElement('p')
-   note.textContent='Everyone in Shared can watch and download the three panels and the opening still. The prompt and private source fields stay in your studio.'
-   confirm.append(note)
-   const send=action(confirm,'Share comparison',async()=>{
-    send.disabled=true
-    try{
-     const result=await request('share',{file:x.file,hash:x.hash,comparison:true})
-     location.assign('/shared/'+location.pathname.slice(1)+'?run='+result.id+'&watch=1')
-    }catch(e){send.disabled=false;note.textContent=e.message}
-   })
-   confirm.showModal()
-  })
- }
+ playerTools(panel,x,v,true)
  panel.showModal()
  // A local media URL allows seeking on hosts without HTTP range responses.
  fetch(x.comparison).then(r=>{if(!r.ok)throw Error();return r.blob()}).then(blob=>{
@@ -452,7 +459,7 @@ function trail(){
  }
  const j=jobs.get(exact)
  if(space.shared&&j)el.append('Shared · '+j.author)
- if(exact&&space.user&&!space.shared&&!active(j))action(el,j?.motion?'Share opening still…':'Share field…',()=>offerCopy(exact))
+ if(exact&&space.user&&!space.shared&&!active(j)&&(!j?.motion||j.images.length))action(el,j?.motion?'Share…':'Add field to Shared…',()=>j?.motion?playMotion(j.images[0]):offerCopy(exact))
  if(exact)action(el,'Copy field URL',()=>copyURL(liveURL+'?run='+encodeURIComponent(exact)))
  if(!j){
  const recent=[...jobs.values()].find(j=>!j.binned)
@@ -515,7 +522,7 @@ function liveDesk(){
  if(j.canBin)box.lastElementChild.querySelector('div').append(fieldActions(j))
  }
 }
-function designEditor(panel,x,original){
+function designEditor(panel,x,original,resume){
  const proof=panel.querySelector('.proof')
  const editor=document.createElement('section')
  editor.className='designEditor'
@@ -573,6 +580,31 @@ function designEditor(panel,x,original){
  for(const name of ['Brush','Box','Lasso','Wand','Erase']){
   action(bar,name,()=>choose(name)).setAttribute('aria-pressed','false')
  }
+ action(bar,'Geometry…',()=>{
+  const picker=$('picker'),iframe=$('pickerFrame')
+  const receive=async e=>{
+   if(e.origin!==location.origin||e.source!==iframe.contentWindow||!e.data?.plate||!picker.open)return
+   picker.close()
+   try{
+    const mask=new Image()
+    mask.src=studioPath+'/api/geometry?plate='+encodeURIComponent(JSON.stringify(e.data.plate))
+    await mask.decode()
+    remember()
+    ctx.clearRect(0,0,canvas.width,canvas.height)
+    const size=Math.min(canvas.width,canvas.height)
+    ctx.drawImage(mask,(canvas.width-size)/2,(canvas.height-size)/2,size,size)
+    const layer=snapshot()
+    for(let i=0;i<layer.data.length;i+=4){
+     layer.data[i+3]=layer.data[i];layer.data[i]=255;layer.data[i+1]=182;layer.data[i+2]=51
+    }
+    ctx.putImageData(layer,0,0);update()
+   }catch{status.textContent='Could not load this pattern.'}
+  }
+  window.addEventListener('message',receive)
+  picker.addEventListener('close',()=>window.removeEventListener('message',receive),{once:true})
+  iframe.contentWindow.location.replace('geometry.html?printPicker=1&selection=1')
+  picker.showModal()
+ })
  const undo=action(bar,'Undo',()=>{if(previous.length)ctx.putImageData(previous.pop(),0,0);update()})
  const clear=action(bar,'Clear',()=>{remember();ctx.clearRect(0,0,canvas.width,canvas.height);update()})
  action(bar,'Invert',()=>{
@@ -675,6 +707,28 @@ function designEditor(panel,x,original){
   }catch(e){status.textContent=e.message;submit.disabled=false}
  })
  submit.className='primary'
+ let maskData=resume?.state.mask||''
+ if(resume){
+  text.value=resume.state.prompt||''
+  edge.value=resume.state.edge
+  if(maskData){
+   const prior=new Image()
+   canvas.inert=true;submit.disabled=true
+   prior.onload=()=>{
+    size()
+    if(!ready){original.addEventListener('load',prior.onload,{once:true});return}
+    ctx.drawImage(prior,0,0)
+    canvas.inert=false;submit.disabled=false;update()
+   }
+   prior.onerror=()=>{status.textContent='Cannot restore the saved selection.'}
+   prior.src=maskData
+  }
+ }
+ const stop=watchWork('design',panel,()=>({
+  title:text.value||'Design selection',file:x.file,
+  state:{prompt:text.value,edge:edge.value,mask:canvas.inert?maskData:selected?canvas.toDataURL():''}
+ }),resume)
+ panel.addEventListener('close',stop,{once:true})
  return active=>{editor.hidden=canvas.hidden=!active;if(active)size()}
 }
 let pendingDesign=''
@@ -690,7 +744,7 @@ function openDesignResult(){
  exchangeDesign(x)
 }
 
-function exchangeDesign(x){
+function exchangeDesign(x,resume=null){
  const panel=studioDialog('Design')
  panel.classList.add('designSpace')
  panel.insertAdjacentHTML('beforeend',`
@@ -714,7 +768,8 @@ function exchangeDesign(x){
  const tools=q('.designActions'),caption=q('.caption'),urls=[]
  let selectedFile=null,busy=false
  original.src=x.file
- const editing=space.provider==='host'?designEditor(panel,x,original):null
+ workspaceControls(panel,x,'design')
+ const editing=space.provider==='host'?designEditor(panel,x,original,resume):null
  slider.oninput=()=>{
   preview.style.clipPath='inset(0 0 0 '+slider.value+'%)'
   q('i').style.left=slider.value+'%'
@@ -745,7 +800,11 @@ function exchangeDesign(x){
    if(!editing&&!$('transformEdit').hidden)action(tools,'Describe an edit',()=>{panel.close();openTransform()})
    if(!editing)action(tools,'Paint a mask',()=>{panel.close();branchFrom(cur,'compose')})
   }
-  if(space.provider==='host')action(tools,'Motion',()=>directMotion(item))
+  if(space.provider==='host'){
+   action(tools,'Motion',()=>directMotion(item))
+   if(different)action(tools,'Animate both',()=>directMotion(x,[x,item]))
+   else if(parent)action(tools,'Animate from previous',()=>directMotion(parent,[parent,x]))
+  }
  }
  function add(item,label){
   const b=action(choices,'',()=>choose(item,label,b))
@@ -837,8 +896,8 @@ function detailLinks(x){
  $('motionEdit').onclick=()=>x.clip&&!x.comparison?playMotion(x):directMotion(x)
  $('exchangeDesign').hidden=!live||space.readonly||!(space.provider==='host'||location.origin==='http://127.0.0.1:8191')
  $('exchangeDesign').onclick=()=>exchangeDesign(x)
- $('offer').hidden=!space.user||space.shared
- $('offer').onclick=()=>offerCopy(x.k,x)
+ $('offer').hidden=false
+ $('offer').onclick=()=>shareSheet(x)
  showAncestry(x)
  const box=$('children');box.replaceChildren()
  if(x.comparison)action(box,'▷ Compare motion',()=>compareMotion(x)).className='primary'
@@ -1128,7 +1187,7 @@ async function refresh(first=false){
  jobs.set(j.id,j)
  for(const x of j.images)if(!lookup.has(x.file)){lookup.set(x.file,x);all.push(x)}
  }
- if(first)return
+ if(first||document.body.classList.contains('inWorkspace'))return
  if(pendingMovie&&pendingMovie===exact)watchClip()
  if(page==='plans')liveDesk()
  else if(!$('detail').open&&!$('sweep').open)render()
@@ -1202,6 +1261,11 @@ async function boot(){
  readLocal();await startPicks();pickPlate()
  if(accountPicks&&params.has('stars')&&!params.has('run')&&!params.has('image')){
   exact='';filters('');show('saved');return
+ }
+ const workspace=params.get('workspace')
+ if(['design','motion'].includes(workspace)){
+  openWorkspace(workspace)
+  return
  }
  const k=params.get('run')
  const fromImage=lookup.get(params.get('image'))?.k

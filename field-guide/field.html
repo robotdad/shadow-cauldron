@@ -88,7 +88,7 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 <dialog id="detail" aria-labelledby="title"><div class="split">
 <section class="mount">
  <div class="predella"><button id="prev" aria-label="Previous" title="Previous (←)">←</button><small id="place"></small><button id="next" aria-label="Next" title="Next (→)">→</button>
- <button id="collectLink" aria-controls="ref" title="Save to Curiosities">Collect</button><button id="star" title="Star in this browser (S)"></button><button id="close" aria-label="Back to images" title="Close (Esc)" onclick="this.closest('dialog').close()">×</button></div>
+ <button id="collectLink" aria-controls="ref" title="Save to Curiosities">Collect</button><button id="star" title="Star in this browser (S)"></button><button id="offer" hidden>Share…</button><button id="close" aria-label="Back to images" title="Close (Esc)" onclick="this.closest('dialog').close()">×</button></div>
  <div class="plate-frame"><img id="photo" alt="Selected result">
   <img id="editSource" hidden alt="Source before this edit">
   <button id="compareEdit" type="button" hidden aria-controls="editSource" aria-pressed="false">Hold for source</button>
@@ -102,6 +102,7 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
  <div id="pickMessage" role="status"></div>
  <div class="generation-actions">
   <button id="branch" class="primary" title="Open generation settings (N)">Generate field</button>
+  <button id="exchangeDesign" hidden>Design</button>
   <button id="motionEdit" hidden>Motion</button>
   <button id="transformEdit" hidden>Transform</button>
   <button id="replayField" title="Use the original prompt and workflow">Replay original</button>
@@ -109,8 +110,6 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
  <div class="instruments" id="instruments">
   <a id="printLink">Print room</a><a id="constructLink">Draw &amp; trace</a><a id="colorLink">Vary colors</a><a id="geometryLink">Patterns</a><a id="recipeLink">Make a recipe</a>
  </div>
- <button id="exchangeDesign" hidden>Design</button>
- <button id="offer" hidden>Share image or field…</button>
  <div id="children" class="row"></div>
  <section id="ancestry" hidden></section>
  <details id="wordsPanel" open><summary>Prompt</summary><p id="prompt"></p></details>
@@ -125,7 +124,7 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
  <div class="row"><button class="primary" id="collectSave" disabled>Save to Curiosities</button><button id="copy">Copy note</button></div>
  <p role="status" id="collected"></p>
 </div></details>
-<div class="exports"><button id="copyImage">Copy image URL</button><a id="download">Download PNG</a></div>
+<div class="exports" hidden><button id="copyImage">Copy image URL</button><a id="download">Download PNG</a></div>
 </div></div></dialog>
 <dialog id="transformDialog" aria-labelledby="transformTitle">
  <form id="transformForm">
@@ -188,4 +187,4 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 </div><div id="preview"></div>
 <div id="branchWork"></div><div id="failure" role="alert"></div>
 </section></div><footer><button type="button" onclick="this.closest('dialog').close()">Close</button><button type="button" id="share">Copy draft URL</button><button type="button" id="draft">Make note</button><button class="primary" id="launch">Generate field</button></footer>
-</form></dialog><dialog id="picker"><button id="leavePicker">Back to editor</button><iframe title="Geometry field" id="pickerFrame"></iframe></dialog><script src="field.js"></script><script src="compose.js"></script><script src="live.js"></script></html>
+</form></dialog><dialog id="picker"><button id="leavePicker">Back to editor</button><iframe title="Geometry field" id="pickerFrame"></iframe></dialog><script src="field.js"></script><script src="compose.js"></script><script src="workspaces.js"></script><script src="live.js"></script></html>
