@@ -845,3 +845,19 @@ body.sc :is(#detail,main,div) .scIcon[data-icon=bin]:is(:hover,:focus-visible){c
  .sc .deskIntro:has(.studioChoices){justify-content:space-between}
  .sc .studioChoices a{padding:9px 11px}
 }
+
+/* Let the artwork use the space left by the actual wrapped navigation and filters. */
+body.sc-field:has(#field:not([hidden]) #tiles.singleImage){
+ display:flex;flex-direction:column;height:100dvh
+}
+body.sc-field:has(#field:not([hidden]) #tiles.singleImage)>*{flex-shrink:0}
+.sc-field #field:not([hidden]):has(#tiles.singleImage){display:flex;flex-direction:column;flex:1 0 auto}
+.sc-field #viewport:has(>#tiles.singleImage){
+ flex:1 0 auto;height:min(240px,65dvh);container-type:size
+}
+.sc-field #tiles.singleImage{display:flex;justify-content:center;align-items:center;height:100cqh;padding:12px}
+.sc-field #tiles.singleImage .tile{container-type:normal;aspect-ratio:auto;max-width:100%}
+.sc-field #tiles.singleImage .tile>button:first-child,
+.sc-field #tiles.singleImage img{width:auto;height:auto;max-width:100%}
+.sc-field #tiles.singleImage img{max-height:calc(100cqh - 24px);object-fit:contain}
+.sc-field:not(.sc-expanded) #field:has(#fieldPlace strong):has(#tiles.singleImage)>.bar{display:none}

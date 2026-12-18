@@ -306,14 +306,17 @@ function imageTitle(x){
  const j=jobs.get(x.k)
  $('title').textContent=x.editStep?.title||j?.displayName||(j?.mode==='prompt'?'Explore this image':j?pathLabel(j,x):title(x.k))
 }
-function tileHTML(x,n){return `<div class="tile"><button aria-label="Inspect ${title(x.k).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button title="Toggle local save" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
+function tileHTML(x,n,solo=false){return `<div class="tile"><button aria-label="Inspect ${title(x.k).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${solo?x.file:x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button title="Toggle local save" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
 function render(){
  trail()
  view=all.filter(x=>(exact||!jobs.get(x.k)?.binned)&&(page!=='saved'||saved[x.file])&&(!exact||x.k===exact)&&(!$('family').value||(jobs.has(x.k)?'generated':group(x.k))===$('family').value)&&(!$('subject').value||subject(ancestors(x.k)[0]?.parentRun||x.k)===$('subject').value))
  $('count').textContent=view.length+(view.length===1?' image':' images')+(exact&&!jobs.has(exact)?' · '+exact:'')
  orderGallery()
- $('tiles').innerHTML=view.map(tileHTML).join('')||'<p style="grid-column:1/-1;padding:24px">No images here yet. Try another filter or star an image in the field.</p>'
  const job=jobs.get(exact)
+ // A running field still needs room for its pending cells.
+ const solo=view.length===1&&!job?.rowAxis&&(!active(job)||total(job)===1)
+ $('tiles').classList.toggle('singleImage',solo)
+ $('tiles').innerHTML=view.map((x,n)=>tileHTML(x,n,solo)).join('')||'<p style="grid-column:1/-1;padding:24px">No images here yet. Try another filter or star an image in the field.</p>'
  const samplerMatrix=job&&[job.axis,job.rowAxis].sort().join()==='sampler_name,steps'
  $('tiles').classList.toggle('samplerGrid',!!samplerMatrix)
  if(samplerMatrix){
@@ -326,7 +329,7 @@ function render(){
   }
  }
  $('zoom').hidden=!job?.rowAxis
- $('size').disabled=!!job?.rowAxis
+ $('size').disabled=solo||!!job?.rowAxis
  if($('viewport').dataset.run!==exact){
   $('viewport').dataset.run=exact
   if(samplerMatrix){
