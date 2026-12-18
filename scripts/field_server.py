@@ -566,7 +566,7 @@ def print_request(data):
 
 
 def allowed(path):
-    guide = {"workers.html","spaces.js","studio.html","studio.js","studio.css","shell.js","workspaces.js","palettes.js","palettes.css","construction.html","construction.js","construction.css","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","field.css","guide.js","catalog.js","index.html"}
+    guide = {"workers.html","spaces.js","studio.html","studio.js","studio.css","shell.js","palettes.js","palettes.css","construction.html","construction.js","construction.css","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","field.css","guide.js","catalog.js","index.html"}
     if path.parent == HOME and path.name in guide:
         return True
     scene = ROOT.parent / "creative-intelligence/ancient-alive/scene-02"
