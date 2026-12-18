@@ -56,7 +56,7 @@ function showAncestry(x){
  }
  add('small','Creative history')
  const film=add('div','');film.className='film'
- const path=[...chain.filter(j=>j.parent).map(j=>lookup.get(j.parent)),x]
+ const path=[...chain.filter(j=>j.parent).map(j=>lookup.get(j.parent)).filter(Boolean),x]
  for(const item of path.flatMap(value=>value.editStep?editSequence(value):[value])){
  const j=jobs.get(item.k)
  const a=add('a','',film);a.href=imageURL(item)
@@ -67,7 +67,7 @@ function showAncestry(x){
  }
  for(const j of edits){
  const s=j.story,src=lookup.get(j.parent)
- if(src.plate&&src.params.mix!=null)add('p',patternName(src.plate)+' · mix '+src.params.mix+' · seed '+src.params.seed)
+ if(src?.plate&&src.params?.mix!=null)add('p',patternName(src.plate)+' · mix '+src.params.mix+' · seed '+src.params.seed)
  const selected=path.find(item=>item.k===j.id)
  if(selected?.editStep){
   const steps=editSequence(selected)
