@@ -861,3 +861,17 @@ body.sc-field:has(#field:not([hidden]) #tiles.singleImage)>*{flex-shrink:0}
 .sc-field #tiles.singleImage img{width:auto;height:auto;max-width:100%}
 .sc-field #tiles.singleImage img{max-height:calc(100cqh - 24px);object-fit:contain}
 .sc-field:not(.sc-expanded) #field:has(#fieldPlace strong):has(#tiles.singleImage)>.bar{display:none}
+
+/* Account stars and studio collections */
+.sc-field #pickBar:not([hidden]){display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;padding:10px 4.5%;background:#172520;border-bottom:1px solid #395144;color:#c8d4c9;font-size:14px}
+#pickBar select{margin-left:6px;max-width:min(65vw,325px);color:var(--paper);background:#161b16}
+.sc #detail #pickPanel{margin:0 0 12px;padding:8px 0 10px;border-block:1px solid var(--edge);color:#bfc6bb;font-size:14px;overflow-wrap:anywhere}
+.sc #detail #starPeople{color:#ead3a0}
+.sc #detail #pickPanel details{border:none;padding:0;margin:5px 0 0}
+.sc #detail #pickPanel summary{font:14px system-ui;letter-spacing:normal;text-transform:none;padding:5px 0}
+#pickLists{max-height:150px;overflow:auto}
+.sc #detail #pickPanel button{background:transparent;color:#f3d497;padding:8px 11px;margin:6px 0 0;font-size:14px;white-space:normal}
+.sc #detail #pickPanel button[aria-pressed=true]{background:#223b31;border-color:#578675;color:#b6efd5}
+#makeList{display:flex;align-items:baseline;gap:8px}
+.sc #detail #makeList input{flex:1;min-width:0;font:16px system-ui;padding:8px}
+#pickMessage{color:#ffb197}

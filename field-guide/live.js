@@ -344,7 +344,7 @@ function trail(){
   if(current?.parent)action(place,'← Source image',()=>{enter(current.parentRun);inspect(view.findIndex(x=>x.file===current.parent))})
   if(current?.binned)place.append('In recycle bin')
   else if(current?.canBin)place.append(fieldActions(current))
- }else if(page==='saved')place.append('Starred in this browser')
+ }else if(page==='saved')place.append(accountPicks?'Stars & collections':'Starred in this browser')
  $('newField').hidden=!!space.readonly||!live
  if(!live){
  const a=document.createElement('a');a.href=liveURL+location.search;a.textContent='Open live field to generate ↗';el.append(a);return
@@ -838,7 +838,13 @@ async function boot(){
  try{await refresh(true)}catch{offline()}
  setInterval(()=>refresh().catch(offline),2200)
  }
- readLocal();pickPlate()
+ readLocal();await startPicks();pickPlate()
+ if(accountPicks&&params.has('stars')){showPicks();return}
+ if(accountPicks&&params.get('collection')&&!params.has('run')&&!params.has('image')){
+  pickFilter='list:'+params.get('collection')
+  showPicks()
+  return
+ }
  const k=params.get('run')
  const fromImage=lookup.get(params.get('image'))?.k
  if(jobs.has(k)||(!k&&fromImage)){exact=k||fromImage;filters(exact)}

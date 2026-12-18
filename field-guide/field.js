@@ -22,7 +22,10 @@ window.addEventListener('storage',e=>{
  $('saved').textContent='Starred · '+Object.keys(saved).length
 })
 function persist(){
- try{studioStorage.setItem(key,JSON.stringify({saved,plans}))}
+ try{
+  const state=accountPicks?{saved:oldStars,plans,observations:Object.fromEntries(notes)}:{saved,plans}
+  studioStorage.setItem(key,JSON.stringify(state))
+ }
  catch{alert('Storage unavailable. Export a backup before leaving this page.')}
  $('saved').textContent='Starred · '+Object.keys(saved).length
 }
@@ -30,7 +33,11 @@ function restore(d){
  if(!Array.isArray(d.plans)||!d.saved||d.plans.some(p=>!p.id||typeof p.name!=='string'||!p.kind||!p.prompt||!p.status||(p.file&&(!lookup.has(p.file)||lookup.get(p.file).hash!==p.hash)))||Object.entries(d.saved).some(([f,x])=>!lookup.has(f)||lookup.get(f).hash!==x.hash))throw Error('Backup does not match these studies')
  saved={...d.saved,...saved};plans=plans.concat(d.plans.filter(p=>!plans.some(q=>p.id===q.id)))
 }
-function readLocal(){try{const s=studioStorage.getItem(key);if(s)restore(JSON.parse(s))}catch{notify('Could not load browser storage.')}}
+function readLocal(){try{const s=studioStorage.getItem(key);if(s){
+ const data=JSON.parse(s)
+ if(accountPicks)for(const [f,n] of Object.entries(data.observations||{}))notes.set(f,n)
+ restore(data)
+}}catch{notify('Could not load browser storage.')}}
 option($('family'),'All studies','')
 for(const [g,label] of Object.entries(labels))if(runs.some(k=>group(k)===g))option($('family'),label,g)
 option($('subject'),'All subjects','')
@@ -47,8 +54,110 @@ function filters(k){
  $('family').value=group(k)||'';$('subject').value=subject(k)
 }
 filters(exact)
+let pickFilter='mine',pickFiles=new Set(),oldStars={}
+function listNames(){
+ return [...new Set([...(space.shared?[websiteList]:[]),...picks.map(r=>r.collection).filter(Boolean)])]
+}
+function renderPickBar(){
+ const panel=$('pickBar')
+ panel.hidden=!accountPicks||page!=='saved'
+ if(panel.hidden)return
+ const menu=$('pickFilter')
+ menu.replaceChildren(new Option('My stars','mine'))
+ if(space.shared){
+  menu.add(new Option('Everyone’s stars','all'))
+  for(const user of new Set(picks.filter(r=>!r.collection).map(r=>r.user))){
+   if(user!==space.user)menu.add(new Option('★ '+user,'user:'+user))
+  }
+ }
+ for(const name of listNames())menu.add(new Option(name,'list:'+name))
+ if(!Array.from(menu.options).some(o=>o.value===pickFilter))menu.add(new Option(pickFilter.slice(5),pickFilter))
+ menu.value=pickFilter
+ pickFiles=new Set(picks.filter(r=>r.collection?pickFilter==='list:'+r.collection:
+  pickFilter==='all'||pickFilter==='user:'+r.user||(pickFilter==='mine'&&r.user===space.user)).map(r=>r.file))
+ $('pickHint').textContent=pickFilter==='list:'+websiteList?'Shortlist only. Nothing is published.':
+  space.shared?'Members can see stars and collections.':'Only you can see these selections.'
+ $('olderPicks').hidden=!Object.keys(oldStars).length
+}
+function showPicks(){
+ resetRoute()
+ if(pickFilter.startsWith('list:'))history.replaceState(null,'','?collection='+encodeURIComponent(pickFilter.slice(5)))
+ exact='';filters('');show('saved')
+}
+$('pickFilter').onchange=e=>{pickFilter=e.target.value;showPicks()}
+function applyPicks(){
+ saved=myStars()
+ for(const [file,row] of Object.entries(saved))row.note=notes.get(file)||''
+ $('saved').textContent='Starred · '+Object.keys(saved).length
+ if($('detail').open)starLabel()
+ else if(page!=='plans'&&!wallCols)render()
+}
+function drawPicks(x){
+ if(!accountPicks)return
+ const area=$('pickPanel'),rows=picks.filter(r=>r.file===x.file)
+ area.hidden=false
+ const people=rows.filter(r=>!r.collection).map(r=>r.user)
+ $('starPeople').textContent=space.shared?(people.length?'★ '+people.join(', '):'Stars here are visible to studio members.'):'Only you can see your stars and collections.'
+ const buttons=$('pickLists')
+ buttons.replaceChildren()
+ for(const name of listNames()){
+  const members=rows.filter(r=>r.collection===name).map(r=>r.user)
+  const mine=members.includes(space.user)
+  const b=workButton((mine?'✓ ':'＋ ')+name,()=>changePick(x,!mine,name))
+  b.setAttribute('aria-pressed',String(mine))
+  b.title=mine?'Remove my selection':'Add my selection'
+  const wrap=document.createElement('div');wrap.append(b)
+  if(space.shared&&members.length)wrap.append(document.createTextNode(' · '+members.join(', ')))
+  buttons.append(wrap)
+ }
+ $('pickMessage').textContent=''
+}
+const pendingPicks=new Set()
+async function changePick(x,on,collection){
+ const key=JSON.stringify([x.file,collection])
+ if(pendingPicks.has(key))return
+ pendingPicks.add(key)
+ try{
+  await setPick(x,on,collection)
+  applyPicks()
+  if(collection&&$('detail').open&&view[cur]?.file===x.file)$('pickPanel').querySelector('details').open=false
+  if(!collection&&!$('detail').open)notify(on?(space.shared?'Starred in Shared':'Starred in Personal'):'Star removed')
+ }catch(e){
+  if($('detail').open)$('pickMessage').textContent='Could not save. '+e.message
+  else notify('Could not save. '+e.message)
+ }finally{pendingPicks.delete(key)}
+}
+$('makeList').onsubmit=e=>{
+ e.preventDefault()
+ const name=$('listName').value.trim()
+ if(!name)return
+ changePick(view[cur],true,name)
+ $('listName').value=''
+}
+async function importStars(stars){
+ const items=Object.entries(stars).map(([file,x])=>({file,hash:x.hash}))
+ if(!items.length)return
+ if(space.shared&&!confirm('Add '+items.length+' stars under your name in Shared? Members will see the selections. Notes stay private.'))return
+ await syncPicks('favorite',{items,on:true})
+ for(const file of Object.keys(stars))delete oldStars[file]
+ applyPicks()
+ persist()
+}
+$('olderPicks').onclick=()=>importStars(oldStars).catch(e=>notify(e.message))
+async function startPicks(){
+ if(!accountPicks)return
+ $('reason').placeholder='Private observation for this tab…'
+ oldStars=saved
+ for(const [file,row] of Object.entries(saved))if(row.note)notes.set(file,row.note)
+ saved={}
+ try{await syncPicks();applyPicks()}catch{notify('Could not load stars. Retrying…')}
+ for(const file of Object.keys(saved))delete oldStars[file]
+ followPicks(applyPicks,notify)
+}
+
 function show(p){
  page=p
+ $('pickBar').hidden=true
  $('sourceChoice').hidden=true
  if(p==='plans'){leaveWall();stopDrift();$('discovery').hidden=true}
  for(const k of ['browse','saved','plans'])$(k).classList.toggle('active',p===k)
@@ -306,10 +415,11 @@ function imageTitle(x){
  const j=jobs.get(x.k)
  $('title').textContent=x.editStep?.title||j?.displayName||(j?.mode==='prompt'?'Explore this image':j?pathLabel(j,x):title(x.k))
 }
-function tileHTML(x,n,solo=false){return `<div class="tile"><button aria-label="Inspect ${title(x.k).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${solo?x.file:x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button title="Toggle local save" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
+function tileHTML(x,n,solo=false){return `<div class="tile"><button aria-label="Inspect ${title(x.k).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')} ${n+1}" onclick="inspect(${n})"><img loading="lazy" decoding="async" alt="" src="${solo?x.file:x.thumb||x.file}"></button><div class="tools">${diveButton(x,n)}<button data-star title="${starHint(!!saved[x.file])}" class="${saved[x.file]?'mark':''}" onclick="toggle(${n})">${saved[x.file]?'★':'☆'}</button><button title="Branch from this result" onclick="branchFrom(${n})">＋</button></div></div>`}
 function render(){
  trail()
- view=all.filter(x=>(exact||!jobs.get(x.k)?.binned)&&(page!=='saved'||saved[x.file])&&(!exact||x.k===exact)&&(!$('family').value||(jobs.has(x.k)?'generated':group(x.k))===$('family').value)&&(!$('subject').value||subject(ancestors(x.k)[0]?.parentRun||x.k)===$('subject').value))
+ renderPickBar()
+ view=all.filter(x=>(exact||!jobs.get(x.k)?.binned)&&(page!=='saved'||(accountPicks?pickFiles.has(x.file):saved[x.file]))&&(!exact||x.k===exact)&&(!$('family').value||(jobs.has(x.k)?'generated':group(x.k))===$('family').value)&&(!$('subject').value||subject(ancestors(x.k)[0]?.parentRun||x.k)===$('subject').value))
  $('count').textContent=view.length+(view.length===1?' image':' images')+(exact&&!jobs.has(exact)?' · '+exact:'')
  orderGallery()
  const job=jobs.get(exact)
@@ -349,6 +459,11 @@ function render(){
  $('size').oninput()
  }
  if(wallCols)fitWall()
+ if(!view.length&&page==='saved'&&accountPicks){
+  const empty=$('tiles').firstElementChild
+  empty.textContent=pickFilter.startsWith('list:')?'No selections yet. Open an image and choose “'+pickFilter.slice(5)+'”. ':'No stars here yet. Open an image and choose ☆. '
+  empty.append(workButton('Browse images',()=>$('browse').click()))
+ }
  if(job&&!view.length)$('tiles').replaceChildren()
  if(active(job))for(let n=view.length;n<total(job);n++){
  const cell=document.createElement('div');cell.className='tile pending';cell.textContent=cellLabel(job,n);$('tiles').append(cell)
@@ -356,9 +471,10 @@ function render(){
 }
 function toggle(n){
  const x=view[n],f=x.file
+ if(accountPicks)return changePick(x,!saved[f])
  if(saved[f])delete saved[f];else saved[f]={hash:x.hash,note:$('detail').open?$('reason').value:''}
  persist()
- const btn=$('tiles').children[n].querySelector('.tools button[title="Toggle local save"]')
+ const btn=$('tiles').children[n].querySelector('.tools button[data-star]')
  btn.textContent=saved[f]?'★':'☆';btn.classList.toggle('mark',!!saved[f])
  if($('detail').open)starLabel()
  else if(page==='saved'){swaps.length=0;$('rewind').disabled=true;render()}
@@ -368,7 +484,8 @@ function starLabel(){
  const on=!!saved[view[cur].file]
  $('star').textContent=on?'★':'☆'
  $('star').setAttribute('aria-pressed',String(on))
- $('star').title=on?'Remove star (S)':'Star in this browser (S)'
+ $('star').title=starHint(on)+' (S)'
+ drawPicks(view[cur])
  $('star').setAttribute('aria-label',$('star').title)
 }
 function technique(x){
@@ -456,6 +573,8 @@ function inspect(n){
  }
  cur=(n+view.length)%view.length
  const x=view[cur]
+ $('listName').value=''
+ $('pickPanel').querySelector('details').open=false
  prepareComparison(x)
  describePlate(x);rememberImage(x);detailLinks(x);$('photo').src=x.file;$('place').textContent=(cur+1)+' / '+view.length
  const job=jobs.get(x.k)
@@ -539,7 +658,7 @@ $('prev').onclick=()=>inspect(cur-1);$('next').onclick=()=>inspect(cur+1);$('sta
 $('branch').onclick=()=>branchFrom(cur)
 $('replayField').onclick=()=>branchFrom(cur,'replay')
 $('detail').onkeydown=e=>{
- if(e.target.matches('input,textarea')||e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.target.matches('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return
  const a={ArrowLeft:'prev',ArrowRight:'next',s:'star',n:'branch'}[e.key]
  if(a){e.preventDefault();$(a).click()}
 }
@@ -579,13 +698,23 @@ function desk(){
  if(studies.reveal)row('runs',null,'LTX 2.5 · Sanctuary','Blender guide and two generated videos','Compare',()=>location.href='index.html#video-12')
 }
 $('backup').onclick=()=>{
- const refs=Object.entries(saved).map(([f,x])=>({file:f,note:x.note,technique:recipe(lookup.get(f))}))
+ const refs=Object.entries(saved).filter(([f])=>lookup.has(f)).map(([f,x])=>({file:f,note:x.note,technique:recipe(lookup.get(f))}))
  const a=document.createElement('a');a.download='image-field-'+new Date().toISOString().slice(0,10)+'.json'
  a.href=URL.createObjectURL(new Blob([JSON.stringify({saved,plans,refs},null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
 $('restore').onclick=()=>$('upload').click()
 $('upload').onchange=async e=>{
- try{restore(JSON.parse(await e.target.files[0].text()));persist();desk();notify('Backup merged. Existing entries kept.')}
+ try{
+  const data=JSON.parse(await e.target.files[0].text())
+  restore(data)
+  if(accountPicks){
+   saved=myStars()
+   for(const [file,row] of Object.entries(data.saved))if(row.note&&!notes.has(file))notes.set(file,row.note)
+   await importStars(data.saved)
+   applyPicks()
+  }
+  persist();desk();notify('Backup merged. Existing entries kept.')
+ }
  catch{notify('Could not import this backup. Check its format and source files.')}
  e.target.value=''
 }

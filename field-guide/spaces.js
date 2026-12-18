@@ -153,6 +153,44 @@ async function workAPI(action,params={},leaving=false){
  if(!response.ok)throw Error(data.error||'Unable to reach Studio.')
  return data
 }
+// Hosted favorites are account data. Never include observations or drafts in a shared pick.
+const accountPicks=space.provider==='host'&&!space.readonly
+const websiteList='Website candidates'
+let picks=[],pickSerial=Promise.resolve()
+function syncPicks(action='favorites',data={}){
+ const call=pickSerial.then(async()=>{
+  const result=await workAPI(action,data,action==='favorite'&&data.items.length===1)
+  const changed=JSON.stringify(result.items)!==JSON.stringify(picks)
+  picks=result.items
+  return changed
+ })
+ pickSerial=call.catch(()=>{})
+ return call
+}
+function setPick(x,on,collection){
+ return syncPicks('favorite',{items:[{file:x.file,hash:x.hash}],on,collection})
+}
+function myStars(){
+ return Object.fromEntries(picks.filter(r=>r.user===space.user&&!r.collection).map(r=>[r.file,{hash:r.hash}]))
+}
+function starHint(on){
+ if(on)return 'Remove star'
+ return !accountPicks?'Star in this browser':space.shared?'Star in Shared · visible to members':'Star in Personal'
+}
+function followPicks(update,onError){
+ let pending=false
+ const check=async()=>{
+  if(document.hidden||pending)return
+  pending=true
+  try{if(await syncPicks())update()}
+  catch{onError('Could not refresh favorites. Retrying…')}
+  finally{pending=false}
+ }
+ document.addEventListener('visibilitychange',check)
+ window.addEventListener('focus',check)
+ setInterval(check,15000)
+}
+
 function workButton(text,fn){
  const b=document.createElement('button')
  b.type='button';b.textContent=text;b.onclick=fn

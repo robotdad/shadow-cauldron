@@ -73,6 +73,12 @@ async function home(){
   window.addEventListener('focus',()=>{if(!el('workCards').querySelector('input'))workShelf()})
  }
  promptField()
+ if(accountPicks){
+  const link=node('a',space.shared?websiteList:'My collections')
+  link.href=space.shared?'field.html?collection='+encodeURIComponent(websiteList):'field.html?stars=1'
+  el('startHere').append(link)
+  try{await syncPicks()}catch{tell('Could not load stars. Retrying…')}
+ }
  lightTable()
  recentFields()
 }
@@ -474,7 +480,11 @@ function lightTable(){
  }
  setInterval(refresh,6000)
  document.addEventListener('visibilitychange',refresh)
- const starred=()=>JSON.parse(studioStorage.getItem(storageKey)||'{}').saved||{}
+ if(accountPicks)followPicks(()=>{
+  if(feed==='stars'||pos<0)reset()
+  else display(history[pos])
+ },tell)
+ const starred=()=>accountPicks?myStars():JSON.parse(studioStorage.getItem(storageKey)||'{}').saved||{}
  function pool(){
   const saved=starred()
   const recent=jobs.flatMap(j=>[...j.images].reverse())
@@ -502,9 +512,18 @@ function lightTable(){
    const isStar=saved[x.file]?.hash===x.hash
    const star=node('button',isStar?'★':'☆','pin')
    star.setAttribute('aria-pressed',String(isStar))
-   star.title=isStar?'Remove star':'Star in this browser'
+   star.title=starHint(isStar)
    star.setAttribute('aria-label',star.title)
-   star.onclick=()=>{
+   star.onclick=async()=>{
+    if(accountPicks){
+     star.disabled=true
+     try{
+      await setPick(x,!isStar)
+      if(feed==='stars')reset()
+      else display(set)
+     }catch(e){tell(e.message);star.disabled=false}
+     return
+    }
     const state=JSON.parse(studioStorage.getItem(storageKey)||'{"plans":[],"saved":{}}')
     if(isStar)delete state.saved[x.file]
     else state.saved[x.file]={hash:x.hash,note:''}

@@ -1,4 +1,5 @@
 """Private unfinished studies and reversible field removal."""
+import hashlib
 import json
 import re
 import shutil
@@ -19,11 +20,61 @@ def drafts(store):
         yield json.loads(path.read_text(encoding="utf8"))
 
 
+def favorites(store, sc, data, jobs, files):
+    """One atomic index per studio. The caller serializes changes under LOCK."""
+    if sc.provider != "host" or sc.readonly:
+        raise ValueError("Sign in to manage favorites.")
+    directory = store.local / "favorites"
+    path = directory / (hashlib.sha256(sc.area.encode()).hexdigest() + ".json")
+    rows = json.loads(path.read_text(encoding="utf8")) if path.exists() else []
+
+    def visible(row):
+        if not isinstance(row, dict) or not isinstance(row.get("file"), str):
+            return False
+        x = files.get(row["file"])
+        if not x or x["hash"] != row["hash"]:
+            return False
+        job = jobs.get(x["k"])
+        return x["k"] == "seedplates" or (job and sc.sees(job) and not job.get("binned"))
+
+    if data["action"] == "favorite":
+        name = data.get("collection", "")
+        if not isinstance(name, str) or len(name) > 64 or type(data.get("on")) is not bool:
+            raise ValueError("Choose a collection and whether to include the image.")
+        name = " ".join(name.split())
+        if not name and "collection" in data:
+            raise ValueError("Choose a collection name.")
+        if name.casefold() == "website candidates":
+            name = "Website candidates"
+        items = data["items"]
+        if not isinstance(items, list) or not 1 <= len(items) <= 2000:
+            raise ValueError("Select up to 2000 images.")
+        refs = {(x["file"], x["hash"]) for x in items if visible(x)}
+        if len(refs) != len(items):
+            raise ValueError("Select distinct, available images from this studio.")
+        def mine(row):
+            return (row["user"] == sc.user and row["collection"] == name
+                    and (row["file"], row["hash"]) in refs)
+        if data["on"]:
+            present = {row["file"] for row in rows if mine(row)}
+            rows.extend(dict(file=x["file"], hash=x["hash"], user=sc.user,
+                             collection=name, added=now()) for x in items if x["file"] not in present)
+        else:
+            rows = [row for row in rows if not mine(row)]
+        directory.mkdir(exist_ok=True, parents=True)
+        temp = path.with_suffix(".tmp")
+        temp.write_text(json.dumps(rows, allow_nan=False), encoding="utf8")
+        temp.replace(path)
+    return dict(items=[dict(row, run=files[row["file"]]["k"]) for row in rows if visible(row)])
+
+
 def studio_work(store, sc, data, jobs, files):
     # Caller holds the catalog lock. Authors never supply a storage path or ownership.
     if sc.readonly:
         raise ValueError("Read-only studio.")
     action=data["action"]
+    if action in ("favorite", "favorites"):
+        return favorites(store, sc, data, jobs, files)
     if action=="list":
         rows=[{k:v for k,v in item.items() if k!="state"} for item in drafts(store) if sc.owns(item)]
         return dict(items=sorted(rows,key=lambda row:row["updated"],reverse=True))

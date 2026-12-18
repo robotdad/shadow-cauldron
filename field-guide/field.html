@@ -79,6 +79,10 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 <a href="studio.html?palettes">From a palette <span>See how eight color treatments compare.</span></a>
 <button id="pickSource">From an image <span>Choose an image here to branch from.</span></button>
 </form></dialog>
+<div id="pickBar" hidden>
+ <label>Showing <select id="pickFilter" aria-label="Stars and collections"></select></label>
+ <span id="pickHint"></span><button id="olderPicks" hidden>Import earlier stars</button>
+</div>
 <div id="sourceChoice" hidden>Choose an image to start a field. <button id="cancelSource">Cancel</button></div>
 <div id="chosen" class="row" hidden></div><div id="offline" hidden></div><div id="field"><div id="fieldPlace"></div><div class="row" id="trail"></div><div class="bar"><div class="row"><select id="family" aria-label="Study"></select><select id="subject" aria-label="Subject"></select><span class="muted" id="count"></span><button id="latestField" hidden>Latest field ↗</button></div><div class="row"><label><input type="checkbox" id="axisKey"> Axis key</label><button id="help">Shortcuts</button><span>⊞</span><input type="range" min="1" max="32" aria-label="Columns" id="size"></div></div><output id="readout" hidden></output><div id="viewport"><div id="tiles"></div></div></div>
 <section id="desk" hidden><small>Local workspace</small><h2>Experiments</h2><button id="create">＋ New note</button><p>Start from a prompt or branch from an image. Plans stay in this browser until you export them. Marking one ready does not start a render.</p>
@@ -97,6 +101,14 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 <div class="folio">
  <small id="medium"></small><h2 id="title"></h2>
 
+ <section id="pickPanel" hidden aria-label="Stars and collections">
+  <div id="starPeople"></div>
+  <div id="pickLists"></div>
+  <details><summary>New collection</summary>
+   <form id="makeList"><input id="listName" maxlength="64" required aria-label="Collection name" placeholder="Collection name"><button>Add image</button></form>
+  </details>
+  <div id="pickMessage" role="status"></div>
+ </section>
  <div class="generation-actions">
   <button id="branch" class="primary" title="Open generation settings (N)">Generate field</button>
   <button id="transformEdit" hidden>Transform</button>
@@ -159,7 +171,7 @@ article div{flex:1;min-width:145px;overflow-wrap:anywhere}article p{margin:4px 0
 <label>Shared prompt (optional)<textarea id="publicPrompt" maxlength="4000" placeholder="A starting point for the next branch"></textarea></label>
 <button class="primary" id="sendCopy">Share copy</button><p role="status" id="shareStatus"></p>
 </dialog>
-<dialog id="keys"><h2>Explore the field</h2><p>Tap an image to inspect it. On desktop, hover for quick actions. The diagonal arrow opens existing child fields. ★ keeps a local reference and ＋ opens a field sweep or a follow-up plan.</p><p>In the inspector, use ← and → to move, S to save, N to branch and Esc to return. Download PNG keeps a copy of the original.</p><p>Saved references and plans live in this browser. Export a backup from Experiments to keep them elsewhere. Only an explicit request adds anything to Curiosities.</p><button onclick="this.closest('dialog').close()">Close</button></dialog>
+<dialog id="keys"><h2>Explore the field</h2><p>Tap an image to inspect it. On desktop, hover for quick actions. The diagonal arrow opens existing child fields. ★ marks a favorite and ＋ opens a field sweep or a follow-up plan.</p><p>In the inspector, use ← and → to move, S to save, N to branch and Esc to return. Download PNG keeps a copy of the original.</p><p>Saved references and plans live in this browser. Export a backup from Experiments to keep them elsewhere. Only an explicit request adds anything to Curiosities.</p><button onclick="this.closest('dialog').close()">Close</button></dialog>
 <div id="notice" hidden role="status"></div><script src="catalog.js"></script><dialog id="sweep"><form id="sweepForm">
 <div class="parentline"><img alt="Parent" id="sample"><div><small>Local SDXL / 768 × 768</small><h2>Make variations</h2><span id="base"></span></div></div>
 <div id="modes" class="row"><button type="button" data-mode="replay">Replay</button><button type="button" data-mode="evolve">Evolve</button><button type="button" data-mode="compose">Compose</button><button type="button" data-mode="seed">Start from pattern</button></div>
