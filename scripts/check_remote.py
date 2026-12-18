@@ -85,6 +85,17 @@ def run(root):
     else:
         raise AssertionError("Wrong worker accepted")
     x=j["images"][0]
+    origin=dict(file=x["file"],hash=x["hash"])
+    clean=app.design_request(dict(origin,action="export"))
+    png=worker.base64.b64decode(clean["png"])
+    assert "experiment" not in Image.open(io.BytesIO(png)).info
+    def part(data,offset,**kw):
+        return app.design_request(dict(origin,action="return",offset=offset,
+            chunk=worker.base64.b64encode(data).decode(),note="Local revision",**kw))
+    packet=part(png[:100],0)
+    rev=part(png[100:],100,last=True,upload=packet["upload"])
+    assert app.JOBS[rev["id"]]["parentHash"]==x["hash"]
+    assert app.resolve(rev["url"])["image"]["hash"]==digest(png)
     for mode in ["evolve","replay"]:
         k=app.start(dict(mode=mode,axis="steps",values=[4],file=x["file"],hash=x["hash"]))
         client.execute(client.poll())

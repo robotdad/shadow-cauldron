@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit, parse_qs, urlencode
 
 from PIL import Image
 import field_queue as queue
@@ -578,6 +578,101 @@ def allowed(path):
     return STORE.visible(path)
 
 
+# Image Design is optional. The hosted service never opens a client workspace.
+DESIGN_UPLOADS = {}
+
+
+def design_request(data):
+    import hashlib
+    import io
+    import time
+    sc=current.get()
+    if sc.shared or sc.readonly or not (sc.operator or sc.provider=="host"):
+        raise ValueError("Use a personal studio.")
+    with LOCK:
+        x=image_for(data["file"])
+        if not x or x["hash"]!=data["hash"]:
+            raise ValueError("Select the original image again.")
+    if data["action"]=="export":
+        path=STORE.media(x["file"])
+        if sha256(path)!=x["hash"]:
+            raise ValueError("Source changed.")
+        with Image.open(path) as raw:
+            art=raw.convert("RGBA" if "A" in raw.getbands() else "RGB")
+        art.info.clear()
+        return dict(name="sc-"+x["hash"]+".png",png=base64.b64encode(comp.png(art)).decode())
+    if data["action"]!="return":
+        raise ValueError("Unknown exchange action.")
+    # Keep each request below the default proxy limit. No temporary public files.
+    piece=base64.b64decode(data["chunk"],validate=True)
+    offset=data["offset"]
+    if not piece or type(offset)!=int or offset<0:
+        raise ValueError("Invalid upload.")
+    key=(sc.area,sc.session)
+    now=time.monotonic()
+    with LOCK:
+        for stale in list(DESIGN_UPLOADS):
+            if now-DESIGN_UPLOADS[stale][0]>120:
+                del DESIGN_UPLOADS[stale]
+        if offset==0:
+            if len(DESIGN_UPLOADS)>=4 and key not in DESIGN_UPLOADS:
+                raise ValueError("Other uploads are active. Retry in two minutes.")
+            token=uuid.uuid4().hex
+            buf=bytearray()
+        else:
+            _,token,parent,buf=DESIGN_UPLOADS[key]
+            if token!=data["upload"] or parent!=x["file"] or len(buf)!=offset:
+                raise ValueError("Incomplete upload. Choose the file again.")
+        if len(buf)+len(piece)>12*1024*1024:
+            raise ValueError("Choose a PNG up to 12 MiB.")
+        buf.extend(piece)
+        if data.get("last") is not True:
+            DESIGN_UPLOADS[key]=(now,token,x["file"],buf)
+            return dict(upload=token,offset=len(buf))
+        DESIGN_UPLOADS.pop(key,None)
+    note=data["note"]
+    if not isinstance(note,str) or not 1<=len(note.strip())<=1200:
+        raise ValueError("Describe the revision in 1–1200 characters.")
+    try:
+        with Image.open(io.BytesIO(buf),formats=["PNG"]) as raw:
+            if max(raw.size)>4096 or raw.is_animated:
+                raise ValueError("Choose a still PNG up to 4096 pixels per side.")
+            art=raw.convert("RGBA" if "A" in raw.getbands() else "RGB")
+    except (OSError,Image.DecompressionBombError) as exc:
+        raise ValueError("Cannot read this PNG.") from exc
+    art.info.clear()
+    with LOCK:
+        if image_for(x["file"])!=x or JOBS.get(x["k"],{}).get("binned"):
+            raise ValueError("Source no longer available.")
+        field="field-"+uuid.uuid4().hex[:12]
+        folder=STORE.create(field)
+        for sub in ("images","metadata"):
+            (folder/sub).mkdir()
+        dest=folder/"images/000.png"
+        art.save(dest)
+        w,h=art.size
+        art.thumbnail((320,320))
+        art.convert("RGB").save(dest.with_suffix(".jpg"),quality=92)
+        root="../runs/fields/"+field
+        created=datetime.now(timezone.utc).isoformat()
+        version=hashlib.sha256(buf).hexdigest()
+        story=dict(title=note.strip()[:60],provider="Image Design exchange",date=created[:10],
+                   decision="Manually selected PNG revision",request=note.strip(),
+                   editPrompt=note.strip(),branchPrompt=x.get("prompt",""))
+        entry=dict(k=field,file=root+"/images/000.png",thumb=root+"/images/000.jpg",
+                   meta=root+"/metadata/000.json",hash=sha256(dest),model=story["provider"],
+                   prompt=story["branchPrompt"] or note.strip(),imported=True,
+                   branchDefaults=x.get("branchDefaults",x["params"]),params=dict(width=w,height=h))
+        job=dict(**sc.stamp(),id=field,mode="import",axis="edit",values=[story["title"]],
+                 rowAxis=None,rowValues=[],parent=x["file"],parentHash=x["hash"],parentRun=x["k"],
+                 created=created,story=story,designVersion=version,status="complete",images=[entry])
+        save_json(folder/"metadata/000.json",dict(asset=entry,story=story,source=x["file"],
+                  source_sha256=x["hash"],revision_sha256=version))
+        queue.persist(STORE,job)
+        remember(job)
+    return dict(id=field,url=page_url()+"?"+urlencode(dict(run=field,image=entry["file"])))
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT.parent), **kwargs)
@@ -696,6 +791,9 @@ class Handler(SimpleHTTPRequestHandler):
                     with LOCK:
                         result=workbench.studio_work(STORE,current.get(),d,JOBS,FILES)
                 return self.reply(result)
+            if self.path=="/api/design":
+                with PRINT_LOCK:
+                    return self.reply(design_request(d))
             if self.path=="/api/share":
                 with PRINT_LOCK:
                     return self.reply(publish(d))

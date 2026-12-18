@@ -414,7 +414,70 @@ function liveDesk(){
  if(j.canBin)box.lastElementChild.querySelector('div').append(fieldActions(j))
  }
 }
+function exchangeDesign(x){
+ const panel=studioDialog('Image Design')
+ panel.insertAdjacentHTML('beforeend',`
+  <p>Take a clean PNG into your local Image Design workspace. The prompt and generation record stay here.</p>
+  <button type="button" class="takeDesign">Download PNG</button>
+  <h3>Bring a revision back</h3>
+  <p>Choose an edited PNG to branch from this image. The original stays in place.</p>
+  <div class="row"><img width="100" alt="Original"><span>→</span><img width="100" hidden alt="Revision"></div>
+  <label>Revision · up to 12 MiB<input type="file" accept="image/png"></label>
+  <label>What changed?<textarea maxlength="1200" rows="3" placeholder="Describe the edit and how you made it"></textarea></label>
+  <button type="button" class="primary" disabled>Save as a branch</button>
+  <p role="status"></p>`)
+ const [original,preview]=panel.querySelectorAll('img'),status=panel.querySelector('[role=status]')
+ const picker=panel.querySelector('input'),notes=panel.querySelector('textarea')
+ const save=panel.querySelector('.primary'),take=panel.querySelector('.takeDesign')
+ const source={file:x.file,hash:x.hash}
+ original.src=x.thumb||x.file
+ take.onclick=async()=>{
+  take.disabled=true
+  try{
+   const result=await request('design',{...source,action:'export'})
+   const a=document.createElement('a')
+   a.download=result.name;a.href='data:image/png;base64,'+result.png;a.click()
+   status.textContent='Keep the filename for the Image Design bridge.'
+  }catch(e){status.textContent=e.message}
+  finally{take.disabled=false}
+ }
+ let url
+ panel.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url)})
+ picker.onchange=()=>{
+  if(url)URL.revokeObjectURL(url)
+  preview.hidden=true;save.disabled=true
+  const file=picker.files[0]
+  if(!file)return
+  if(file.type!=='image/png'||file.size>12*1024*1024){status.textContent='Choose a PNG up to 12 MiB.';return}
+  const parent=/^sc-([a-f0-9]{64})/i.exec(file.name)
+  if(parent&&parent[1]!==x.hash){status.textContent='This revision belongs to another original.';return}
+  url=URL.createObjectURL(file);preview.src=url;preview.hidden=false
+  status.textContent='';save.disabled=false
+ }
+ save.onclick=async()=>{
+  const note=notes.value.trim(),file=picker.files[0]
+  if(!note){notes.focus();status.textContent='Add a short note about the change.';return}
+  picker.disabled=save.disabled=true
+  try{
+   let upload,offset=0
+   while(offset<file.size&&panel.open){
+    const bytes=new Uint8Array(await file.slice(offset,offset+512*1024).arrayBuffer())
+    let raw=''
+    for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
+    status.textContent='Saving revision…'
+    const result=await request('design',{...source,action:'return',note,offset,upload,chunk:btoa(raw),last:offset+bytes.length===file.size})
+    if(result.url){location.assign(result.url);return}
+    offset=result.offset;upload=result.upload
+   }
+  }catch(e){status.textContent=e.message}
+  finally{picker.disabled=save.disabled=false}
+ }
+ panel.showModal()
+}
+
 function detailLinks(x){
+ $('exchangeDesign').hidden=!live||space.shared||space.readonly||!(space.provider==='host'||location.origin==='http://127.0.0.1:8191')
+ $('exchangeDesign').onclick=()=>exchangeDesign(x)
  $('offer').hidden=!space.user||space.shared
  $('offer').onclick=()=>offerCopy(x.k,x)
  showAncestry(x)
