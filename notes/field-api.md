@@ -287,7 +287,9 @@ Run `python scripts/ideogram_worker.py --adapter /absolute/path/to/trusted_adapt
 
 ## Hosted motion comparisons
 
-Check GET /api/worker for ltx. Use POST /api/plan or /api/start with a signed-in personal studio session. Supply the ID of a finished, single-axis Compose field with 2–16 frames. The reference can be a selected studio image URL or a file/hash pair.
+For still animation, check GET /api/worker for keyframes. POST /api/plan then /api/start with e.g. `{"mode":"motion","keyframes":[{"file":"…","hash":"…"}],"prompt":"The wing opens","destination":"personal"}`. Supply 1–5 ordered studio image URLs or file/hash objects. Optional seed, target and name work as below. Positions are zero-based frame indices. Use /shared/api routes for Shared sources. Only those routes permit destination shared. The output image has a clip URL. Append &watch=1 to the returned field URL to play. POST /api/share with file, hash and clip true from personal to share just the clip and poster. On both workers install the updated renderer and agent, qualify ltx_pipelines.distilled with the existing weights, then create keyframes-v1 beside render.py to advertise support.
+
+For mask comparisons, check GET /api/worker for ltx. Use POST /api/plan or /api/start with a signed-in personal studio session. Supply the ID of a finished, single-axis Compose field with 2–16 frames. The reference can be a selected studio image URL or a file/hash pair.
 
 ```json
 {

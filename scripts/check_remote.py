@@ -157,6 +157,24 @@ def run(root):
     assert "comparison" in shared["images"][0] and "clip" not in shared["images"][0]
     assert "Light moves" not in json.dumps(shared) and not app.visible(copy["id"])
     assert app.STORE.visible(app.STORE.media(shared["images"][0]["comparison"]))
+    capable.update(keyframes=1)
+    pool.handle("b",capable)
+    params=dict(keyframes=[dict(file=x["file"],hash=x["hash"])]*2,prompt="Fly",seed=4)
+    plan=edits.motion_submit(app,current.get(),params,True)
+    assert plan["positions"]==[0,56] and plan["frames"]==57
+    result=edits.motion_submit(app,current.get(),params,False)
+    packet=pool.handle("b",capable)
+    assert set(packet["recipe"]["inputs"])=={"guide0.png","guide1.png"}
+    claim=dict(id=result["id"],attempt=packet["attempt"])
+    receipt=dict(job=packet["recipe"]["motion"],hashes=dict(ltx=digest(clip)))
+    pool.handle("b",dict(op="image",**claim,index=0,png=poster,ltx=encoded,
+                         hash=digest(edits.base64.b64decode(poster)),receipt=receipt))
+    assert pool.handle("b",dict(op="finish",**claim))["status"]=="complete"
+    movie=app.JOBS[result["id"]]["images"][0]
+    assert movie["clip"] and "comparison" not in movie
+    copy=app.publish(dict(file=movie["file"],hash=movie["hash"],clip=True))
+    shared=app.JOBS[copy["id"]]
+    assert shared["images"][0]["clip"] and "Fly" not in json.dumps(shared)
     pool.handle("b",other)
     k=app.start(spec)
     packet=client.poll()

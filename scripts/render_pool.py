@@ -9,7 +9,8 @@ import re
 import secrets
 import time
 
-from PIL import Image
+from dataclasses import replace
+from PIL import Image, ImageOps
 import field_queue as queue
 from field_spec import MODEL, cells
 from datetime import datetime, timezone
@@ -174,20 +175,51 @@ MOTION = "ltx-2.5-layout-v1"
 
 def motion_submit(app, studio, data, preview):
     """Freeze an ordered mask field and an exact reveal before releasing the browser."""
-    if studio.provider!="host" or studio.readonly or studio.shared or not app.RENDER.status()["ltx"]:
-        raise ValueError("Connect an LTX worker to your personal studio.")
-    if set(data)-{"mode","run","reference","prompt","seed","name","target"}:
+    guided="keyframes" in data
+    capability="keyframes" if guided else "ltx"
+    if studio.provider!="host" or studio.readonly or not app.RENDER.status()[capability]:
+        raise ValueError("Connect a compatible LTX worker.")
+    allowed={"keyframes","destination"} if guided else {"run","reference"}
+    if set(data)-allowed-{"mode","prompt","seed","name","target"}:
         raise ValueError("Unknown motion option.")
-    field=app.JOBS.get(data["run"])
-    if not field or not studio.owns(field) or field.get("binned") or field["status"]!="complete" or field["mode"]!="compose":
-        raise ValueError("Choose a completed Compose field in your personal studio.")
-    frames=field["images"]
-    if not 2<=len(frames)<=16 or field.get("rowAxis") or not all(x.get("aux") for x in frames):
-        raise ValueError("Choose one row of 2–16 masked images.")
-    ref=data["reference"]
-    image=app.resolve(ref).get("image") if isinstance(ref,str) else app.image_for(ref["file"])
-    if not image or (isinstance(ref,dict) and ref.get("hash")!=image["hash"]):
-        raise ValueError("Choose an available reveal image.")
+    source_shared=studio.shared
+    if guided:
+        refs=data["keyframes"]
+        if not isinstance(refs,list) or not 1<=len(refs)<=5:
+            raise ValueError("Choose one to five images in playback order.")
+        frames=[]
+        for ref in refs:
+            if isinstance(ref,str):
+                x=app.resolve(ref).get("image")
+            elif isinstance(ref,dict) and isinstance(ref.get("file"),str):
+                x=app.image_for(ref["file"])
+                if x and x["hash"]!=ref.get("hash"):
+                    raise ValueError("Reopen the changed image.")
+            else:
+                x=None
+            if not x or app.JOBS.get(x["k"],{}).get("binned"):
+                raise ValueError("Choose an available image in this studio.")
+            frames.append(x)
+        image=frames[0]
+        field=dict(id=image["k"],axis="Keyframes" if len(frames)>1 else "From a still")
+        destination=data.get("destination","personal")
+        if destination=="personal":
+            studio=replace(studio,shared=False)
+        elif destination!="shared" or not studio.shared:
+            raise ValueError("Choose a valid destination.")
+    else:
+        if studio.shared:
+            raise ValueError("Open your personal Compose field.")
+        field=app.JOBS.get(data["run"])
+        if not field or not studio.owns(field) or field.get("binned") or field["status"]!="complete" or field["mode"]!="compose":
+            raise ValueError("Choose a completed Compose field in your personal studio.")
+        frames=field["images"]
+        if not 2<=len(frames)<=16 or field.get("rowAxis") or not all(x.get("aux") for x in frames):
+            raise ValueError("Choose one row of 2–16 masked images.")
+        ref=data["reference"]
+        image=app.resolve(ref).get("image") if isinstance(ref,str) else app.image_for(ref["file"])
+        if not image or (isinstance(ref,dict) and ref.get("hash")!=image["hash"]):
+            raise ValueError("Choose an available reveal image.")
     prompt=data["prompt"]
     seed=data.get("seed",secrets.randbelow(2**31))
     name=data.get("name","Motion · "+field["axis"])
@@ -195,10 +227,13 @@ def motion_submit(app, studio, data, preview):
     if (not isinstance(prompt,str) or not 1<=len(prompt.strip())<=1200 or "\0" in prompt or
             type(seed)!=int or not 0<=seed<2**31 or not isinstance(name,str) or not 1<=len(name.strip())<=100):
         raise ValueError("Check the prompt, field name or seed.")
-    if target!="auto" and not any(w["name"]==target and w["ltx"] for w in app.RENDER.status(True)["workers"]):
+    if target!="auto" and not any(w["name"]==target and w[capability] for w in app.RENDER.status(True)["workers"]):
         raise ValueError("Choose an online LTX worker.")
     plan=dict(count=len(frames),frames=8*(len(frames)-1)+1,fps=24,seed=seed,
               prompt=prompt.strip(),run=field["id"],reference=image["hash"],target=target)
+    if guided:
+        plan.update(kind="keyframes",frames=57,sourceShared=source_shared,
+                    positions=[round(i*7/max(1,len(frames)-1))*8 for i in range(len(frames))])
     if preview:
         return plan
     store=app.STORE
@@ -212,28 +247,46 @@ def motion_submit(app, studio, data, preview):
             raise ValueError("A source image changed.")
         with Image.open(io.BytesIO(raw)) as im:
             return im.convert(mode).resize((512,512),Image.Resampling.LANCZOS)
-    source=read(field["parent"],field["parentHash"])
-    reveal=read(image["file"],image["hash"])
     hashes={}
-    for i,x in enumerate(frames):
-        matte=read(x["aux"],mode="L")
-        for label,art in [("guide",Image.composite(reveal,source,matte)),("still",read(x["file"],x["hash"]))]:
-            file=f"{label}{i}.png"
-            art.save(folder/"inputs"/file)
+    if guided:
+        for i,x in enumerate(frames):
+            raw=store.media(x["file"]).read_bytes()
+            if digest(raw)!=x["hash"]:
+                raise ValueError("A source image changed.")
+            file=f"guide{i}.png"
+            with Image.open(io.BytesIO(raw)) as im:
+                ImageOps.fit(im.convert("RGB"),(512,512),Image.Resampling.LANCZOS).save(folder/"inputs"/file)
             hashes[file]=sha256(folder/"inputs"/file)
-    plan.update(hashes=hashes,source=field["parentHash"],images=[x["hash"] for x in frames])
+        plan.update(hashes=hashes,source=image["hash"],images=[x["hash"] for x in frames],
+                    sources=[x["file"] for x in frames])
+    else:
+        source=read(field["parent"],field["parentHash"])
+        reveal=read(image["file"],image["hash"])
+        hashes={}
+        for i,x in enumerate(frames):
+            matte=read(x["aux"],mode="L")
+            for label,art in [("guide",Image.composite(reveal,source,matte)),("still",read(x["file"],x["hash"]))]:
+                file=f"{label}{i}.png"
+                art.save(folder/"inputs"/file)
+                hashes[file]=sha256(folder/"inputs"/file)
+        plan.update(hashes=hashes,source=field["parentHash"],images=[x["hash"] for x in frames])
     now=datetime.now(timezone.utc).isoformat()
     story=dict(title=name.strip(),provider="LTX 2.5",date=now[:10],request=prompt,
-               decision="The exact reveal guides LTX. SDXL frames are shown alongside for comparison.",
+               decision="LTX distilled with ordered stills." if guided else "The exact reveal guides LTX. SDXL frames are shown alongside for comparison.",
                editPrompt=prompt,branchPrompt=prompt)
     job=dict(**studio.stamp(),id=key,created=now,mode="import",story=story,renderer="ltx",
              axis="motion",values=["Opening frame"],rowAxis=None,rowValues=[],displayName=story["title"],
              parentRun=field["id"],parent=frames[0]["file"],parentHash=frames[0]["hash"],target=target,
              reference=dict(file=image["file"],hash=image["hash"]),motion=plan,status="queued",images=[],
-             branchDefaults={k:frames[0]["params"][k] for k in ("seed","steps","cfg","scheduler","sampler_name")})
+             branchDefaults={k:frames[0]["params"].get(k,v) for k,v in dict(seed=seed,steps=24,cfg=5,scheduler="normal",sampler_name="euler").items()})
+    if source_shared and not studio.shared:
+        job.update(parent=None,parentRun=None,parentHash=None)
     queue.persist(store,job)
     app.remember(job)
-    return dict(id=key,url=app.page_url()+"?run="+key)
+    url=app.page_url()
+    if source_shared and not studio.shared:
+        url=url.replace("/shared/","/",1)
+    return dict(id=key,url=url+"?run="+key)
 
 
 def motion_recipe(path,j):
@@ -255,7 +308,8 @@ def motion_upload(store,j,d,raw):
         im.thumbnail((320,320))
         im.convert("RGB").save(path/"images/000.jpg",quality=90)
     root=f"../runs/fields/{j['id']}"
-    for stem in ("compare","ltx"):
+    guided=j["motion"].get("kind")=="keyframes"
+    for stem in (("ltx",) if guided else ("compare","ltx")):
         clip=base64.b64decode(d[stem],validate=True)
         require(clip[4:8]==b"ftyp" and digest(clip)==receipt["hashes"][stem])
         (path/f"images/{stem}.mp4").write_bytes(clip)
@@ -265,6 +319,8 @@ def motion_upload(store,j,d,raw):
                comparison=root+"/images/compare.mp4",clip=root+"/images/ltx.mp4",
                params=dict(width=512,height=512,seed=j["motion"]["seed"]),worker=j["worker"],
                prompt=j["motion"]["prompt"],branchDefaults=j["branchDefaults"])
+    if guided:
+        entry.pop("comparison")
     save_json(path/"metadata/000.json",dict(asset=entry,receipt=receipt,story=j["story"]))
     return queue.record(store,j["id"],image=entry)
 
@@ -305,13 +361,13 @@ class Pool:
                 state = "offline" if not online else "rendering" if job else w["state"]
                 row = dict(name=name, state=state)
                 if detailed:
-                    row.update(ltx=online and w.get("ltx",False), ideogram=online and w.get("ideogram",False), seen=w.get("seen"), model=MODEL if w.get("digest")==DIGEST else None,
+                    row.update(keyframes=online and w.get("keyframes",False), ltx=online and w.get("ltx",False), ideogram=online and w.get("ideogram",False), seen=w.get("seen"), model=MODEL if w.get("digest")==DIGEST else None,
                                geometry=w.get("lab",False), seconds=self.samples.get(name),
                                queue=w.get("depth"), job=job["id"] if job else None)
                 result.append(row)
             available = any(w["ideogram"] and time.time()-w["seen"]<35 for w in self.workers.values())
             ltx=any(w["ltx"] and time.time()-w["seen"]<35 for w in self.workers.values())
-            return dict(ltx=ltx, ideogram=available, configured=bool(self.config), online=any(w["state"] in
+            return dict(keyframes=any(w.get("keyframes") and time.time()-w["seen"]<35 for w in self.workers.values()),ltx=ltx, ideogram=available, configured=bool(self.config), online=any(w["state"] in
                         ("ready","rendering","standby") for w in result), workers=result)
 
     def pick(self,j):
@@ -319,7 +375,7 @@ class Pool:
         busy = {row["worker"] for row in self.jobs()}
         if j.get("renderer") in ("ideogram","ltx"):
             candidates = [(w["headroom"],n) for n,w in self.workers.items() if n not in busy
-                          and time.time()-w["seen"]<35 and w[j["renderer"]] and w["headroom"]>0
+                          and time.time()-w["seen"]<35 and w[j["renderer"]] and (not j.get("motion",{}).get("kind") or w.get("keyframes")) and w["headroom"]>0
                           and j.get("target","auto") in ("auto",n)
                           and w["state"]=="standby" and not w["depth"]]
             return max(candidates)[1] if candidates else None
@@ -336,7 +392,7 @@ class Pool:
         headroom=d.get("editGiB",0)
         require(type(headroom) in (int,float) and 0<=headroom<=65536)
         self.workers[name] = dict(seen=time.time(),state=d["state"] if d["digest"]==DIGEST else "unavailable",
-                                  ltx=d.get("ltx")==MOTION, ideogram=d.get("ideogram")==EDIT_REVISION, headroom=headroom,
+                                  keyframes=d.get("keyframes")==1 and d.get("ltx")==MOTION, ltx=d.get("ltx")==MOTION, ideogram=d.get("ideogram")==EDIT_REVISION, headroom=headroom,
                                   depth=d["depth"],digest=d["digest"],lab=d.get("lab") is True)
         if d.get("attempt"):
             j=self.app.JOBS.get(d["id"])

@@ -90,9 +90,9 @@ lesson('fields','In the studio','Fields & branches',
  'A field puts variations side by side. Open one image and make another field from it. Each branch remembers its source, so you can follow a promising detail without losing the other possibilities.',
  'Mixed fields draws from different experiments. Play field steps through a generated field in creation order. Drift fades in one image at a time within your filters. Remix changes the selection without pausing. Use Back to recover a passing image. In full screen, move the pointer or tap to reveal speed and playback controls.',
  'seed transform layers recipes recovery')
-lesson('motion','In the studio','Compare motion with LTX',
- 'Open a personal Compose field with 2–16 images on a single axis. With a connected LTX worker, choose Make motion. Pick a reveal image, press Play to check the moving mask, then describe the motion and generate a comparison.',
- 'The first panel uses the original and reveal image. The middle shows the existing SDXL edits. The last is a silent LTX interpretation guided by the first panel. Step through a frame at a time. Watch a stationary edge for drift. The controls run forward and back, but the model may change the ending.',
+lesson('motion','In the studio','Direct motion with LTX',
+ 'Open a still on a hosted field and choose Motion. Describe an action and what stays still. Add up to four more guiding images in playback order. Try one image for freedom, or two for a specific ending. For a moving mask, open a personal Compose field with 2–16 images on a single axis. With a connected LTX worker, choose Make motion. Pick a reveal image, press Play to check the moving mask, then describe the motion and generate a comparison.',
+ 'In a mask comparison, the first panel uses the original and reveal image. The middle shows the existing SDXL edits. The last is a silent LTX interpretation guided by the first panel. Step through a frame at a time. Watch a stationary edge for drift. The controls run forward and back, but the model may change the ending.',
  'moving mask mandala transform',['motion'])
 lesson('transform','In the studio','Transform with Ideogram',
  'In Fields, open an image and choose Transform. Describe one change and name what should stay. Try “Fill the doorway with a night sky. Keep the stone and the shadows.” The original stays in its field.',
@@ -174,7 +174,7 @@ const hints=[
  'Watch when the original silhouette starts to disappear. A strength of 0.9 does not mean 90% of pixels change.',
  'Compare the first and last positions of an edit. Follow what remains stationary.',
  'Compare the rough silhouette with the rendered scene. This is a recorded video technique.',
- 'Follow one feature as the camera moves. LTX clips here are recorded studies. For motion you can direct today, open Constructions and play Trace, or explore a field in Drift.'
+ 'Follow one feature as the camera moves. LTX clips here are recorded studies. To animate a still choose Motion in Fields, or open Constructions and play Trace, or explore a field in Drift.'
 ]
 const related=['sampler schedule seed','steps schedule seed','sampler steps noise','steps guidance fields','seed denoise steps','noise threshold','geometry seed perlin','perlin guidance','denoise geometry layers','mask guidance seed','motion mask layout','conditioning moving drawing','layout guidance sequence']
 topics.forEach((topic,n)=>{

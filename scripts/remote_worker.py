@@ -76,6 +76,8 @@ class Client:
             options["ideogram"]=EDIT_REVISION
             if self.motion and (self.motion/"verified.txt").is_file() and (self.motion/"render.py").is_file():
                 options["ltx"]=MOTION
+                if (self.motion/"keyframes-v1").is_file():
+                    options["keyframes"]=1
             if not claim and self.state=="standby":
                 try:
                     probe=subprocess.check_output(["/usr/bin/python3","guard.py","probe"],cwd=self.edits,
@@ -244,7 +246,9 @@ class Client:
     def animate(self,j,claim,halted):
         spec=j["motion"]
         count=spec["count"]
-        require(self.motion and self.state=="standby" and type(count)==int and 2<=count<=16)
+        guided=spec.get("kind")=="keyframes"
+        require(self.motion and self.state=="standby" and type(count)==int)
+        require((1<=count<=5 and spec["frames"]==57) if guided else 2<=count<=16)
         require(isinstance(spec["prompt"],str) and 1<=len(spec["prompt"])<=1200
                 and type(spec["seed"])==int and 0<=spec["seed"]<2**31)
         path=self.motion/"series"/claim["attempt"]
@@ -252,7 +256,7 @@ class Client:
         for name in ("guard.py","models","venv","render.py","versions.txt","verified.txt"):
             (path/name).symlink_to(self.motion/name)
         for i in range(count):
-            for kind in ("guide","still"):
+            for kind in (("guide",) if guided else ("guide","still")):
                 name=f"{kind}{i}.png"
                 raw=base64.b64decode(j["inputs"][name],validate=True)
                 require(digest(raw)==spec["hashes"][name])
@@ -270,7 +274,7 @@ class Client:
         def encoded(name):
             return base64.b64encode((path/name).read_bytes()).decode()
         self.deliver(dict(**claim,index=0,png=encoded("poster.png"),hash=sha256(path/"poster.png"),
-                          compare=encoded("compare.mp4"),ltx=encoded("ltx.mp4"),
+                          compare=None if guided else encoded("compare.mp4"),ltx=encoded("ltx.mp4"),
                           receipt=json.loads((path/"result.json").read_bytes())))
 
     def transform(self,j,claim,halted):

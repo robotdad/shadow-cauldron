@@ -21,7 +21,7 @@ def starters(store):
     return json.loads(index.read_text(encoding="utf8"))
 
 
-def snapshot(store, sources, prompt, *, frames=None):
+def snapshot(store, sources, prompt, *, frames=None, media="comparison"):
     if not sources or not isinstance(prompt,str) or len(prompt)>4000:
         raise ValueError("Choose images and an optional shared prompt.")
     key="field-"+uuid.uuid4().hex[:12]
@@ -51,10 +51,10 @@ def snapshot(store, sources, prompt, *, frames=None):
             imported=True,snapshot=True,prompt=job["prompt"],params=dict(width=w,height=h,position=i+1),
             branchDefaults=dict(seed=0,steps=24,cfg=5,scheduler="normal",sampler_name="euler"))
         if frames is not None:
-            # Only the silent rendered triptych and opening poster cross studios.
-            shutil.copyfile(store.media(x["comparison"]),folder/"images/compare.mp4")
-            job.update(motion=dict(frames=frames,fps=24),displayName="Motion comparison")
-            row.update(comparison=base+"/images/compare.mp4")
+            filename="ltx.mp4" if media=="clip" else "compare.mp4"
+            shutil.copyfile(store.media(x[media]),folder/"images"/filename)
+            job.update(motion=dict(frames=frames,fps=24),displayName="Motion" if media=="clip" else "Motion comparison")
+            row[media]=base+"/images/"+filename
         save_json(folder/f"metadata/{name}.json",dict(author=job["author"],asset=row))
         job["images"].append(row)
     # Never include the private identifiers in the served manifest or in any derivative.

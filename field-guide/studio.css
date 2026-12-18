@@ -868,3 +868,14 @@ body.sc-field:has(#field:not([hidden]) #tiles.singleImage)>*{flex-shrink:0}
 @container (max-width:110px){.sc .starCredit{display:none}}
 .driftWall .starCredit{display:none}
 #pickMessage{color:#ffb197}
+
+.sc dialog.directMotion{width:min(94vw,700px)}
+.directMotion video{display:block;width:min(100%,61vh);margin:auto;aspect-ratio:1}
+.directMotion .frames,.directMotion .choices{display:flex;overflow:auto;gap:8px;padding:8px 0}
+.directMotion .frames>div{flex:none;text-align:center}
+.directMotion img{display:block;width:112px;aspect-ratio:1;object-fit:cover;border-radius:6px}
+.directMotion .frames button,.directMotion .choices button{padding:4px;min-width:34px}
+.directMotion .choices img{width:85px}
+.directMotion label:not([hidden]){display:block;margin-top:14px}
+.directMotion textarea,.directMotion select,.directMotion input{display:block;width:100%;max-width:100%}
+.directMotion summary{cursor:pointer;color:var(--gold,#dcb881)}

@@ -100,7 +100,7 @@ Pick a value in the new field and repeat. The diagonal arrow opens existing bran
 Use the path above the images to go back up, or find all fields in Experiments.
 The [offline page](field-guide/field.html) retains the original gallery. Its saved
 references and plans are separate from the live site's browser storage. Use Export
-and Import in Experiments to move them. New plan and LTX remain planning only.
+and Import in Experiments to move them. New plan records a proposal. Hosted Motion renders on a connected LTX worker.
 
 With the Windows SDXL setup, use these optional shortcuts in separate PowerShell terminals from the project directory. Start only the processes that are down.
 
@@ -301,6 +301,10 @@ See [Machine accounts and the hosted studio pilot](notes/host-auth.md) for the i
 ## License
 
 Shadow Cauldron is available under the [MIT License](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.txt) for the InvokeAI attribution. Model weights and external runtimes are distributed separately under their own terms.
+
+## Motion
+
+Select a still in a hosted field and choose **Motion**. Describe a visible action. Use one image for an open ending or add up to four more guiding stills from your current studio. Reorder them with the arrows. The silent clip is 57 frames at 24 fps. LTX takes a square center crop. Shared inputs default to personal output. Choosing Shared publishes the prompt too. Use Share clip from a personal result to share only the video and opening still.
 
 ## Compare motion
 

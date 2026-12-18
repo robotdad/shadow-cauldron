@@ -122,6 +122,106 @@ window.onpopstate=()=>{
  const i=view.findIndex(x=>x.file===q.get('image'))
  if(i>=0)inspect(i)
 }
+function directMotion(x){
+ const panel=studioDialog('Motion')
+ panel.classList.add('directMotion')
+ panel.insertAdjacentHTML('beforeend',`
+  <p>Start with one still or add up to four more to guide the action in order. LTX fills in the movement between them.</p>
+  <div class="frames" aria-label="Playback order"></div>
+  <details><summary>Add a guiding image</summary>
+   <select aria-label="Choose a field"></select><div class="choices"></div>
+  </details>
+  <label>What moves?<textarea rows="3" maxlength="1200" placeholder="The bird dips its head. The thread swings out over the water. The camera stays still."></textarea></label>
+  <label>Title <input maxlength="100" placeholder="Optional"></label>
+  <label class="destination">Save to <select><option value="personal">My studio</option><option value="shared">Shared · everyone sees the clip and prompt</option></select></label>
+  <p>Silent · 2.4 seconds · 512 × 512 center crop · LTX 2.5</p>
+  <p role="status"></p>`)
+ const frames=[x],strip=panel.querySelector('.frames'),list=panel.querySelector('.choices')
+ const picker=panel.querySelector('details'),select=picker.querySelector('select'),message=panel.querySelector('[role=status]')
+ panel.querySelector('.destination').hidden=!space.shared
+ const thumb=(item,title)=>{
+  const img=new Image();img.alt=title;img.src=item.thumb||item.file;img.loading='lazy'
+  return img
+ }
+ function draw(){
+  strip.replaceChildren()
+  frames.forEach((item,i)=>{
+   const cell=document.createElement('div')
+   cell.append(thumb(item,'Frame '+(i+1)))
+   function control(label,text,fn){
+    const b=action(cell,text,()=>{fn();draw()})
+    b.title=label;b.setAttribute('aria-label',label+' '+(i+1))
+   }
+   if(i)control('Move earlier','←',()=>frames.splice(i-1,0,...frames.splice(i,1)))
+   if(frames.length>1)control('Remove','×',()=>frames.splice(i,1))
+   if(i+1<frames.length)control('Move later','→',()=>frames.splice(i+1,0,...frames.splice(i,1)))
+   strip.append(cell)
+  })
+  picker.hidden=frames.length===5
+ }
+ for(const j of [...jobs.values()].filter(j=>j.images.length&&!j.binned).sort((a,b)=>b.created.localeCompare(a.created))){
+  select.add(new Option(j.displayName||axisTitle(j)+' · '+j.id.slice(-5),j.id))
+ }
+ select.value=x.k
+ select.onchange=()=>{
+  list.replaceChildren()
+  jobs.get(select.value)?.images.forEach((item,i)=>{
+   const b=action(list,'',()=>{if(frames.length<5)frames.push(item);picker.open=false;draw()})
+   b.append(thumb(item,'Add image '+(i+1)))
+  })
+ }
+ select.onchange();draw()
+ const button=action(panel,'Generate motion',async()=>{
+  const text=panel.querySelector('textarea'),prompt=text.value.trim()
+  if(!prompt){message.textContent='Describe a movement first.';text.focus();return}
+  button.disabled=true;message.textContent='Preparing your frames…'
+  try{
+   const name=panel.querySelector('input').value.trim()
+   const result=await request('start',{mode:'motion',prompt,...(name?{name}:{}),
+    destination:panel.querySelector('.destination select').value,keyframes:frames.map(({file,hash})=>({file,hash}))})
+   location.assign(result.url+'&watch=1')
+  }catch(e){message.textContent=e.message;button.disabled=false}
+ })
+ button.className='primary'
+ panel.showModal()
+ request('worker').then(w=>{if(!w.keyframes)message.textContent='No compatible LTX worker is connected. Try again when one comes online.'}).catch(()=>{})
+}
+
+function playMotion(x){
+ if(x.comparison)return compareMotion(x)
+ const panel=studioDialog(jobs.get(x.k).displayName||'Motion')
+ panel.classList.add('directMotion')
+ panel.insertAdjacentHTML('beforeend','<video muted loop playsinline controls aria-label="LTX clip"></video><p></p><a download="motion.mp4">Save clip</a>')
+ const v=panel.querySelector('video')
+ panel.querySelector('p').textContent=x.prompt
+ panel.querySelector('a').href=x.clip
+ if(!space.shared&&!space.readonly&&jobs.get(x.k).mine){
+  const share=action(panel,'Share clip…',async()=>{
+   if(!confirm('Share the silent video and opening still with everyone? Your prompt stays private.'))return
+   share.disabled=true
+   try{
+    const result=await request('share',{file:x.file,hash:x.hash,clip:true})
+    location.assign('/shared/'+location.pathname.slice(1)+'?run='+result.id+'&watch=1')
+   }catch(e){share.disabled=false;panel.querySelector('p').textContent=e.message}
+  })
+ }
+ panel.onclose=()=>{v.pause();URL.revokeObjectURL(v.src);panel.remove()}
+ panel.showModal()
+ fetch(x.clip).then(r=>{if(!r.ok)throw Error();return r.blob()}).then(blob=>{
+  if(!panel.open)return
+  v.src=URL.createObjectURL(blob)
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)v.play().catch(()=>{})
+ }).catch(()=>panel.querySelector('p').textContent='Clip unavailable. Reopen the field to try again.')
+}
+let pendingMovie=''
+function watchClip(){
+ const x=jobs.get(pendingMovie)?.images[0]
+ if(!x?.clip&&!x?.comparison)return
+ pendingMovie=''
+ playMotion(x)
+}
+
+
 function compareMotion(x){
  stopDrift()
  const panel=studioDialog('Compare motion')
@@ -335,6 +435,7 @@ function trail(){
   name.textContent=current?.displayName||(current?(current.mode==='prompt'?current.prompt.slice(0,65):axisTitle(current)):title(exact))
   place.append(name)
   if(current?.images.length>1&&!current.binned)action(place,'▷ Play field',()=>playField(current))
+  if(current?.images[0]?.clip&&!current.images[0].comparison)action(place,'▷ Play motion',()=>playMotion(current.images[0])).className='primary'
   if(current?.images[0]?.comparison)action(place,'▷ Compare motion',()=>compareMotion(current.images[0])).className='primary'
   if(current?.mode==='compose'&&current.status==='complete'&&current.mine&&!current.binned&&!current.rowAxis&&current.images.length>=2&&current.images.length<=16){
    const make=action(place,'Make motion',()=>playField(current,true))
@@ -476,6 +577,9 @@ function exchangeDesign(x){
 }
 
 function detailLinks(x){
+ $('motionEdit').hidden=!live||space.readonly||space.provider!=='host'
+ $('motionEdit').textContent=x.clip&&!x.comparison?'▷ Play motion':'Motion'
+ $('motionEdit').onclick=()=>x.clip&&!x.comparison?playMotion(x):directMotion(x)
  $('exchangeDesign').hidden=!live||space.shared||space.readonly||!(space.provider==='host'||location.origin==='http://127.0.0.1:8191')
  $('exchangeDesign').onclick=()=>exchangeDesign(x)
  $('offer').hidden=!space.user||space.shared
@@ -770,6 +874,7 @@ async function refresh(first=false){
  for(const x of j.images)if(!lookup.has(x.file)){lookup.set(x.file,x);all.push(x)}
  }
  if(first)return
+ if(pendingMovie&&pendingMovie===exact)watchClip()
  if(page==='plans')liveDesk()
  else if(!$('detail').open&&!$('sweep').open)render()
  else{trail();if($('detail').open){imageTitle(view[cur]);detailLinks(view[cur])}if($('sweep').open)count()}
@@ -846,8 +951,7 @@ async function boot(){
  const fromImage=lookup.get(params.get('image'))?.k
  if(jobs.has(k)||(!k&&fromImage)){exact=k||fromImage;filters(exact)}
  show('browse')
- const movie=jobs.get(k)?.images[0]
- if(movie?.comparison&&params.get('watch')==='1'){compareMotion(movie);return}
+ if(params.get('watch')==='1'&&jobs.get(k)?.motion){pendingMovie=k;watchClip();return}
  const n=view.findIndex(x=>x.file===params.get('image'));if(n>=0){inspect(n);if(workEntry?.tool==='variations')branchFrom(n,workEntry.state.mode,workEntry)
  else if(params.has('draft')){
  try{

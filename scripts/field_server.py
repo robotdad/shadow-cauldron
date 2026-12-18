@@ -103,13 +103,14 @@ def publish(d):
             rows=[x for x in FILES.values() if x["k"]==k]
             if not rows or d["count"]!=len(rows):
                 raise ValueError("Reopen the field and check the image count.")
-    if d.get("comparison") is True:
-        if len(rows)!=1 or not rows[0].get("comparison") or current.get().provider!="host":
+    if d.get("comparison") is True or d.get("clip") is True:
+        media="clip" if d.get("clip") is True else "comparison"
+        if len(rows)!=1 or not rows[0].get(media) or current.get().provider!="host":
             raise ValueError("Choose one completed motion comparison.")
         parent=JOBS[rows[0]["k"]]
         if not current.get().owns(parent) or parent["status"]!="complete":
             raise ValueError("Choose your own finished comparison.")
-        job=sharing.snapshot(STORE,rows,"",frames=parent["motion"]["frames"])
+        job=sharing.snapshot(STORE,rows,"",frames=parent["motion"]["frames"],media=media)
     else:
         job=sharing.snapshot(STORE,rows,d.get("prompt",""))
     with LOCK:
