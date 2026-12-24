@@ -50,6 +50,30 @@ def check_route(root):
         assert tls.call_args.kwargs["server_hostname"]=="studio.test"
         assert https.call_args.args[:2]==("studio.test",8193)
         conn.request.assert_called_once()
+    sys_cfg=dict(origin="https://studio.test",state=str(root/"system"),
+                 name="test",key="synthetic",certificate="system")
+    with patch.object(worker.ssl,"create_default_context") as default_ctx, \
+         patch.object(worker.http.client,"HTTPSConnection") as https:
+        ctx=default_ctx.return_value
+        conn=https.return_value
+        conn.getresponse.return_value.status=200
+        conn.getresponse.return_value.read.return_value=b"{}"
+        assert worker.Client(sys_cfg).request("poll")=={}
+        assert ctx.minimum_version==worker.ssl.TLSVersion.TLSv1_2
+        conn.connect.assert_called_once()
+        conn.request.assert_called_once()
+    bad_cfg=dict(origin="https://studio.test",state=str(root/"bad"),
+                 name="test",key="synthetic",certificate="not-a-sha256")
+    with patch.object(worker.ssl,"SSLContext"), \
+         patch.object(worker.http.client,"HTTPSConnection") as https:
+        https.return_value.sock.getpeercert.return_value=b"test certificate"
+        try:
+            worker.Client(bad_cfg).request("poll")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Malformed certificate pin accepted")
+        https.return_value.request.assert_not_called()
 
 
 def run(root):

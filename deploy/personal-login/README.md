@@ -42,6 +42,8 @@ location = /access/artist {
 
 Enable shadow-web.service and verify the TLS certificate from a client. Test sign-in, both studios and sign-out from Shared. Do not expose this pilot to the internet. This flow uses an authenticated personal share and the OS account issuer. It does not provide native UGOS desktop single sign-on.
 
+If another reverse proxy terminates TLS in front of nginx, bind nginx so clients cannot bypass the front proxy, configure `set_real_ip_from` and `real_ip_header` in nginx for the front proxy's address (with untrusted forwarded headers stripped at the edge) so `limit_req` and `allow` rules apply per client instead of collapsing into one shared bucket, and emit `Strict-Transport-Security` from the TLS edge.
+
 ## Browser regression check
 
 Cookies from other applications on the same hostname can reach this proxy, even on a different port. The proxy filters incoming cookies before forwarding them. Keep the exact names and 43-character token format in sync with the issuers.

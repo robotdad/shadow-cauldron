@@ -40,6 +40,7 @@ include = [
   "/field-guide/studio.css",
   "/field-guide/studio.html",
   "/field-guide/studio.js",
+  "/field-guide/workers.html",
   "/scripts/collect_art.py",
   "/scripts/composition.py",
   "/scripts/constructions.py",

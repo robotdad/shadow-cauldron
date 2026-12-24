@@ -4,7 +4,7 @@ Read README.md first. Use [the UX review](notes/shadow-cauldron-ux.md) for desig
 
 ## Working agreement
 
-- Work in this repository. Keep Git local unless publication is explicitly requested. Inspect staged files. Keep models, generated catalogs, virtual environments, private notes, logs, credentials and runs out of commits. Back up artwork independently of Git. Preserve the full run tree, its original inputs, the generated catalog and any linked external sources.
+- Work in this repository. Keep Git commits local until push or release publication is explicitly requested. Inspect staged files. Keep models, generated catalogs, virtual environments, private notes, logs, credentials and runs out of commits. Back up artwork independently of Git. Preserve the full run tree, its original inputs, the generated catalog and any linked external sources.
 - Preserve original media and receipts. Create descendants. Keep an artist's observation separate from recorded parameters. Distinguish inputs used as pixels, geometry, masks, palettes and suggested settings. Never imply that a sampler replay used the selected pixels.
 - Keep the image wall quiet. Use Incantation for a proposed reusable creative recipe. Retain plain verbs for actions. An experiment note is a browser record, a draft URL is a server snapshot, and a run has actual outputs. Hosted image stars persist by studio. Shared stars identify the contributor. Personal stars stay private. Local stars remain browser data. Use Curiosities only for explicit collection requests and include technique and ancestry.
 - Do not move an existing runtime or model store. On the original workstation preserve the installed node shim and existing services. Machine administration and remote hosts have separate owners.
@@ -86,3 +86,5 @@ Keep the trusted workstation endpoint and authenticated member endpoint loopback
 ## Hosted pilot and disposable development
 
 See [Machine accounts and the hosted studio pilot](notes/host-auth.md) for the isolated Linux service, local development on port 8194 and verification steps. Keep hosted and workstation data separate. Never forward the workstation endpoints or mount a hosted data root into the development server.
+
+For Borges studio releases, follow [deploy/updates/README.md](deploy/updates/README.md). `companion.py` checks that the signed bundle matches the host's installed `Dockerfile.dockerignore` exactly; do not add or remove files in `deploy/Dockerfile.dockerignore` without coordinating a host-side update first. Worker code (`scripts/remote_worker.py` and its helpers) updates on worker hosts separately from studio image releases.

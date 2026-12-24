@@ -185,9 +185,12 @@ def resolve(url):
         raise ValueError("Open a specific field or image first.")
     chain = []
     k = run
-    while k in JOBS:
+    while k in JOBS and visible(k):
         j = JOBS[k]
-        chain.append({key:v for key,v in j.items() if key not in ("images","_until","_attempt")})
+        item = {key:v for key,v in j.items() if key not in ("images","_until","_attempt")}
+        if not sc.operator:
+            item.pop("error", None)
+        chain.append(item)
         k = j["parentRun"]
     result=dict(run=run, draft=draft, image=FILES.get(file), images=[] if file else rows, lineage=chain[::-1])
     if file and any(item.get("mode")=="import" for item in chain):
@@ -566,7 +569,7 @@ def print_request(data):
 
 
 def allowed(path):
-    guide = {"workers.html","spaces.js","studio.html","studio.js","studio.css","shell.js","palettes.js","palettes.css","construction.html","construction.js","construction.css","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","field.css","guide.js","catalog.js","index.html"}
+    guide = {"workers.html","spaces.js","studio.html","studio.js","studio.css","shell.js","palettes.js","palettes.css","construction.html","construction.js","construction.css","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","guide.js","catalog.js","index.html"}
     if path.parent == HOME and path.name in guide:
         return True
     scene = ROOT.parent / "creative-intelligence/ancient-alive/scene-02"

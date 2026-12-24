@@ -70,7 +70,7 @@ or InvokeAI dependency. Shadow Cauldron was an unfinished attempt to return to t
 - `runs/` retains graphs, receipts, original outputs, grids and previews.
 
 Keep every run in a new directory. Preserve failures and useful earlier revisions.
-Shadow Cauldron is the current working name. Publication remains undecided.
+Shadow Cauldron is published at [github.com/robotdad/shadow-cauldron](https://github.com/robotdad/shadow-cauldron) with its static field guide on GitHub Pages.
 
 ## Reviewing and collecting
 
