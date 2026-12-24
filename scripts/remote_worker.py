@@ -49,10 +49,15 @@ class Client:
         self.depth=0
 
     def request(self, op, **data):
-        # Appliances can use private certificates. Pin before sending credentials.
-        context=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        context.check_hostname=False
-        context.verify_mode=ssl.CERT_NONE
+        cert=self.cfg.get("certificate","")
+        if cert=="system":
+            context=ssl.create_default_context()
+            context.minimum_version=ssl.TLSVersion.TLSv1_2
+        else:
+            # Appliances can use private certificates. Pin before sending credentials.
+            context=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            context.check_hostname=False
+            context.verify_mode=ssl.CERT_NONE
         conn=http.client.HTTPSConnection(self.url.hostname,self.url.port,context=context,timeout=25)
         try:
             if self.address:
@@ -61,7 +66,8 @@ class Client:
                     conn.sock=context.wrap_socket(raw,server_hostname=self.url.hostname)
             else:
                 conn.connect()
-            require(hmac.compare_digest(digest(conn.sock.getpeercert(binary_form=True)),self.cfg["certificate"]))
+            if cert!="system":
+                require(isinstance(cert,str) and len(cert)==64 and hmac.compare_digest(digest(conn.sock.getpeercert(binary_form=True)),cert))
             conn.auto_open=False
             conn.request("POST","/render/v1",json.dumps(dict(op=op,**data)).encode(),
                          {"Content-Type":"application/json","X-Worker":self.cfg["name"],
