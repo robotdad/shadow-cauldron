@@ -21,7 +21,7 @@ if(origin&&origin.startsWith('../runs/')&&origin.endsWith('.png')){
 }
 for(const [key,[title,min,max,value]] of Object.entries(ranges)){
  const label=document.createElement('label'),out=document.createElement('output'),input=document.createElement('input')
- input.type='range';input.min=min;input.max=max;input.value=q.get(key)??value;input.id=key
+ input.type='range';input.min=min;input.max=max;if(key!=='depth')input.step='any';input.value=q.get(key)??value;input.id=key
  out.value=input.value;input.oninput=()=>out.value=input.value;input.onchange=render
  label.append(title,out,input);$('sliders').append(label)
 }
@@ -135,7 +135,9 @@ function address(g){
  if(g)u.searchParams.set('plate',JSON.stringify(g))
  history.replaceState(null,'',u)
 }
+let draftPlate=null
 function render(){
+ draftPlate=null
  for(const id of ['layer','part']){
   for(const o of $(id).options)if(['lens','crescents'].includes(o.value))o.hidden=family!=='vesica'
   if($(id).selectedOptions[0]?.hidden)$(id).value=''
@@ -177,7 +179,7 @@ function openPlate(n,g){
  }
  $('varyColors').hidden=parent!==window
  $('varyColors').href='studio.html?'+new URLSearchParams({palettes:'1',settings:JSON.stringify(paletteSettings(current)),...(origin?{image:origin}:{})})
- $('label').textContent=(index+1)+' / '+cells.length
+ $('label').textContent=describe(current)===describe(cells[index])?(index+1)+' / '+cells.length:'Draft'
  $('name').textContent=terms[current.family][0]
  $('info').textContent=describe(current)+(current.family==='partition'?' · '+2**current.depth+' cells':'')
  $('download').href=plateURL(current);$('download').download=current.family+'-'+current.ratio.replace(':','-')+'-d'+current.depth+'.png'
@@ -193,6 +195,7 @@ function openPlate(n,g){
  }
  $('copy').textContent='Copy pattern URL'
  if(!$('detail').open)$('detail').showModal()
+ document.dispatchEvent(new Event('plateChanged'))
 }
 function revise(){
  const g={...current}
@@ -218,7 +221,7 @@ $('big').onclick=$('enlarge').onclick
 $('detail').onclose=()=>{expand(false);address()}
 $('close').onclick=()=>$('detail').close()
 $('prev').onclick=()=>openPlate(index-1);$('next').onclick=()=>openPlate(index+1)
-$('detail').onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()}
+$('detail').onkeydown=e=>{if(e.target.closest('select,#assistant'))return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()}
 $('dive').onclick=()=>{locked=current.ratio;family=current.family;for(const k of Object.keys(ranges)){$(k).value=current[k];$(k).oninput()};$('axis').value='depth';$('detail').close();render()}
 $('reset').onclick=()=>{locked='';$('axis').value='depth';$('bank').value='simple';$('rows').value=8;for(const k of Object.keys(ranges)){$(k).value=ranges[k][3];$(k).oninput()}render()}
 if(parent!==window)$('back').onclick=e=>{e.preventDefault();parent.postMessage({close:true},location.origin)}
@@ -265,10 +268,15 @@ $('printRoom').onclick=()=>{
 }
 render()
 setupPalettes()
-watchWork('patterns',document.querySelector('aside'),()=>({title:terms[family][0],file:origin,state:{search:location.search}}))
+watchWork('patterns',document.querySelector('aside'),()=>{
+ const params=new URLSearchParams(location.search)
+ if(draftPlate&&!params.has('plate'))params.set('plate',JSON.stringify(draftPlate))
+ return {title:terms[family][0],file:origin,state:{search:'?'+params}}
+})
 if(q.has('plate')){
  const g=JSON.parse(q.get('plate'))
  if(Object.hasOwn(terms,g.family)){
  family=g.family;$('layer').value=g.layer||'';render()
- openPlate(Math.max(0,cells.findIndex(c=>describe(c)===describe(g))),g)}
+ openPlate(Math.max(0,cells.findIndex(c=>describe(c)===describe(g))),g)
+ if(space.assistant)draftPlate=g}
 }

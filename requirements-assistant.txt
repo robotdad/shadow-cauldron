@@ -1,0 +1,5 @@
+# Optional interpreter for the local Geometry assistant only. Python 3.13 tested.
+amplifier-agent==0.31.0
+amplifier-agent-engine==0.31.0
+amplifier-module-provider-github-copilot==2.8.0
+github-copilot-sdk==1.0.15

@@ -1,6 +1,30 @@
 # A studio assistant for Shadow Cauldron
 
-Proposed 2026-12-26 against `b601c1b`. Design and implementation plan only. No release, credential transfer or inference. The first target is the private hosted studio.
+Proposed 2026-12-26 against `b601c1b`. Local Geometry pilot implemented from the plan in `238c0d7`. Fields, Compose and hosted access remain future work.
+
+## Try the local pilot
+
+Keep the normal CPU studio interpreter. Use a second interpreter with the versions in [requirements-assistant.txt](../requirements-assistant.txt) for Amplifier. The local test used Python 3.13.11 for that child. Start the dev studio from the checkout with a Copilot-compatible credential already in the process environment. The tested variable was `GITHUB_TOKEN`. Do not paste credentials into a brief or store them in the checkout.
+
+```powershell
+$env:SHADOW_ASSISTANT_PYTHON = 'C:\path\to\assistant\Scripts\python.exe'
+$env:SHADOW_ASSISTANT_MODEL = 'gpt-6.1-terra'
+python -B scripts/dev_studio.py
+```
+
+Open [harmonic curves](http://127.0.0.1:8194/diffusion-experiments/field-guide/geometry.html?family=harmonic&rows=4) and choose **Assistant** or open any plate and choose **Ask about this plate**. Try “Keep the ratio and amber lines. Show four phases.” Then “Use the third one, vary depth through 2, 4 and 6.” Select a thumbnail to compare. **Apply to draft** uses Geometry autosave. **Undo change** restores the previous plate while the selection remains current. Copy the pattern URL to keep a drawing beyond the disposable session. Stop with Ctrl+C. Leave `SHADOW_ASSISTANT_PYTHON` unset on the normal server to keep the feature off. Sol is an explicit model override, `gpt-6.2-sol`.
+
+This is a trusted loopback pilot. Local processes can use the dev endpoint, so never forward it. Only the private dev or workstation owner studio can enable it. Each request opens an inherited socket pair to a short-lived [Amplifier process](../scripts/plate_agent.py) with a temporary home. No listening agent port. Its sole tool proposes one to four settings on one axis. The agent has no source editor, shell, file, web, delegation or render tools. This limits model actions. The child still runs as the local OS user. Hosted isolation and service credentials are separate work.
+
+Copilot receives typed text, limited recent dialogue, numeric and categorical Geometry settings, the latest ordered proposal and a short guide. No automatic inclusion of images, palettes, private filenames, cookies or other library content. The user can type private information into a brief, so review pasted text. The studio keeps up to eight turns in memory per conversation, expires idle conversations on access after 30 minutes and scopes them by studio, user, session and a random tab key. **Clear** drops studio history. The local service accepts one active turn and 40 attempts per hour. A failed request leaves the draft unchanged. A validated tool submission can survive a failed closing reply with a visible warning.
+
+### Local evidence, 2026-12-26
+
+- Run `python -B scripts/check_assistant.py` with 8194 free for disposable HTTP, scoping, expiry and validation checks. Optionally append the path to a Playwright Python interpreter with Chromium installed. The scripted browser check passed at 1280×900, 1024×768, 390×844 and 360×740, including a fractional draft reload, undo, selection change, interrupted reply and offline recovery. These are simulated viewports. iOS and its software keyboard still need hardware testing. The CPU checks in `check_dev.py` and `check_studio.py` also passed.
+- With the environment above, `python -B scripts/check_assistant_live.py --copilot` sends six synthetic briefs. Earlier versions repeated inspection calls and lost a reply on a provider failure. Another run saw an unavailable engine. Supplying the plate up front and retaining completed tool submissions made the interaction more robust. The final run passed four exact proposal comparisons and two text-only refusals, inspected for meaning. Times ranged from 12.8 to 19.3 seconds. No automatic retries, model switch or guarantee of reliability.
+- With the disposable server running, a Playwright interpreter running `scripts/check_assistant_browser.py http://127.0.0.1:8194 --copilot` exercised one real Terra turn through the editor, compared 22.5° with 15°, applied and undid it. The worker was offline and unconfigured. No GPU use or hosted changes.
+
+## Original design and next steps
 
 ## What an artist sees
 

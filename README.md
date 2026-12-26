@@ -42,6 +42,8 @@ Initialize only once. On subsequent launches activate the environment and run `s
 
 For a disposable studio, run `shadow-cauldron dev` and open [port 8194](http://127.0.0.1:8194/). Its fields disappear on exit. For live frontend development use `python scripts/dev_studio.py` in the checkout. Direct source launchers still use the checkout library by default. Keep one server and one worker per library.
 
+The optional [Geometry assistant pilot](notes/studio-assistant.md) adds in-place previews, comparison, draft application and undo to the local studio. It uses Amplifier Agent with GitHub Copilot and is off by default.
+
 The starter field is separate from the private research library. Never initialize over an existing archive. Study and video links below refer to the original installation.
 
 ### Platform support

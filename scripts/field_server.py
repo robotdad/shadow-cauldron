@@ -1,6 +1,7 @@
 """Loopback-only server for recorded and nested SDXL fields."""
 import base64
 import json
+import os
 import threading
 import traceback
 import uuid
@@ -568,7 +569,15 @@ def print_request(data):
     return dict(id=key,url=page_url()+"?"+urlencode(q))
 
 
+def assistant_model(sc):
+    if os.getenv("SHADOW_ASSISTANT_PYTHON") and (sc.operator or sc.provider == "development"):
+        from plate_assistant import model_for
+        return model_for(sc)
+
+
 def allowed(path):
+    if path.parent == HOME and path.name in {"assistant.css", "assistant.js"}:
+        return True
     guide = {"workers.html","spaces.js","studio.html","studio.js","studio.css","shell.js","palettes.js","palettes.css","construction.html","construction.js","construction.css","print.html","print.js","geometry.html","geometry.js","field.html","field.js","live.js","compose.js","guide.js","catalog.js","index.html"}
     if path.parent == HOME and path.name in guide:
         return True
@@ -790,6 +799,12 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < size <= 1000000:
                 raise ValueError("Invalid request length")
             d = json.loads(self.rfile.read(size))
+            if self.path == "/api/assistant":
+                if size > 16000 or not assistant_model(current.get()):
+                    return self.reply({"error": "Assistant unavailable."}, 403)
+                from plate_assistant import handle
+                status, result = handle(current.get(), d)
+                return self.reply(result, status)
             if self.path=="/api/work":
                 # Drain CPU writers before removing a source, including in-flight branches.
                 if d.get("action")=="deleteField":
@@ -952,7 +967,10 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length",str(len(plate)))
             self.end_headers()
             if self.command!="HEAD":
-                self.wfile.write(plate)
+                try:
+                    self.wfile.write(plate)
+                except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                    pass  # A newer preview superseded this image.
             return
         if route == "/api/fields":
             with LOCK:
@@ -987,6 +1005,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path.parent==HOME:
             if path.suffix==".html":
                 config=dict(user=sc.user,shared=sc.shared,member=not sc.operator and sc.provider!="development",session=sc.session,readonly=sc.readonly,provider=sc.provider)
+                if path.name == "geometry.html" and assistant_model(sc):
+                    config["assistant"] = assistant_model(sc)
                 script="<script>window.shadowStudio="+json.dumps(config)+"</script>"
                 html=path.read_text(encoding="utf8")
                 pos=html.index("<script")

@@ -1,0 +1,56 @@
+/* The assistant temporarily replaces the plate's tools, leaving the drawing in view. */
+body.sc #detail.assisting .predella #close{display:none}
+.sc #detail.assisting .split>.folio,.sc #detail.assisting :is(#parts,#enlarge){display:none}
+.sc #detail.assisting #big{cursor:default;pointer-events:none}
+.sc #detail.assisting .split{display:grid;grid-template-columns:minmax(0,1fr) clamp(345px,39vw,440px)}
+.sc #detail.assisting .mount{min-height:0}
+.sc #detail.assisting .plate-frame{align-self:center}
+.sc #detail.assisting #big{max-height:70dvh}
+.sc #detail #assistant{
+ display:flex;flex-direction:column;min-width:0;height:min(800px,92dvh);padding:18px 20px;gap:10px;
+ color:var(--paper);background:var(--panel);font:14px/1.42 "Segoe UI",sans-serif;overflow:auto
+}
+.sc #assistant :is(.assistHead,.assistRow){display:flex;gap:9px;align-items:center;justify-content:space-between}
+.sc #assistant h2{font:normal 25px var(--serif);margin:0 auto 0 0}
+.sc #assistant button{min-height:38px;font:inherit;padding:7px 11px;line-height:1.25}
+.sc #assistant .assistHead button{border:0;color:var(--fade);background:none}
+.sc #assistant #assistClose{font-size:24px}
+.sc #assistant :is(#assistContext,#assistChange,#assistNotice,.record,#assistStatus){
+ font-size:13px;line-height:1.4;color:var(--fade);margin:0;overflow-wrap:anywhere
+}
+.sc #assistant #assistContext{border-bottom:1px solid var(--edge);padding-bottom:10px}
+.sc #assistant #assistStory{flex:1;min-height:90px;overflow:auto;overscroll-behavior:contain}
+.sc #assistant #assistStory p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0;color:var(--paper)}
+.sc #assistant #assistStory .record{font-size:12px;color:var(--fade)}
+.sc #assistant #assistStory .artist{margin:10px 0 10px 8%;padding:10px 13px;background:#332e23;border-radius:12px 12px 1px 12px}
+.sc #assistant #assistPlates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sc #assistant #assistPlates button{padding:3px;border:1px solid var(--edge);background:var(--ink);color:var(--fade);font-size:12px}
+.sc #assistant #assistPlates button[aria-pressed=true]{border-color:var(--brass);color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
+.sc #assistant #assistPlates img{display:block;width:100%;aspect-ratio:1;margin:0 0 3px;object-fit:contain}
+.sc #assistant :is(#assistChange,#assistStatus){color:var(--brass)}
+.sc #assistant #assistChange{margin:8px 0}
+.sc #assistant #assistStatus:empty{display:none}
+.sc #assistant label{display:block;color:var(--fade);font-size:13px;margin:0 0 4px}
+.sc #assistant textarea{font:16px/1.35 "Segoe UI",sans-serif;box-sizing:border-box;width:100%;min-height:58px;resize:vertical;background:var(--ink);color:var(--paper);border:1px solid #666653;padding:10px;border-radius:8px;margin-bottom:4px}
+.sc #assistant #assistSize{display:none}
+.sc #assistant button:disabled{opacity:.55}
+.sc #askPlate{display:block;margin-top:10px}
+@media(max-width:760px){
+ .sc #detail.assisting{height:94dvh;max-height:min(94dvh,var(--visible,94dvh));overflow:hidden}
+ .sc #detail.assisting .split{height:100%;grid-template-columns:1fr;grid-template-rows:minmax(0,28%) minmax(0,1fr)}
+ .sc #detail.assisting .mount{overflow:hidden;padding:0 8px 10px}
+ .sc #detail.assisting #big{height:100%;width:100%;position:absolute;inset:0}
+ .sc #detail.assisting .plate-frame:before{display:none}
+ .sc #detail #assistant{height:auto;gap:6px;padding:8px 14px max(10px,env(safe-area-inset-bottom));border-radius:14px 14px 0 0;border-top:1px solid var(--edge)}
+ .sc #assistant #assistSize{display:block}
+ .sc #assistant .assistHead{gap:2px}
+ .sc #detail.assistFull .mount{display:none}
+ .sc #detail.assistFull .split{grid-template-rows:minmax(0,1fr)}
+ .sc #assistant #assistPlates img{max-height:min(66px,7dvh)}
+ .sc #assistant #assistStory{min-height:64px}
+ .sc #assistant #assistContext{font-size:12px;padding-bottom:4px}
+ .sc #assistant :is(#assistNotice,#assistChange){font-size:12px}
+ .sc #assistant h2{font-size:21px}
+ .sc #assistant button{padding:5px 8px}
+}
+@media(pointer:coarse){.sc #assistant button,.sc button#askPlate,.sc button#askStudio{min-height:44px;min-width:44px}}

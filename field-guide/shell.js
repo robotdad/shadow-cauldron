@@ -157,6 +157,13 @@
  }
  if(page==='geometry')helpButton('How is this drawn?',()=>document.querySelector('[data-family][aria-pressed=true]')?.dataset.family||'geometry',byId('info')?.parentElement)
  if(page==='geometry')byId('info').after(byId('info').parentElement.querySelector('.lessonLink'))
+ if(page==='geometry'&&space.assistant&&parent===window){
+  const style=document.createElement('link')
+  style.rel='stylesheet';style.href='assistant.css'
+  const script=document.createElement('script')
+  script.src='assistant.js'
+  document.head.append(style,script)
+ }
  if(page==='print')helpButton('About this layer',()=>({pigment:'color',construction:'drawing',finish:'finish',geometry:'geometry'})[byId('layerTitle').textContent.split(' ')[0].toLowerCase()]||'layers',byId('controls')?.querySelector('.bar'))
  if(page==='field'){
   helpButton('How to Transform',()=>'transform',byId('transformDialog')?.querySelector('.transformHead div'))
