@@ -99,7 +99,7 @@ class Client:
             conn.close()
 
     def execute(self, action, ref=None, recipe=None, output=None):
-        if action in ("whoami","worker","ideas"):
+        if action in ("whoami","worker","ideas","favorites"):
             return self.request("/api/agent" if action=="whoami" else "/api/"+action)
         if action in ("fields","status"):
             jobs = self.request("/api/fields")
@@ -164,8 +164,9 @@ def mcp_server():
 
     @server.tool()
     def studio(action:str,reference:str=""):
-        """Read whoami, worker, fields, ideas, status (field ID), or resolve (personal URL)."""
-        if action not in ("whoami","worker","fields","ideas","status","resolve"):
+        """Read whoami, worker, fields, ideas, favorites (newest personal stars first),
+        status (field ID), or resolve (personal URL). Use a favorite's url with view_image."""
+        if action not in ("whoami","worker","fields","ideas","favorites","status","resolve"):
             raise ValueError("Unknown studio action.")
         return Client().execute(action,reference)
 
@@ -207,9 +208,9 @@ def main():
     commands.add_parser("mcp",help="Serve tools over standard input and output")
     for action in ("library","collection-preview","collect"):
         commands.add_parser(action).add_argument("--recipe",type=Path,required=True)
-    for action in ("whoami","worker","ideas","fields","status","resolve","image","plan","draft","start"):
+    for action in ("whoami","worker","ideas","favorites","fields","status","resolve","image","plan","draft","start"):
         sub = commands.add_parser(action)
-        if action not in ("whoami","worker","ideas","fields"):
+        if action not in ("whoami","worker","ideas","favorites","fields"):
             sub.add_argument("reference",help="Personal URL, field ID for status, prompt or motion")
         if action in ("plan","draft","start"):
             sub.add_argument("--recipe",type=Path)

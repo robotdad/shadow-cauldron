@@ -61,6 +61,12 @@ python scripts/agent_client.py draft $link --recipe study.json
 
 Open the returned draft URL and adjust or run it. If the artist requests generation and grants render access, use `python scripts/agent_client.py start $draftLink` and then `python scripts/agent_client.py status $fieldId`. Resolve the returned field URL to pick a new parent. After an uncertain submission check existing fields before retrying. Motion, Design and Transform support planning and starting without a draft. Use `motion` as the reference for a full motion recipe.
 
+## Review personal favorites
+
+Run `python scripts/agent_client.py favorites` or call MCP `studio` with `action="favorites"`. Use the returned image URLs with `resolve` and `image` (MCP `view_image`). Review the selected images before drawing conclusions about the artist's taste.
+
+`GET /api/favorites` returns the signed-in artist's available personal stars, newest first. Each entry has `title`, `run`, `file`, `hash`, `added` and an exact image `url`. This includes starred starter plates. Binned fields and changed or missing catalog entries are omitted. The list follows the same live index as the browser. It excludes Shared and browser-local stars. Draft access is enough. Agents cannot add or remove stars.
+
 ## Personal agent permissions
 
 **Scope.** Both settings allow reading the entire personal studio, including originals, clips, prompts and lineage, checking worker availability, planning and saving drafts. Render access also allows starting personal jobs. Library access independently allows browsing, importing and collecting in the connected personal library. No grant allows Shared, publishing, arbitrary uploads, deletion, queue cancellation, administration or account control. Keep private work on the agreed machines. Ask separately before transmitting it to a provider.

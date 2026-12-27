@@ -101,12 +101,13 @@ def check(server, root):
     call({"Authorization":"Bearer "+grant["code"]},status=401)
     call(dict(agent,Origin=origin),status=403)
     call(dict(agent,Cookie=artist["Cookie"]),status=403)
-    for path in ("/shared/api/fields","/api/worker?detail=1","/api/storage","/"):
+    for path in ("/shared/api/fields","/api/worker?detail=1","/api/storage","/",
+                 "/shared/api/favorites","/api/favorites?user=other"):
         call(agent,status=403,path=path)
-    for action in ("start","stop","share","agent","collect","work","assistant","design","logout"):
+    for action in ("start","stop","share","agent","collect","work","favorite","favorites","assistant","design","logout"):
         call(agent,{},403,"/api/"+action)
     with patch.object(http.client,"HTTPSConnection",Local):
-        assert not client.execute("fields") and not client.execute("ideas")
+        assert not client.execute("fields") and not client.execute("ideas") and not client.execute("favorites")
         concept=dict(title="Last train",brief="Make waiting feel endless.",direction="Leave the platform empty.")
         recipe=dict(concept=concept,prompt="Station",axis="seed",values=[0,72],target="test")
         idea=client.execute("draft","prompt",recipe)["url"]
@@ -150,6 +151,31 @@ def check(server, root):
         choice=client.execute("resolve",source["url"])["images"][0]["url"]
         image=client.execute("resolve",link)["image"]
         assert client.execute("resolve",choice)["image"]["hash"]==image["hash"]
+        def star(headers,x,on=True,route="/api/work"):
+            item=dict(file=x["file"],hash=x["hash"])
+            call(headers,dict(action="favorite",items=[item],on=on),path=route)
+        star(other,seed)
+        star(artist,seed,route="/shared/api/work")
+        assert client.execute("favorites")==[]
+        call(preview,status=403,path="/api/favorites")
+        call(artist,status=403,path="/shared/api/favorites")
+        call(dict(artist,**{"X-Studio":"old"}),status=401,path="/api/favorites")
+        star(artist,seed)
+        star(artist,image)
+        selected,starter=client.execute("favorites")
+        assert selected["url"]==choice and selected["hash"]==image["hash"] and selected["added"]
+        assert set(selected)=={"title","file","hash","run","url","added"}
+        assert starter["run"]=="seedplates" and client.execute("resolve",starter["url"])["image"]["hash"]==seed["hash"]
+        assert len(call(other,path="/api/favorites"))==1
+        with patch.dict(app.JOBS[image["k"]],binned=True):
+            assert client.execute("favorites")==[starter]
+        with patch.dict(app.FILES[image["file"]],hash="changed"):
+            assert client.execute("favorites")==[starter]
+        call(agent,dict(action="favorite",items=[image],on=False),403,"/api/work")
+        assert client.execute("favorites")==[selected,starter]
+        star(artist,image,False)
+        assert client.execute("favorites")==[starter]
+        assert call(artist,dict(action="status"))["activity"][-1]["action"]=="favorites"
         output=root/"copy.png"
         assert client.execute("image",link,output=output)["hash"]==image["hash"]
         assert output.read_bytes()==app.STORE.media(image["file"]).read_bytes()
@@ -212,6 +238,7 @@ def check(server, root):
         call(agent,dict(action="browse"),400,library)
     call(artist,dict(action="revoke"))
     call(agent,status=401)
+    call(agent,status=401,path="/api/favorites")
     call(artist,grant)
     replacement=cli.pair(origin,"artist")
     call(artist,dict(grant,code=replacement["pairingCode"]))
@@ -233,4 +260,4 @@ if __name__=="__main__":
         finally:
             server.shutdown()
             thread.join()
-    print("Pairing, isolation, idea revisions, simulated prompt results, branching and revocation passed.")
+    print("Pairing, isolation, read-only favorites, idea revisions, simulated prompt results, branching and revocation passed.")

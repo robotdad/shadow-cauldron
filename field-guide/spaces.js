@@ -66,7 +66,7 @@ function agentAccess(panel,preset=''){
  section.className='agent-access'
  section.innerHTML='<summary>Agents</summary>'+
   '<p role="status"></p><button data-refresh>Refresh activity</button> <button data-revoke hidden>Disconnect agent</button><ol></ol>'+
-  '<p>Approve only a client you started. It can read all your personal images, clips and prompts, plan changes and save drafts for up to one hour. Signing out here ends access granted here.</p>'+
+  '<p>Approve only a client you started. It can read your personal images, clips, prompts and favorites, plan changes and save drafts for up to one hour. Only you can change your stars. Signing out here ends access granted here.</p>'+
   '<p data-identity></p><label>Client fingerprint<input type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Paste the pairing code"></label>'+
   '<label><input type="checkbox"> Allow personal renders</label>'+
   '<label><input type="checkbox"> Allow reading, importing and collecting in my connected Curiosities library</label>'+

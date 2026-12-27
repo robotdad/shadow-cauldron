@@ -68,7 +68,7 @@ class Handler(app.Handler):
         shared=self.path.startswith("/shared/")
         if shared:
             self.path=self.path[len("/shared"):]
-        if (post or self.path.startswith(("/api/fields","/api/ideas"))) and self.headers.get_all("X-Studio")!=[identity.nonce]:
+        if (post or self.path.startswith(("/api/fields","/api/ideas","/api/favorites"))) and self.headers.get_all("X-Studio")!=[identity.nonce]:
             return self.reply(dict(error="Reload after changing accounts."),401)
         if post and not shared and self.path=="/api/agent":
             if identity.scope!="studio":
@@ -107,7 +107,7 @@ class Handler(app.Handler):
             return self.reply(dict(user=grant.user,scope=grant.scope,library=grant.library,
                                    seconds=max(0,int(grant.expires-auth.clock()))))
         else:
-            allowed=self.path in {"/api/fields","/api/worker","/api/ideas"} or re.fullmatch(
+            allowed=self.path in {"/api/fields","/api/worker","/api/ideas","/api/favorites"} or re.fullmatch(
                 r"/diffusion-experiments/runs/fields/(?:field-[a-f0-9]{12}|seedplates)/images/[a-zA-Z0-9_-]+\.(?:png|jpg|mp4)",
                 self.path)
         if not allowed:

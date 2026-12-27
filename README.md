@@ -147,6 +147,8 @@ showed partial results, completed the fields and reopened the chain after reload
 
 ## Branching and agent access
 
+Star individual images in Personal to show a paired agent which takes you like. Ask it to [review your favorites](notes/field-api.md#review-personal-favorites). The agent can read that selection with a draft grant. Only the artist can change it.
+
 For a hosted personal studio, [pair the agent CLI](notes/field-api.md#pair-a-personal-agent) under **Settings → Agents** with an approval link or a public code. [Start with an idea](notes/field-api.md#start-with-an-idea) or pick an existing image. The agent can develop the brief, try different directions and prepare the first field. Review drafts under **In progress** or allow the agent to start personal renders. This requires a studio release with pairing and idea support.
 
 Use [the live field](http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html) and select an image. Replay varies

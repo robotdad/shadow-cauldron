@@ -1114,6 +1114,24 @@ class Handler(SimpleHTTPRequestHandler):
                 except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
                     pass  # A newer preview superseded this image.
             return
+        if route == "/api/favorites":
+            if sc.provider!="host" or sc.shared or sc.readonly or self.path!=route:
+                return self.reply(dict(error="Open your personal studio."),403)
+            try:
+                with LOCK:
+                    rows=workbench.favorites(STORE,sc,dict(action="favorites"),JOBS,FILES)["items"]
+                    picks=[]
+                    for row in reversed(rows):
+                        if row["user"]!=sc.user:
+                            continue
+                        ref=dict(run=row["run"],image=row["file"])
+                        job=JOBS.get(row["run"],{})
+                        picks.append(dict(run=row["run"],file=row["file"],hash=row["hash"],added=row["added"],
+                                          title=job.get("displayName") or (job.get("story") or {}).get("title") or row["run"],
+                                          url=page_url()+"?"+urlencode(ref)))
+            except (OSError,ValueError,KeyError,TypeError):
+                return self.reply(dict(error="Favorites unavailable."),503)
+            return self.reply(picks)
         if route == "/api/ideas":
             if sc.shared or sc.readonly:
                 return self.reply(dict(error="Open your personal studio."),403)
