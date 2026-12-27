@@ -43,6 +43,7 @@ include = [
   "/field-guide/studio.html",
   "/field-guide/studio.js",
   "/field-guide/workers.html",
+  "/scripts/agent_client.py",
   "/scripts/collect_art.py",
   "/scripts/composition.py",
   "/scripts/constructions.py",

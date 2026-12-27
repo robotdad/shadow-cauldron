@@ -55,6 +55,49 @@ async function studioFetch(route,options={}){
  return response
 }
 if(space.member)window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+function agentAccess(panel){
+ const section=document.createElement('details')
+ section.className='agent-access'
+ section.innerHTML=`<summary>Agent access</summary>
+  <p role="status"></p>
+  <button type="button" data-revoke hidden>Disconnect agent</button>
+  <p>Pair only a client you trust. It can read all your personal images, clips and prompts, plan changes and save drafts for up to one hour. Signing out here ends access granted here.</p>
+  <label>Pairing code<input type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Paste the code from the CLI"></label>
+  <label><input type="checkbox"> Also allow personal renders</label>
+  <button type="button" data-pair disabled>Pair agent</button>`
+ const status=section.querySelector('p')
+ const [code,render]=section.querySelectorAll('input')
+ const pair=section.querySelector('[data-pair]')
+ const revoke=section.querySelector('[data-revoke]')
+ let busy=false
+ function check(){
+  pair.disabled=busy||!/[a-f0-9]{32}/.test(code.value.trim())
+  revoke.disabled=busy
+ }
+ async function update(action){
+  if(busy)return
+  busy=true
+  check()
+  try{
+   const data=action==='pair'?{action,code:code.value.trim(),render:render.checked}:{action}
+   const response=await studioFetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(data)})
+   if(!response.ok)throw Error()
+   const state=await response.json()
+   status.textContent=state.active?'Connected · …'+state.ending+' · '+(state.scope==='render'?'drafts and renders':'drafts only')+' · '+Math.ceil(state.seconds/60)+' min left':'No agent connected'
+   pair.textContent=state.active?'Replace agent':'Pair agent'
+   revoke.hidden=!state.active
+   if(action!=='status'){code.value='';render.checked=false}
+  }catch{
+   status.textContent='Could not verify agent access. Reopen to check.'
+  }finally{busy=false;check()}
+ }
+ code.oninput=check
+ pair.onclick=()=>update('pair')
+ revoke.onclick=()=>update('revoke')
+ section.ontoggle=()=>{if(section.open)update('status')}
+ panel.addEventListener('close',()=>{section.open=false;code.value='';render.checked=false;check()})
+ panel.append(section)
+}
 function studioMenu(nav){
  const settings=iconButton('settings','Settings',showSettings)
  nav.querySelector('.sc-end a').before(settings)
@@ -93,6 +136,7 @@ function studioMenu(nav){
   sessions.onmessage=()=>location.replace('/')
 
   if(space.provider==='host'&&!space.readonly){
+   if(!space.shared)agentAccess(panel)
    const access=document.createElement('a')
    access.href='/login?manage=1'
    access.textContent='Remembered devices'

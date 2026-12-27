@@ -50,12 +50,51 @@ class HostAuth:
         self.clock=clock
         self.codes={}
         self.sessions={}
+        self.agents={}
         self.lock=threading.Lock()
 
     def purge(self):
         for table in (self.codes,self.sessions):
             for key in [k for k,v in table.items() if v.expires<=self.clock()]:
                 del table[key]
+        live={s.nonce for s in self.sessions.values()}
+        for user,grant in list(self.agents.items()):
+            if grant.nonce not in live or grant.expires<=self.clock():
+                del self.agents[user]
+
+    def manage_agent(self,session,data):
+        """One personal grant per artist, bounded by the approving browser session."""
+        with self.lock:
+            self.purge()
+            if session.scope!="studio" or session not in self.sessions.values():
+                raise ValueError("Sign in to your personal studio.")
+            user=session.user
+            if data=={"action":"revoke"}:
+                self.agents.pop(user,None)
+            elif data!={"action":"status"}:
+                if (not isinstance(data,dict) or set(data)!={"action","code","render"}
+                        or data["action"]!="pair" or type(data["render"]) is not bool
+                        or not isinstance(data["code"],str)
+                        or not re.fullmatch("[a-f0-9]{32}",data["code"])):
+                    raise ValueError("Check the pairing code.")
+                self.agents[user]=AgentGrant(user,"render" if data["render"] else "draft",
+                    min(session.expires,self.clock()+3600),session.nonce,data["code"])
+            grant=self.agents.get(user)
+            if not grant:
+                return {"active":False}
+            return dict(active=True,scope=grant.scope,ending=grant.code[-6:],
+                        seconds=max(0,int(grant.expires-self.clock())))
+
+    def identify_agent(self,header):
+        match=re.fullmatch(r"Bearer sc1\.([a-z0-9][a-z0-9._-]{0,47})\.([a-f0-9]{64})",header)
+        if not match:
+            return None
+        code=hashlib.sha256(header[7:].encode("ascii")).hexdigest()[:32]
+        with self.lock:
+            self.purge()
+            grant=self.agents.get(match[1])
+            if grant and secrets.compare_digest(grant.code,code):
+                return grant
 
     def command(self,conn):
         # Only the OS supplies the UID. Protocol accepts exactly one operation.
@@ -103,3 +142,8 @@ class HostAuth:
         with self.lock:
             self.purge()
             return self.sessions.pop(token,None) if logout else self.sessions.get(token)
+
+
+@dataclass(frozen=True)
+class AgentGrant(Grant):
+    code: str

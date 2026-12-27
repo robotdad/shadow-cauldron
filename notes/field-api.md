@@ -1,5 +1,37 @@
 # Working from a field link
 
+## Pair a personal agent
+
+Use a hosted build with **Agent access**. The artist signs in normally. The agent never needs a password, recovery code, browser cookie or worker key.
+
+1. On the agent machine run `python scripts/agent_client.py pair https://studio.example.test artist`. Substitute the exact HTTPS origin and the studio username. This creates a new local key and prints its public pairing code. Check the origin and account together.
+2. In Personal open **Account and studios → Agent access**. Paste the code from your trusted client. Leave **Also allow personal renders** off for the first pass. Choose **Pair agent** and check the last six characters.
+3. Run `python scripts/agent_client.py whoami` and check the account, scope and seconds left. A mistyped code or a different account will fail here. From an image choose **Share → Copy link** and paste it into the conversation. Copying a link grants no access by itself.
+4. In the same checkout use the commands below. The example takes two steps away from the original with Evolve. Save the JSON recipe below as `study.json` in a scratch directory. Keep downloaded work and recipes outside source control.
+
+```json
+{"mode":"evolve","axis":"denoise","values":[0.3,0.5]}
+```
+
+```powershell
+python scripts/agent_client.py fields
+python scripts/agent_client.py resolve $link
+python scripts/agent_client.py image $link $newPngPath
+python scripts/agent_client.py worker
+python scripts/agent_client.py plan $link --recipe study.json
+python scripts/agent_client.py draft $link --recipe study.json
+```
+
+Open the returned draft URL and adjust or run it. If the artist requests generation and grants render access, use `python scripts/agent_client.py start $draftLink` and then `python scripts/agent_client.py status $fieldId`. Resolve the returned field URL to pick a new parent. After an uncertain submission check existing fields before retrying. Drafts require a supported image branch. For prompt or motion plans and starts, use `prompt` or `motion` as the reference and supply the full recipe. Motion, Design and Transform support planning and starting without a draft.
+
+**Scope.** Both settings allow reading the entire personal studio, including originals, clips, prompts and lineage, checking worker availability, planning and saving drafts. Render access also allows starting personal jobs. Neither grants Shared, publishing, collection, uploads, deletion, queue cancellation, administration or account control. Keep private work on the agreed machines. Ask separately before transmitting it to a provider.
+
+**Lifetime.** Use **Disconnect agent** to revoke access. One grant per artist lasts up to an hour, ends with the approving browser session and disappears on studio restart. Replacement ends the previous grant. Already queued jobs continue. The CLI stores one key at `~/.shadow-cauldron-agent` using current-user DPAPI on Windows or a 0600 file on POSIX. Running `pair` replaces the local key. Disconnect the old grant in the studio before switching clients or sites.
+
+**Protocol.** The signed-in personal browser alone manages grants via `POST /api/agent` using the usual session, origin and nonce headers. Actions are `status`, `revoke` and `pair` with a 32-character lowercase hexadecimal fingerprint and boolean `render`. The CLI sends its bearer credential in the Authorization header over HTTPS, without cookies, Origin or X-Studio. Keep authorization headers out of proxy logs. `GET /api/agent` verifies the grant. Other calls use the field routes below with the same JSON and X-Field headers. Test with `python scripts/check_agent.py`. After rollout verify header forwarding through the actual TLS proxy, a personal draft round trip and revocation before trying a requested render.
+
+## Workstation links
+
 Open the live app at http://127.0.0.1:8191/. Only clients on Ducasse can use
 these links. An image link identifies the inspected cell. Copy field URL refers to
 the whole run. Copy draft URL writes a local snapshot including any mask strokes,

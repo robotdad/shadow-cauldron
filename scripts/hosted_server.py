@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import signal
 import socketserver
@@ -27,6 +28,8 @@ class Handler(app.Handler):
         auth=self.server.auth
         if self.headers.get_all("Host")!=[auth.host]:
             return self.send_error(403)
+        if "Authorization" in self.headers:
+            return self.agent_request(post)
         if post and self.path=="/render/v1":
             name=self.headers.get("X-Worker","")
             if (self.headers.get("Origin") or self.headers.get("Cookie") or
@@ -67,8 +70,47 @@ class Handler(app.Handler):
             self.path=self.path[len("/shared"):]
         if (post or self.path.startswith("/api/fields")) and self.headers.get_all("X-Studio")!=[identity.nonce]:
             return self.reply(dict(error="Reload after changing accounts."),401)
+        if post and not shared and self.path=="/api/agent":
+            if identity.scope!="studio":
+                return self.reply(dict(error="Sign in to your personal studio."),403)
+            try:
+                size=int(self.headers.get("Content-Length","0"))
+                if not 0<size<=256:
+                    raise ValueError
+                result=auth.manage_agent(identity,json.loads(self.rfile.read(size)))
+            except (ValueError,TypeError):
+                return self.reply(dict(error="Check the pairing request."),400)
+            return self.reply(result)
         sc=Studio(identity.user,shared,auth.host,identity.nonce,"host",identity.scope=="preview")
         return self.serve_studio(sc,post)
+
+    def agent_request(self,post):
+        # The personal-login proxy forwards an empty session cookie for CLI calls.
+        auth=self.server.auth
+        headers=self.headers
+        if (len(headers.get_all("Authorization"))!=1 or "Origin" in headers
+                or "X-Studio" in headers or "Sec-Fetch-Site" in headers
+                or any(c not in ("",COOKIE+"=") for c in headers.get_all("Cookie",[]))):
+            return self.reply(dict(error="Use a separate agent session."),403)
+        grant=auth.identify_agent(headers["Authorization"])
+        if not grant:
+            return self.reply(dict(error="Pair the client in your personal studio."),401)
+        if post:
+            if headers.get_all("Content-Type")!=["application/json"] or headers.get_all("X-Field")!=["1"]:
+                return self.reply(dict(error="Expected a field request."),403)
+            allowed=self.path in {"/api/resolve","/api/plan","/api/draft"}
+            if grant.scope=="render" and self.path=="/api/start":
+                allowed=True
+        elif self.command=="GET" and self.path=="/api/agent":
+            return self.reply(dict(user=grant.user,scope=grant.scope,
+                                   seconds=max(0,int(grant.expires-auth.clock()))))
+        else:
+            allowed=self.path in {"/api/fields","/api/worker"} or re.fullmatch(
+                r"/diffusion-experiments/runs/fields/(?:field-[a-f0-9]{12}|seedplates)/images/[a-zA-Z0-9_-]+\.(?:png|jpg|mp4)",
+                self.path)
+        if not allowed:
+            return self.reply(dict(error="Outside this personal agent grant."),403)
+        return self.serve_studio(Studio(grant.user,False,auth.host,"","host"),post)
 
     def set_session(self,token):
         self.send_response(204)

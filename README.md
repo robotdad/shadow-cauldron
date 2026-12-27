@@ -147,6 +147,8 @@ showed partial results, completed the fields and reopened the chain after reload
 
 ## Branching and agent access
 
+For a hosted personal studio, [pair the agent CLI](notes/field-api.md#pair-a-personal-agent) under **Account and studios → Agent access**. You can review drafts yourself or allow the agent to start personal renders. This requires a studio release with pairing support.
+
 Use [the live field](http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html) and select an image. Replay varies
 the original recipe. Evolve starts from the displayed pixels. Compose lets you
 paint an edit or protection mask, set a rotation center and vary its geometry.

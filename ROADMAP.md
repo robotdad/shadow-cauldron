@@ -37,7 +37,9 @@ Scrub two takes together, inspect loop joins, and keep sound for a later experim
 
 ## 4 · Conversational projects
 
-Borrow the version and activity ideas from [Image Design Smart Tool](https://github.com/DavidKoleczek/image-design-smart-tool/tree/main/src/image_design/capabilities). Keep a short creative brief, a pinned comparison and a decision log for a family of fields. Let a user paste an image link, inspect a proposed recipe, run it, steer the next branch and return to any previous result. Use the same scoped API for the interface and the agent. Keep provider choices explicit. A private studio is never an implicit upload permission.
+**In source** [Pair a personal agent](notes/field-api.md#pair-a-personal-agent) for a conversation. Paste an image link into chat, ask for a small variation and open the returned draft in the studio. Run it there or grant temporary render access. Pick a result and branch again. The CLI and the interface use the same field API. Disposable tests cover pairing through a queued child field. Hosted rollout and live rendering still need verification.
+
+**Next** Keep a short creative brief, a pinned comparison and a decision log for a family of fields. Return to a previous result and see which choices came from the artist or the agent. Borrow version and activity ideas from [Image Design Smart Tool](https://github.com/DavidKoleczek/image-design-smart-tool/tree/main/src/image_design/capabilities). Keep provider choices explicit. A private studio is never an implicit upload permission.
 
 ## 5 · Grow the public cabinet of examples
 
