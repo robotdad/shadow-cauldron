@@ -48,11 +48,19 @@ def run(root):
     def plan(**kw):
         return motion_submit(app,current.get(),{**args,**kw},True)
     reject(plan)
+    assert pool.status()["h3State"]=="offline"
     client=H3Client(dict(origin="https://example.test",state=str(root/"worker")))
     client.request=lambda op,**kw:pool.handle("h3",dict(op=op,**kw))
     client.state="busy"
     assert not client.poll()
     assert pool.status()["h3"] and pool.status()["keyframes"]
+    assert pool.status()["h3State"]=="busy"
+    client.state="standby"
+    assert not client.poll() and pool.status()["h3State"]=="ready"
+    pool.workers["h3"]["seen"]-=36
+    assert not pool.status()["h3"] and pool.status()["h3State"]=="offline"
+    client.state="busy"
+    assert not client.poll()
     assert [w["name"] for w in pool.status()["workers"]]==["old"]
     assert pool.status(True)["workers"][0]["model"]=="MiniMax H3"
     for count in range(2,6):
@@ -78,6 +86,7 @@ def run(root):
     assert j["renderer"]=="h3" and j["id"]==pending["id"]
     claim=dict(id=j["id"],attempt=packet["attempt"])
     assert client.poll(**claim)["status"]=="running"
+    assert pool.status()["h3State"]=="busy"
     reject(stage,root/"bad",dict(j,inputs={**j["inputs"],"guide0.png":"AAAA"}))
     path=root/"take"
     stage(path,j)
@@ -127,6 +136,7 @@ def run(root):
     pending=motion_submit(app,current.get(),args,False)
     def simulate(cmd,cwd):
         assert cmd[0]=="systemd-run" and cmd[-1]=="once"
+        assert {"--property=MemoryHigh=104G","--property=MemoryMax=110G","--property=MemorySwapMax=0"} <= set(cmd)
         spec=json.loads((cwd/"motion.json").read_text())
         assert spec["transitions"]==args["transitions"]
         receipt=json.loads((path/"result.json").read_text())

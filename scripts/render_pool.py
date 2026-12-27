@@ -448,14 +448,20 @@ class Pool:
         with self.app.LOCK:
             self.expire()
             result = []
+            h3_state = "offline"
             for name in self.config:
                 w = self.workers.get(name, {})
-                # The public worker list feeds the SDXL target picker. H3 has its own capability.
-                if not detailed and w.get("h3"):
-                    continue
                 job = next((j for j in self.jobs() if j["worker"]==name), None)
                 online = time.time()-w.get("seen",0) < 35
                 state = "offline" if not online else "rendering" if job else w["state"]
+                if w.get("h3"):
+                    # Match dispatch eligibility. A heartbeat during a render is not a free slot.
+                    if state == "standby" and not w["depth"]:
+                        h3_state = "ready"
+                    elif online and h3_state == "offline":
+                        h3_state = "busy"
+                    if not detailed:  # Keep dedicated workers out of the SDXL picker.
+                        continue
                 row = dict(name=name, state=state)
                 if detailed:
                     row.update(h3=online and w.get("h3",False), keyframes=online and w.get("keyframes",False), ltx=online and w.get("ltx",False), ideogram=online and w.get("ideogram",False), seen=w.get("seen"), model="MiniMax H3" if w.get("h3") else MODEL if w.get("digest")==DIGEST else None,
@@ -465,7 +471,7 @@ class Pool:
             available = any(w["ideogram"] and time.time()-w["seen"]<35 for w in self.workers.values())
             ltx=any(w["ltx"] and time.time()-w["seen"]<35 for w in self.workers.values())
             design=any(w.get("design") and time.time()-w["seen"]<35 for w in self.workers.values())
-            return dict(h3=any(w.get("h3") and time.time()-w["seen"]<35 for w in self.workers.values()),
+            return dict(h3=h3_state!="offline", h3State=h3_state,
                         design=design,keyframes=any(w.get("keyframes") and time.time()-w["seen"]<35 for w in self.workers.values()),ltx=ltx, ideogram=available, configured=bool(self.config), online=any(w["state"] in
                         ("ready","rendering","standby") for w in result if not w.get("h3")), workers=result)
 

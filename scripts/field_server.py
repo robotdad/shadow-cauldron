@@ -1070,6 +1070,8 @@ class Handler(SimpleHTTPRequestHandler):
                         return self.reply({"error":"Admin access required"},403)
                 state=RENDER.status(admin and "detail" in parse_qs(urlsplit(self.path).query))
                 state["h3"]=state["h3"] and sc.provider=="host" and not sc.readonly
+                if not state["h3"]:
+                    state["h3State"]="offline"
                 state["ltx"]=state["ltx"] and sc.provider=="host" and not sc.shared and not sc.readonly
                 state["ideogram"]=state["ideogram"] and sc.provider=="host" and not sc.readonly and not sc.shared
                 return self.reply(state)

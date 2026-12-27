@@ -374,7 +374,9 @@ function directMotion(x,initial=[x],resume=null){
  const flow=()=>model.value==='h3'
  function capability(){
   const ok=flow()?available?.h3:available?.keyframes
-  panel.querySelector('.availability').textContent=available&&!ok?'No compatible '+(flow()?'H3':'LTX')+' worker is connected. You can still save a draft.':''
+  const hint=panel.querySelector('.availability')
+  hint.textContent=available&&!ok?'No compatible '+(flow()?'H3':'LTX')+' worker is connected. You can still save a draft.':''
+  if(flow()&&ok&&available.h3State==='busy')hint.textContent='H3 is connected and busy. Your clip will wait in the queue until a worker is free.'
  }
  function redrawEdges(){
   const h=flow(),n=frames.length

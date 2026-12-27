@@ -580,7 +580,8 @@ async function hostedSettings(request){
    for(const [value,label] of values)el.add(new Option(label,value))
    el.value=cfg[key]
   }
-  choice('motion','Motion model',[['ltx','LTX 2.5'],['h3',pool.h3?'MiniMax H3':'MiniMax H3 · offline']])
+  const h3Label=!pool.h3?'MiniMax H3 · offline':pool.h3State==='busy'?'MiniMax H3 · busy':'MiniMax H3'
+  choice('motion','Motion model',[['ltx','LTX 2.5'],['h3',h3Label]])
   choice('target','SDXL render on',[['auto','First available'],...pool.workers.filter(w=>!w.h3).map(w=>[w.name,w.name+' · '+w.state])])
   choice('count','Variations',[1,4,8,16,32].map(n=>[n,n]))
   choice('sampler','Sampler',samplerNames.map(name=>[name,name]))

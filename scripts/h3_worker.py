@@ -60,6 +60,8 @@ class H3Client(Client):
         if halted.is_set():
             return
         with subprocess.Popen(["systemd-run","--user","--scope","--quiet",
+                               "--property=MemoryHigh=104G","--property=MemoryMax=110G",
+                               "--property=MemorySwapMax=0",
                                "--unit=shadow-h3-"+claim["attempt"],"bash",LAUNCH,"once"],cwd=path) as proc:
             while proc.poll() is None:
                 if halted.wait(1):

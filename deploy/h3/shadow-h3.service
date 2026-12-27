@@ -1,0 +1,24 @@
+[Unit]
+Description=Shadow Cauldron dedicated H3 motion worker
+After=network-online.target
+ConditionPathExists=%h/.config/shadow-cauldron/h3-worker.json
+ConditionPathExists=%h/.local/share/shadow-cauldron/h3/runtime/verified-h3-v1
+
+[Service]
+Type=simple
+UMask=0077
+WorkingDirectory=%h/.local/share/shadow-cauldron/h3/app
+Environment=SHADOW_H3_HOME=%h/.local/share/shadow-cauldron/h3/runtime
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=HF_HUB_OFFLINE=1
+ExecStart=%h/.local/share/shadow-cauldron/h3/python -B scripts/h3_worker.py %h/.config/shadow-cauldron/h3-worker.json
+MemoryHigh=104G
+MemoryMax=110G
+MemorySwapMax=0
+OOMPolicy=stop
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

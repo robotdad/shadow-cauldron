@@ -14,6 +14,10 @@ Set `SHADOW_H3_HOME` to the absolute path of a private runtime with the followin
 
 ## Qualification and operation
 
+For a persistent installation use the [user service](shadow-h3.service). Under `~/.local/share/shadow-cauldron/h3`, place the separate worker checkout in `app`, point `python` at the qualified interpreter and `runtime` at the qualified runtime. Use a private state directory outside the checkout. Install the unit under `~/.config/systemd/user` after enrollment. The unit and each transient render scope use the same memory limits. Test admission on the target before enabling it.
+
+The coordinator reports `h3State` on `GET /api/worker`. A ready worker can claim a job. Busy workers accept queued work through the coordinator. Offline means no recent H3 heartbeat. The existing `h3` capability stays true for both ready and busy workers.
+
 1. From the runtime directory verify the files with `sha256sum -c /path/to/deploy/h3/models.sha256`. Run `python scripts/check_h3.py` in the source checkout with the studio dependencies and FFmpeg tools. This uses synthetic frames on CPU.
 2. Use `h3_worker.stage` on a test recipe in a new private attempt directory. Run `bash /path/to/deploy/h3/launch.sh check` from there for CPU validation. For a live test use a **fresh** attempt and run `bash /path/to/deploy/h3/launch.sh once` in a transient user scope during an admitted window. Check both open and closed outputs, decoded counts, poster, receipt and cleanup. Mark successful qualification with `verified-h3-v1` in the runtime directory. Requalify on a model, custom node or runtime change.
 3. Use the [worker enrollment procedure](../workers/README.md) with a distinct name, key and private state path. Deploy the scripts directory and this directory together on the worker. Run `python scripts/h3_worker.py /path/to/private-worker.json --once` for one poll, or omit `--once` for the loop. It uses the existing outbound TLS client. Protect attempt folders as private media. They contain the guides, prompts, output frames, logs and receipt.
