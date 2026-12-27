@@ -233,14 +233,41 @@ def edit_recipe(path, job):
 MOTION = "ltx-2.5-layout-v1"
 
 
+H3 = "h3-flow-v1"
+MOTION_RENDERERS = ("ltx","h3")
+SPECIAL = ("ideogram", *MOTION_RENDERERS)
+
+
+def h3_plan(count, transitions, loop):
+    """56 opening frames, 51 new per continuation, 46 net for closure."""
+    if not 2 <= count <= 5 or type(loop) is not bool:
+        raise ValueError("H3 needs two to five guides and a loop choice.")
+    if not isinstance(transitions,list) or len(transitions)!=count-1+int(loop):
+        raise ValueError("Give each transition one direction, including the return if looping.")
+    if any(not isinstance(s,str) or not 1<=len(s.strip())<=1200 or "\0" in s for s in transitions):
+        raise ValueError("Describe each transition in 1–1200 characters.")
+    return dict(revision=H3,loop=loop,transitions=[s.strip() for s in transitions],
+                frames=56+51*(count-2)+46*loop,windows=[56]+[73]*(count-2)+[56]*loop,
+                context=22,locked=10,crop="center",width=512,height=512)
+
+
 def motion_submit(app, studio, data, preview):
-    """Freeze an ordered mask field and an exact reveal before releasing the browser."""
+    """Freeze verified inputs and backend-specific directions before releasing the browser."""
     guided="keyframes" in data
-    capability="keyframes" if guided else "ltx"
+    renderer=data.get("renderer","ltx")
+    if renderer not in MOTION_RENDERERS:
+        raise ValueError("Choose LTX or H3.")
+    h3=renderer=="h3"
+    if h3 and not guided:
+        raise ValueError("H3 requires image guides.")
+    model="MiniMax H3" if h3 else "LTX 2.5"
+    capability="h3" if h3 else ("keyframes" if guided else "ltx")
     if studio.provider!="host" or studio.readonly or not app.RENDER.status()[capability]:
-        raise ValueError("Connect a compatible LTX worker.")
+        raise ValueError(f"Connect a compatible {model} worker.")
     allowed={"keyframes","destination"} if guided else {"run","reference"}
-    if set(data)-allowed-{"mode","prompt","seed","name","target"}:
+    allowed.add("renderer")
+    allowed.update({"transitions","loop"} if h3 else {"prompt"})
+    if set(data)-allowed-{"mode","seed","name","target"}:
         raise ValueError("Unknown motion option.")
     source_shared=studio.shared
     if guided:
@@ -280,18 +307,21 @@ def motion_submit(app, studio, data, preview):
         image=app.resolve(ref).get("image") if isinstance(ref,str) else app.image_for(ref["file"])
         if not image or (isinstance(ref,dict) and ref.get("hash")!=image["hash"]):
             raise ValueError("Choose an available reveal image.")
-    prompt=data["prompt"]
+    flow=h3_plan(len(frames),data.get("transitions"),data.get("loop",False)) if h3 else None
+    prompt="\n".join(flow["transitions"]) if h3 else data["prompt"]
     seed=data.get("seed",secrets.randbelow(2**31))
     name=data.get("name","Motion · "+field["axis"])
     target=data.get("target","auto")
-    if (not isinstance(prompt,str) or not 1<=len(prompt.strip())<=1200 or "\0" in prompt or
+    if (not isinstance(prompt,str) or not 1<=len(prompt.strip())<=(6004 if h3 else 1200) or "\0" in prompt or
             type(seed)!=int or not 0<=seed<2**31 or not isinstance(name,str) or not 1<=len(name.strip())<=100):
         raise ValueError("Check the prompt, field name or seed.")
     if target!="auto" and not any(w["name"]==target and w[capability] for w in app.RENDER.status(True)["workers"]):
-        raise ValueError("Choose an online LTX worker.")
+        raise ValueError(f"Choose an online {model} worker.")
     plan=dict(count=len(frames),frames=8*(len(frames)-1)+1,fps=24,seed=seed,
               prompt=prompt.strip(),run=field["id"],reference=image["hash"],target=target)
-    if guided:
+    if h3:
+        plan.update(kind="flow",sourceShared=source_shared,**flow)
+    elif guided:
         plan.update(kind="keyframes",frames=57,sourceShared=source_shared,
                     positions=[round(i*7/max(1,len(frames)-1))*8 for i in range(len(frames))])
     if preview:
@@ -331,10 +361,10 @@ def motion_submit(app, studio, data, preview):
                 hashes[file]=sha256(folder/"inputs"/file)
         plan.update(hashes=hashes,source=field["parentHash"],images=[x["hash"] for x in frames])
     now=datetime.now(timezone.utc).isoformat()
-    story=dict(title=name.strip(),provider="LTX 2.5",date=now[:10],request=prompt,
-               decision="LTX distilled with ordered stills." if guided else "The exact reveal guides LTX. SDXL frames are shown alongside for comparison.",
+    story=dict(title=name.strip(),provider=model,date=now[:10],request=prompt,
+               decision="H3 with directed transitions." if h3 else "LTX distilled with ordered stills." if guided else "The exact reveal guides LTX. SDXL frames are shown alongside for comparison.",
                editPrompt=prompt,branchPrompt=prompt)
-    job=dict(**studio.stamp(),id=key,created=now,mode="import",story=story,renderer="ltx",
+    job=dict(**studio.stamp(),id=key,created=now,mode="import",story=story,renderer=renderer,
              axis="motion",values=["Opening frame"],rowAxis=None,rowValues=[],displayName=story["title"],
              parentRun=field["id"],parent=frames[0]["file"],parentHash=frames[0]["hash"],target=target,
              reference=dict(file=image["file"],hash=image["hash"]),motion=plan,status="queued",images=[],
@@ -356,7 +386,7 @@ def motion_recipe(path,j):
         raw=(path/"inputs"/file).read_bytes()
         require(digest(raw)==expected)
         inputs[file]=base64.b64encode(raw).decode()
-    return dict(id=j["id"],renderer="ltx",motion=j["motion"],inputs=inputs)
+    return dict(id=j["id"],renderer=j["renderer"],motion=j["motion"],inputs=inputs)
 
 
 def motion_upload(store,j,d,raw):
@@ -368,15 +398,19 @@ def motion_upload(store,j,d,raw):
         im.thumbnail((320,320))
         im.convert("RGB").save(path/"images/000.jpg",quality=90)
     root=f"../runs/fields/{j['id']}"
-    guided=j["motion"].get("kind")=="keyframes"
-    for stem in (("ltx",) if guided else ("compare","ltx")):
+    renderer=j["renderer"]
+    guided=j["motion"].get("kind") in ("keyframes","flow")
+    if renderer=="h3":
+        require(receipt["revision"]==H3 and receipt["frames"]==j["motion"]["frames"]
+                and receipt["fps"]==24 and receipt["hashes"]["poster"]==d["hash"])
+    for stem in ((renderer,) if guided else ("compare","ltx")):
         clip=base64.b64decode(d[stem],validate=True)
         require(clip[4:8]==b"ftyp" and digest(clip)==receipt["hashes"][stem])
         (path/f"images/{stem}.mp4").write_bytes(clip)
     (path/"images/000.png").write_bytes(raw)
     entry=dict(k=j["id"],file=root+"/images/000.png",thumb=root+"/images/000.jpg",
-               meta=root+"/metadata/000.json",hash=d["hash"],model="LTX 2.5",imported=True,
-               comparison=root+"/images/compare.mp4",clip=root+"/images/ltx.mp4",
+               meta=root+"/metadata/000.json",hash=d["hash"],model=j["story"]["provider"],imported=True,
+               comparison=root+"/images/compare.mp4",clip=root+f"/images/{renderer}.mp4",
                params=dict(width=512,height=512,seed=j["motion"]["seed"]),worker=j["worker"],
                prompt=j["motion"]["prompt"],branchDefaults=j["branchDefaults"])
     if guided:
@@ -416,27 +450,34 @@ class Pool:
             result = []
             for name in self.config:
                 w = self.workers.get(name, {})
+                # The public worker list feeds the SDXL target picker. H3 has its own capability.
+                if not detailed and w.get("h3"):
+                    continue
                 job = next((j for j in self.jobs() if j["worker"]==name), None)
                 online = time.time()-w.get("seen",0) < 35
                 state = "offline" if not online else "rendering" if job else w["state"]
                 row = dict(name=name, state=state)
                 if detailed:
-                    row.update(keyframes=online and w.get("keyframes",False), ltx=online and w.get("ltx",False), ideogram=online and w.get("ideogram",False), seen=w.get("seen"), model=MODEL if w.get("digest")==DIGEST else None,
+                    row.update(h3=online and w.get("h3",False), keyframes=online and w.get("keyframes",False), ltx=online and w.get("ltx",False), ideogram=online and w.get("ideogram",False), seen=w.get("seen"), model="MiniMax H3" if w.get("h3") else MODEL if w.get("digest")==DIGEST else None,
                                geometry=w.get("lab",False), seconds=self.samples.get(name),
                                queue=w.get("depth"), job=job["id"] if job else None)
                 result.append(row)
             available = any(w["ideogram"] and time.time()-w["seen"]<35 for w in self.workers.values())
             ltx=any(w["ltx"] and time.time()-w["seen"]<35 for w in self.workers.values())
             design=any(w.get("design") and time.time()-w["seen"]<35 for w in self.workers.values())
-            return dict(design=design,keyframes=any(w.get("keyframes") and time.time()-w["seen"]<35 for w in self.workers.values()),ltx=ltx, ideogram=available, configured=bool(self.config), online=any(w["state"] in
-                        ("ready","rendering","standby") for w in result), workers=result)
+            return dict(h3=any(w.get("h3") and time.time()-w["seen"]<35 for w in self.workers.values()),
+                        design=design,keyframes=any(w.get("keyframes") and time.time()-w["seen"]<35 for w in self.workers.values()),ltx=ltx, ideogram=available, configured=bool(self.config), online=any(w["state"] in
+                        ("ready","rendering","standby") for w in result if not w.get("h3")), workers=result)
 
     def pick(self,j):
         need_lab = j["mode"]=="seed" or (j["mode"]=="replay" and j.get("requiresLab"))
         busy = {row["worker"] for row in self.jobs()}
-        if j.get("renderer") in ("ideogram","ltx"):
+        if j.get("renderer") in SPECIAL:
             candidates = [(w["headroom"],n) for n,w in self.workers.items() if n not in busy
-                          and time.time()-w["seen"]<35 and w[j["renderer"]] and (not j.get("design") or w.get("design")) and (not j.get("motion",{}).get("kind") or w.get("keyframes")) and w["headroom"]>0
+                          and time.time()-w["seen"]<35 and w[j["renderer"]]
+                          and (not j.get("design") or w.get("design"))
+                          and (j.get("motion",{}).get("kind")!="keyframes" or w.get("keyframes"))
+                          and (j["renderer"]=="h3" or w["headroom"]>0)
                           and j.get("target","auto") in ("auto",n)
                           and w["state"]=="standby" and not w["depth"]]
             return max(candidates)[1] if candidates else None
@@ -452,7 +493,9 @@ class Pool:
         require(type(d["depth"])==int and d["depth"]>=0)
         headroom=d.get("editGiB",0)
         require(type(headroom) in (int,float) and 0<=headroom<=65536)
-        self.workers[name] = dict(seen=time.time(),state=d["state"] if d["digest"]==DIGEST else "unavailable",
+        h3=d["digest"]==H3 and d.get("h3")==H3
+        require(not h3 or not any(d.get(key) for key in ("ideogram","ltx","keyframes","lab")))
+        self.workers[name] = dict(seen=time.time(),h3=h3,state=d["state"] if h3 or d["digest"]==DIGEST else "unavailable",
                                   design=d.get("design")==1 and d.get("ideogram")==EDIT_REVISION,
                                   keyframes=d.get("keyframes")==1 and d.get("ltx")==MOTION, ltx=d.get("ltx")==MOTION, ideogram=d.get("ideogram")==EDIT_REVISION, headroom=headroom,
                                   depth=d["depth"],digest=d["digest"],lab=d.get("lab") is True)
@@ -467,17 +510,17 @@ class Pool:
         if any(j["worker"]==name for j in self.jobs()):
             return {}
         for j in sorted((row for row in self.app.JOBS.values() if row["status"]=="queued"
-                         and (row.get("mode") in MODES or row.get("renderer") in ("ideogram","ltx"))),key=lambda row:row["created"]):
+                         and (row.get("mode") in MODES or row.get("renderer") in SPECIAL)),key=lambda row:row["created"]):
             if self.pick(j)!=name:
                 continue
-            if d["state"]=="standby" and j.get("renderer") not in ("ideogram","ltx"):
+            if d["state"]=="standby" and j.get("renderer") not in SPECIAL:
                 return {"wake":True}
             path=self.store.folder(j["id"])
             recipe={key:j[key] for key in ("id","mode","values","axis","rowValues","rowAxis",
                     "prompt","negative","base","mix","plate","denoise","parentHash","geometry") if key in j}
             if j["mode"]=="compose":
                 recipe["mask"]=json.loads((path/"inputs/paint.json").read_text(encoding="utf8"))
-            if j.get("renderer")=="ltx":
+            if j.get("renderer") in MOTION_RENDERERS:
                 recipe=motion_recipe(path,j)
             elif j.get("renderer")=="ideogram":
                 recipe=edit_recipe(path,j)
@@ -507,7 +550,7 @@ class Pool:
         require(i<len(changes))
         raw=base64.b64decode(d["png"],validate=True)
         require(digest(raw)==d["hash"])
-        if j.get("renderer")=="ltx":
+        if j.get("renderer") in MOTION_RENDERERS:
             self.app.remember(motion_upload(self.store,j,d,raw))
             return {"accepted":i}
         if j.get("renderer")=="ideogram":

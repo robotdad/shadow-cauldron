@@ -104,7 +104,7 @@ Pick a value in the new field and repeat. The diagonal arrow opens existing bran
 Use the path above the images to go back up, or find all fields in Experiments.
 The [offline page](field-guide/field.html) retains the original gallery. Its saved
 references and plans are separate from the live site's browser storage. Use Export
-and Import in Experiments to move them. New plan records a proposal. Hosted Motion renders on a connected LTX worker.
+and Import in Experiments to move them. New plan records a proposal. Hosted Motion uses a connected LTX or H3 worker.
 
 With the Windows SDXL setup, use these optional shortcuts in separate PowerShell terminals from the project directory. Start only the processes that are down.
 
@@ -308,7 +308,14 @@ Shadow Cauldron is available under the [MIT License](LICENSE). See [third-party 
 
 ## Motion
 
-Choose **Motion** in the main navigation or from a hosted field. Select a starting image. Describe a visible action. Use one image for an open ending or add up to four more guiding stills from your current studio. Reorder them with the arrows. **Preview order** cycles through the guides without starting a render. The silent clip is 57 frames at 24 fps. LTX takes a square center crop. Shared inputs default to personal output. Choosing Shared publishes the prompt too. Use **Share → Add to Shared** from a personal clip to share the video and opening still with the prompt kept private.
+Choose **Motion** in the main navigation or from a hosted field. Select an opening still, add guides from the current studio and reorder them with the arrows. **Preview order** cycles through the images without starting a render. Both renderers use a square center crop and make silent 512 × 512 clips at 24 fps. Drafts can be prepared without a worker.
+
+- **LTX 2.5** is the default. Use one to five images with one direction for the whole movement. The result is 57 frames. Existing drafts and Compose comparisons keep using LTX.
+- **H3** takes two to five images. Describe each movement between consecutive images. **Loop to first image** adds a prompt for the return. Use the first guide only once. Reordering remembers the words attached to each ordered pair, so you can move images back without losing your work. Check the duration before rendering. Three guides give 4.46 seconds open or 6.38 seconds looped.
+
+Shared inputs default to personal output. Choosing Shared publishes the directions too. Use **Share → Add to Shared** from a personal clip to share only the video and poster.
+
+**Save original MP4** downloads one take. On a finished H3 loop, **Watch join** starts just before the wrap. Step through with Previous and Next or change playback speed. Pause and choose **Start here**, then **Export MP4** for one to three complete passes from that frame. The original stays in the field. Moving the start frame uses CPU encoding and keeps the same motion. See [H3 worker setup](deploy/h3/README.md).
 
 Pause a clip and choose **Edit frame** or **Use frame as guide** to save a still in your personal studio and open it in Design or Motion. Choose **Edit guides** when the original sequence is available. **Make another take** starts fresh from the opening still.
 

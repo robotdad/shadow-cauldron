@@ -879,6 +879,13 @@ body.sc-field:has(#field:not([hidden]) #tiles.singleImage)>*{flex-shrink:0}
 .directMotion .choices img{width:85px}
 .directMotion label:not([hidden]){display:block;margin-top:14px}
 .directMotion textarea,.directMotion select,.directMotion input{display:block;width:100%;max-width:100%}
+.directMotion .flow input{display:inline-block;width:auto;vertical-align:middle}
+.directMotion .motionEdge img{display:inline-block;width:44px;vertical-align:middle}
+.directMotion .motionEdge textarea{margin-top:6px}
+.directMotion .motionReview,.directMotion .motionExport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.directMotion .motionReview select,.directMotion .motionExport select{width:auto}
+.directMotion .directions{white-space:pre-wrap;overflow-wrap:anywhere}
+.directMotion .timing,.directMotion .motionReview output{font-variant-numeric:tabular-nums}
 .directMotion summary{cursor:pointer;color:var(--gold,#dcb881)}
 
 .sc dialog.designSpace{width:min(94vw,760px)}
@@ -892,7 +899,7 @@ body.sc-field:has(#field:not([hidden]) #tiles.singleImage)>*{flex-shrink:0}
 .designSpace input,.designSpace textarea{width:100%}
 .designSpace summary{cursor:pointer;margin:14px 0;color:#dcb881}
 
-.sc dialog.directMotion>button.primary{position:sticky;bottom:0;z-index:1}
+.sc dialog.directMotion>button.primary{display:block;margin:14px 0 0 auto}
 .sc dialog.directMotion>label{margin-top:6px;padding:6px}
 .sc dialog.directMotion>label :is(textarea,select,input){width:100%;max-width:100%}
 .sc dialog.directMotion>p:empty{display:none}

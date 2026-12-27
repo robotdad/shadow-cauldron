@@ -78,6 +78,54 @@ def visible(run):
     return current.get().area=="owner"
 
 
+EXPORT_SLOT=threading.BoundedSemaphore(1)
+
+
+def export_motion(d):
+    """Rotate a finished loop on CPU. Never accept a path, URL or encoder options."""
+    import shutil
+    import subprocess
+    import tempfile
+    with LOCK:
+        x=image_for(d["file"])
+        if not x or not x.get("clip") or x["hash"]!=d["hash"]:
+            raise ValueError("Reopen the finished clip.")
+        job=JOBS[x["k"]]
+        spec=job.get("motion",{})
+        n=spec.get("frames",0)
+        start,copies=d["start"],d["copies"]
+        if (job["status"]!="complete" or job.get("binned") or not spec.get("loop")
+                or type(n)!=int or not 1<=n<=255 or spec.get("fps")!=24
+                or type(start)!=int or not 0<=start<n or type(copies)!=int or not 1<=copies<=3):
+            raise ValueError("Choose a frame in a finished loop and one to three passes.")
+        src=STORE.media(x["clip"])
+        if not STORE.visible(src) or src.name!="h3.mp4":
+            raise ValueError("Invalid motion clip.")
+    if not EXPORT_SLOT.acquire(blocking=False):
+        raise ValueError("Another export is running. Try again in a moment.")
+    try:
+        exe=shutil.which("ffmpeg")
+        if not exe:
+            from imageio_ffmpeg import get_ffmpeg_exe
+            exe=get_ffmpeg_exe()
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"motion.mp4"
+            args=[exe,"-nostdin","-v","error","-xerror","-stream_loop",str(copies-1+bool(start)),
+                  "-threads","2","-protocol_whitelist","file","-f","mov","-i",str(src),"-an","-map","0:v:0",
+                  "-map_metadata","-1"]
+            if start:
+                args+=["-vf",f"trim=start_frame={start}:end_frame={start+n*copies},settb=1/24,setpts=N",
+                       "-r","24","-c:v","libx264","-threads","2","-crf","14","-pix_fmt","yuv420p"]
+            else:
+                args+=["-c:v","copy"]
+            subprocess.run(args+["-movflags","+faststart",str(dest)],check=True,timeout=90)
+            return dest.read_bytes()
+    except (ImportError,RuntimeError,OSError,subprocess.SubprocessError) as exc:
+        raise ValueError("Export unavailable. Save the original MP4 or check FFmpeg.") from exc
+    finally:
+        EXPORT_SLOT.release()
+
+
 def image_for(ref):
     x=FILES.get(ref)
     return x if x and visible(x["k"]) else None
@@ -112,6 +160,8 @@ def publish(d):
         if not current.get().owns(parent) or parent["status"]!="complete":
             raise ValueError("Choose your own finished comparison.")
         job=sharing.snapshot(STORE,rows,"",frames=parent["motion"]["frames"],media=media)
+        if media=="clip" and "loop" in parent["motion"]:
+            job["motion"]["loop"]=parent["motion"]["loop"]
     else:
         job=sharing.snapshot(STORE,rows,d.get("prompt",""))
     with LOCK:
@@ -221,7 +271,8 @@ def normalize(d):
         allowed_keys={"mode","prompt","negative","base","axis","values","rowAxis","rowValues"}
     if RENDER and "target" in d:
         allowed_keys.add("target")
-        if d["target"]!="auto" and d["target"] not in RENDER.config:
+        if d["target"]!="auto" and (d["target"] not in RENDER.config or
+                                    RENDER.workers.get(d["target"],{}).get("h3")):
             raise ValueError("Unknown worker")
     if set(d)-allowed_keys:
         raise ValueError("Unexpected field options.")
@@ -799,6 +850,15 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < size <= 1000000:
                 raise ValueError("Invalid request length")
             d = json.loads(self.rfile.read(size))
+            if self.path=="/api/motion-export":
+                data=export_motion(d)
+                self.send_response(200)
+                self.send_header("Content-Type","video/mp4")
+                self.send_header("Content-Disposition",'attachment; filename="motion.mp4"')
+                self.send_header("Content-Length",str(len(data)))
+                self.send_header("Cache-Control","private, no-store")
+                self.end_headers()
+                return self.wfile.write(data)
             if self.path == "/api/assistant":
                 if size > 16000 or not assistant_model(current.get()):
                     return self.reply({"error": "Assistant unavailable."}, 403)
@@ -935,6 +995,7 @@ class Handler(SimpleHTTPRequestHandler):
                     if not admin:
                         return self.reply({"error":"Admin access required"},403)
                 state=RENDER.status(admin and "detail" in parse_qs(urlsplit(self.path).query))
+                state["h3"]=state["h3"] and sc.provider=="host" and not sc.readonly
                 state["ltx"]=state["ltx"] and sc.provider=="host" and not sc.shared and not sc.readonly
                 state["ideogram"]=state["ideogram"] and sc.provider=="host" and not sc.readonly and not sc.shared
                 return self.reply(state)

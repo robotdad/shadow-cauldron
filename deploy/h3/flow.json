@@ -1,0 +1,189 @@
+{
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_video_vae_int8_convrot.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "type": "minimax",
+      "device": "default"
+    }
+  },
+  "5": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "6": {
+    "class_type": "H3ExperimentsBypassLoRA",
+    "inputs": {
+      "model": [
+        "5",
+        0
+      ],
+      "lora_name": "H3_AnimateDiff_V2_768.safetensors",
+      "strength_model": 0.78,
+      "start_sigma": 1.0,
+      "end_sigma": 0.6
+    }
+  },
+  "7": {
+    "class_type": "H3ExperimentsBypassLoRA",
+    "inputs": {
+      "model": [
+        "6",
+        0
+      ],
+      "lora_name": "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
+      "strength_model": 1.0,
+      "start_sigma": 1.0,
+      "end_sigma": 0.0
+    }
+  },
+  "8": {
+    "class_type": "H3ExperimentsCustomSigmas",
+    "inputs": {
+      "preset": "I2V - Safe Surreal (shift 8, 1.0 anchor)",
+      "steps": 8
+    }
+  },
+  "9": {
+    "class_type": "MiniMaxH3SigmaShift",
+    "inputs": {
+      "model": [
+        "7",
+        0
+      ],
+      "shift_video": [
+        "8",
+        1
+      ],
+      "shift_audio": [
+        "8",
+        2
+      ]
+    }
+  },
+  "10": {
+    "class_type": "H3ExperimentsFLFContinuationSchedule",
+    "inputs": {
+      "clip": [
+        "4",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "width": 512,
+      "height": 512,
+      "length": 56,
+      "shared_prompt": false,
+      "trigger_word": "AnimateDiff, "
+    }
+  },
+  "11": {
+    "class_type": "BasicGuider",
+    "inputs": {
+      "model": [
+        "9",
+        0
+      ],
+      "conditioning": [
+        "10",
+        0
+      ]
+    }
+  },
+  "12": {
+    "class_type": "RandomNoise",
+    "inputs": {}
+  },
+  "13": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+    }
+  },
+  "14": {
+    "class_type": "H3ExperimentsFlowContinuationSampler",
+    "inputs": {
+      "noise": [
+        "12",
+        0
+      ],
+      "guider": [
+        "11",
+        0
+      ],
+      "sigmas": [
+        "8",
+        0
+      ],
+      "latent_image": [
+        "10",
+        1
+      ],
+      "cycles": [
+        "10",
+        2
+      ],
+      "context_frames": 22,
+      "locked_frames": 10,
+      "ramp_curve": "cosine",
+      "ramp_start_denoise": 0.157,
+      "ramp_end_denoise": 0.905,
+      "audio_ramp_mode": "match_video",
+      "solver": "euler",
+      "mask_playback": "hold",
+      "save_checkpoints": false,
+      "checkpoint_prefix": "trial",
+      "audio_vae": [
+        "13",
+        0
+      ]
+    }
+  },
+  "15": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "14",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "16": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "18",
+        0
+      ],
+      "filename_prefix": "frames/frame"
+    }
+  },
+  "18": {
+    "class_type": "H3ExperimentsLoopOutputTrim",
+    "inputs": {
+      "images": [
+        "15",
+        0
+      ],
+      "continuation_state": [
+        "14",
+        1
+      ]
+    }
+  }
+}

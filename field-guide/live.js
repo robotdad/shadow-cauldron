@@ -166,7 +166,6 @@ function openWorkspace(tool){
  const draft=workEntry?.tool===tool?workEntry:null
  function open(x,resume){
   if(space.readonly){status.textContent='This studio is read only.';return}
-  if(motion&&space.provider!=='host'){status.textContent='Connect a hosted LTX worker to render a movie.';return}
   if(motion){
    const frames=resume?resume.state.frames.map(resolve):[x]
    if(!frames.length||frames.some(f=>!f)){status.textContent='Restore the missing guide in Studio before resuming.';return}
@@ -179,7 +178,7 @@ function openWorkspace(tool){
   grid.replaceChildren()
   const filtered=items.filter(x=>(!select.value||x.k===select.value)&&(!starred||saved[x.file]))
   status.textContent=filtered.length?(motion?'Pick the opening still. Add more guides in playback order.':'Choose a starting image. Your original stays in its field.'):(starred?'Star an image in Fields to find it here.':'Start a field in Studio to make your first image.')
-  if(motion&&space.provider!=='host')status.textContent='Motion rendering requires a hosted studio with an LTX worker.'
+  if(motion&&space.provider!=='host')status.textContent='Rendering requires a hosted studio with an H3 or LTX worker. You can still prepare a draft.'
   let offset=0
   function more(){
    grid.querySelector('.moreSources')?.remove()
@@ -319,9 +318,9 @@ function playerTools(panel,x,v,comparison=false){
  if(space.readonly||comparison)return
  const j=jobs.get(x.k)
  const guides=j?.motion?.sources?.map(f=>lookup.get(f))
- action(row,'Make another take',()=>{v.pause();directMotion(x)})
+ action(row,'Make another take',()=>{v.pause();directMotion(x,[x],j?.renderer==='h3'?{state:{renderer:'h3',loop:j.motion.loop}}:null)})
  if(guides?.length&&guides.every(Boolean)&&!j.motion.sourceShared)action(row,'Edit guides',()=>{
-  v.pause();directMotion(guides[0],guides,{state:{prompt:j.motion.prompt,frames:j.motion.sources}})
+  v.pause();directMotion(guides[0],guides,{state:{...j.motion,renderer:j.renderer,frames:j.motion.sources}})
  })
  for(const tool of ['design','motion']){
   const b=action(row,tool==='design'?'Edit frame':'Use frame as guide',async()=>{
@@ -335,17 +334,63 @@ function directMotion(x,initial=[x],resume=null){
  const panel=studioDialog('Motion')
  panel.classList.add('directMotion')
  panel.insertAdjacentHTML('beforeend',`
-  <p>Start with one still or add up to four more to guide the action in order. LTX fills in the movement between them.</p>
+  <label>Renderer<select class="motionModel"><option value="ltx">LTX 2.5 · One direction</option><option value="h3">H3 · Direct each transition</option></select></label>
+  <p class="motionHelp"></p>
+  <p class="timing"></p>
   <div class="frames" aria-label="Playback order"></div>
   <details><summary>Add a guiding image</summary>
    <select aria-label="Choose a field"></select><div class="choices"></div>
   </details>
-  <label>What moves?<textarea rows="3" maxlength="1200" placeholder="The bird dips its head. The thread swings out over the water. The camera stays still."></textarea></label>
-  <label>Title <input maxlength="100" placeholder="Optional"></label>
+  <div class="flow"><label><input type="checkbox"> Loop to first image</label><div class="edges"></div></div>
+  <label class="single">What moves?<textarea rows="3" maxlength="1200" placeholder="The bird dips its head. The thread swings out over the water. The camera stays still."></textarea></label>
+  <label>Title <input class="motionTitle" maxlength="100" placeholder="Optional"></label>
   <label class="destination">Save to <select><option value="personal">My studio</option><option value="shared">Shared · everyone sees the clip and prompt</option></select></label>
-  <p>Silent · 2.4 seconds · 512 × 512 center crop · LTX 2.5</p>
+  <p class="availability"></p>
   <p role="status"></p>`)
  const frames=initial.slice(),strip=panel.querySelector('.frames'),list=panel.querySelector('.choices')
+ const model=panel.querySelector('.motionModel'),loop=panel.querySelector('.flow input'),edges=panel.querySelector('.edges')
+ const prior=resume?.state||{}
+ model.value=prior.renderer==='h3'?'h3':'ltx'
+ loop.checked=prior.loop===true
+ const ids=prior.guideIds?.slice()||initial.map((_,i)=>i)
+ let next=Math.max(...ids)+1,available=null
+ const words=new Map(prior.directions||[])
+ const pairs=()=>ids.slice(0,ids.length-1+Number(loop.checked)).map((id,i)=>id+'-'+ids[(i+1)%ids.length])
+ if(prior.transitions)pairs().forEach((key,i)=>words.set(key,prior.transitions[i]||''))
+ const flow=()=>model.value==='h3'
+ function capability(){
+  const ok=flow()?available?.h3:available?.keyframes
+  panel.querySelector('.availability').textContent=available&&!ok?'No compatible '+(flow()?'H3':'LTX')+' worker is connected. You can still save a draft.':''
+ }
+ function redrawEdges(){
+  const h=flow(),n=frames.length
+  panel.querySelector('.single').hidden=h
+  panel.querySelector('.flow').hidden=!h
+  panel.querySelector('.motionHelp').textContent=h?'Arrange two to five images. Describe how one becomes the next.':'Choose one to five images and describe the whole movement.'
+  const total=h?56+51*(n-2)+(loop.checked?46:0):57
+  panel.querySelector('.timing').textContent=h&&n<2?'Add another guide to begin.':
+   'Silent · '+(total/24).toFixed(2)+' seconds · '+total+' frames · 24 fps · 512 × 512 center crop'
+  edges.replaceChildren()
+  if(h&&n>1)pairs().forEach((key,i)=>{
+   const j=(i+1)%n,label=document.createElement('label'),text=document.createElement('textarea')
+   label.className='motionEdge'
+   const from=thumb(frames[i],'Guide '+(i+1)),to=thumb(frames[j],'Guide '+(j+1))
+   label.append(from,' → ',to,(j===0?' Return · ':' ')+(i+1)+' → '+(j+1))
+   text.rows=3;text.maxLength=1200;text.placeholder='What changes between these two images?'
+   text.value=words.get(key)||''
+   text.oninput=()=>words.set(key,text.value)
+   label.append(text);edges.append(label)
+  })
+  capability()
+ }
+ model.onchange=loop.onchange=redrawEdges
+ function move(i,j){
+  for(const items of [frames,ids]){
+   const [value]=items.splice(i,1)
+   if(j!=null)items.splice(j,0,value)
+  }
+  for(const key of words.keys())if(key.split('-').some(n=>!ids.includes(Number(n))))words.delete(key)
+ }
  const picker=panel.querySelector('details'),select=picker.querySelector('select'),message=panel.querySelector('[role=status]')
  panel.querySelector('.destination').hidden=!space.shared
  const thumb=(item,title)=>{
@@ -356,17 +401,18 @@ function directMotion(x,initial=[x],resume=null){
   strip.replaceChildren()
   frames.forEach((item,i)=>{
    const cell=document.createElement('div')
-   cell.append(thumb(item,'Frame '+(i+1)))
+   cell.append(thumb(item,'Frame '+(i+1)),document.createTextNode((i+1)+' '))
    function control(label,text,fn){
     const b=action(cell,text,()=>{fn();draw()})
     b.title=label;b.setAttribute('aria-label',label+' '+(i+1))
    }
-   if(i)control('Move earlier','←',()=>frames.splice(i-1,0,...frames.splice(i,1)))
-   if(frames.length>1)control('Remove','×',()=>frames.splice(i,1))
-   if(i+1<frames.length)control('Move later','→',()=>frames.splice(i+1,0,...frames.splice(i,1)))
+   if(i)control('Move earlier','←',()=>move(i,i-1))
+   if(frames.length>1)control('Remove','×',()=>move(i))
+   if(i+1<frames.length)control('Move later','→',()=>move(i,i+1))
    strip.append(cell)
   })
   picker.hidden=frames.length===5
+  redrawEdges()
  }
  for(const j of [...jobs.values()].filter(j=>j.images.length&&!j.binned).sort((a,b)=>b.created.localeCompare(a.created))){
   select.add(new Option(j.displayName||axisTitle(j)+' · '+j.id.slice(-5),j.id))
@@ -377,13 +423,13 @@ function directMotion(x,initial=[x],resume=null){
  select.onchange=()=>{
   list.replaceChildren()
   ;(select.value==='seedplates'?starters:jobs.get(select.value)?.images||[]).forEach((item,i)=>{
-   const b=action(list,'',()=>{if(frames.length<5)frames.push(item);picker.open=false;draw()})
+   const b=action(list,'',()=>{if(frames.length<5){frames.push(item);ids.push(next++)}picker.open=false;draw()})
    b.append(thumb(item,'Add image '+(i+1)))
   })
  }
- const direction=panel.querySelector('textarea'),nameInput=panel.querySelector('input'),destination=panel.querySelector('.destination select')
+ const direction=panel.querySelector('.single textarea'),nameInput=panel.querySelector('.motionTitle'),destination=panel.querySelector('.destination select')
  if(resume){
-  direction.value=resume.state.prompt
+  direction.value=prior.renderer==='h3'&&prior.transitions?'':prior.prompt||''
   nameInput.value=resume.state.name||''
   destination.value=space.shared&&resume.state.destination==='shared'?'shared':'personal'
  }
@@ -409,40 +455,90 @@ function directMotion(x,initial=[x],resume=null){
  strip.after(preview)
  const saveDraft=watchWork('motion',panel,()=>({
   file:frames[0].file,title:nameInput.value||direction.value||'Motion',
-  state:{frames:frames.map(f=>f.file),prompt:direction.value,name:nameInput.value,destination:destination.value}
+  state:{frames:frames.map(f=>f.file),guideIds:ids.slice(),directions:[...words],renderer:model.value,loop:loop.checked,
+   prompt:direction.value,name:nameInput.value,destination:destination.value}
  }),resume)
  panel.addEventListener('close',saveDraft,{once:true})
  const button=action(panel,'Generate motion',async()=>{
-  const text=panel.querySelector('textarea'),prompt=text.value.trim()
-  if(!prompt){message.textContent='Describe a movement first.';text.focus();return}
+  const prompt=direction.value.trim()
+  if(flow()&&frames.length<2){message.textContent='Choose at least two images for H3.';picker.open=true;return}
+  const missing=flow()?[...edges.querySelectorAll('textarea')].find(t=>!t.value.trim()):!prompt&&direction
+  if(missing){message.textContent='Describe the movement first.';missing.focus();return}
+  if(space.provider!=='host'){message.textContent='You can save a draft here. Render in a connected studio.';return}
+  const recipe=flow()?{renderer:'h3',loop:loop.checked,transitions:pairs().map(key=>words.get(key).trim())}:{prompt}
   button.disabled=true;message.textContent='Preparing your frames…'
   try{
-   const name=panel.querySelector('input').value.trim()
-   const result=await request('start',{mode:'motion',prompt,...(name?{name}:{}),
+   const name=nameInput.value.trim()
+   const result=await request('start',{mode:'motion',...recipe,...(name?{name}:{}),
     destination:panel.querySelector('.destination select').value,keyframes:frames.map(({file,hash})=>({file,hash}))})
    location.assign(result.url+'&watch=1')
   }catch(e){message.textContent=e.message;button.disabled=false}
  })
  button.className='primary'
  panel.showModal()
- request('worker').then(w=>{if(!w.keyframes)message.textContent='No compatible LTX worker is connected. You can still prepare a draft.'}).catch(()=>{})
+ request('worker').then(w=>{available=w;capability()}).catch(()=>{})
 }
 
 function playMotion(x){
  if(x.comparison)return compareMotion(x)
- const panel=studioDialog(jobs.get(x.k)?.displayName||'Motion')
+ const job=jobs.get(x.k),m=job?.motion
+ const panel=studioDialog(job?.displayName||'Motion')
  panel.classList.add('directMotion')
- panel.insertAdjacentHTML('beforeend','<video muted loop playsinline controls aria-label="LTX clip"></video><p></p>')
- const v=panel.querySelector('video')
- panel.querySelector('p').textContent=x.prompt
+ panel.insertAdjacentHTML('beforeend',`<video muted playsinline controls aria-label="Motion clip"></video>
+  <div class="motionReview"><output></output><select aria-label="Playback speed">
+   <option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select></div>
+  <div class="motionExport"><a download="motion.mp4">Save original MP4</a></div>
+  <p role="status"></p><p class="directions"></p>`)
+ const v=panel.querySelector('video'),controls=panel.querySelector('.motionReview'),info=controls.querySelector('output')
+ const tools=panel.querySelector('.motionExport'),message=panel.querySelector('[role=status]')
+ panel.querySelector('.directions').textContent=x.prompt
+ const frames=m?.frames||57,fps=m?.fps||24
+ v.loop=m?.loop!==false
+ let start=0
+ const frame=()=>Math.min(frames-1,Math.floor(v.currentTime*fps+.001))
+ function seek(i){
+  v.pause()
+  v.currentTime=(v.loop?(i+frames)%frames:Math.max(0,Math.min(i,frames-1)))/fps
+ }
+ controls.querySelector('select').onchange=e=>{v.playbackRate=Number(e.target.value)}
+ v.ontimeupdate=()=>{info.textContent='Frame '+(frame()+1)+' / '+frames}
+ action(controls,'Previous frame',()=>seek(frame()-1))
+ action(controls,'Next frame',()=>seek(frame()+1))
+ if(m?.loop){
+  action(controls,'Watch join',()=>{v.currentTime=(frames-18)/fps;v.play().catch(()=>{})})
+ }
+ if(m?.loop&&!space.readonly){
+  const copies=document.createElement('select')
+  copies.setAttribute('aria-label','Number of passes')
+  for(const n of [1,2,3])copies.add(new Option(n===1?'One pass':n+' passes',n))
+  const mark=action(tools,'Start here',()=>{
+   v.pause();start=frame();mark.textContent='Start here · '+(start+1);message.textContent='Export begins at frame '+(start+1)+'. The original stays unchanged.'
+  })
+  tools.append(copies)
+  const save=action(tools,'Export MP4',async()=>{
+   save.disabled=mark.disabled=copies.disabled=true
+   try{
+    message.textContent='Preparing MP4…'
+    const r=await studioFetch('/api/motion-export',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},
+     body:JSON.stringify({file:x.file,hash:x.hash,start,copies:Number(copies.value)})})
+    if(!r.ok)throw Error((await r.json()).error||'Could not export.')
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(await r.blob());a.download='motion-from-'+(start+1)+'-'+copies.value+'x.mp4'
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+    message.textContent='Exported from frame '+(start+1)+'.'
+   }catch(e){message.textContent=e.message}
+   finally{save.disabled=mark.disabled=copies.disabled=false}
+  })
+ }
  playerTools(panel,x,v)
  panel.onclose=()=>{v.pause();URL.revokeObjectURL(v.src);panel.remove()}
  panel.showModal()
  fetch(x.clip).then(r=>{if(!r.ok)throw Error();return r.blob()}).then(blob=>{
   if(!panel.open)return
   v.src=URL.createObjectURL(blob)
+  tools.querySelector('a').href=v.src
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)v.play().catch(()=>{})
- }).catch(()=>panel.querySelector('p').textContent='Clip unavailable. Reopen the field to try again.')
+ }).catch(()=>message.textContent='Clip unavailable. Reopen the field to try again.')
 }
 let pendingMovie=''
 function watchClip(){

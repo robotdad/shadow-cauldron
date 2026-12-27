@@ -289,6 +289,21 @@ Run `python scripts/ideogram_worker.py --adapter /absolute/path/to/trusted_adapt
 
 For still animation, check GET /api/worker for keyframes. POST /api/plan then /api/start with e.g. `{"mode":"motion","keyframes":[{"file":"…","hash":"…"}],"prompt":"The wing opens","destination":"personal"}`. Supply 1–5 ordered studio image URLs or file/hash objects. Optional seed, target and name work as below. Positions are zero-based frame indices. Use /shared/api routes for Shared sources. Only those routes permit destination shared. The output image has a clip URL. Append &watch=1 to the returned field URL to play. POST /api/share with file, hash and clip true from personal to share just the clip and poster. On both workers install the updated renderer and agent, qualify ltx_pipelines.distilled with the existing weights, then create keyframes-v1 beside render.py to advertise support.
 
+For H3, check `h3` on GET /api/worker. POST the following shape to /api/plan for a preview and /api/start to render. Substitute two to five current studio references. The server freezes center crops and records original and cropped hashes. Omit renderer for existing LTX jobs. H3 uses a separate worker capability and never falls back to LTX.
+
+```json
+{
+  "mode": "motion", "renderer": "h3", "destination": "personal",
+  "keyframes": [{"file":"…","hash":"…"},{"file":"…","hash":"…"},{"file":"…","hash":"…"}],
+  "transitions": ["Petals stretch into wing veins", "The membrane unfurls as silk", "The folds spiral into petals"],
+  "loop": true, "seed": 6202612
+}
+```
+
+Pass one string per adjacent pair, each 1–1200 characters. When loop is true, add a final string directing the last guide back to the first. Open takes use 56 frames then 51 new frames for each additional guide. Closing adds 46 net frames after the context trim. The plan returns the net frame count, base sampling windows, fps and seed. Use the returned seed for /api/start to keep it fixed.
+
+The clip URL is the unmodified single pass. To rotate a finished loop, POST `{"file":"…","hash":"…","start":0,"copies":1}` to /api/motion-export with the poster reference, zero-based start frame and 1–3 passes. The response body is a silent MP4. The server uses only visible clips from the current studio and rejects invalid frame ranges. A shared clip snapshot retains loop behavior without private guide paths or prompts.
+
 For mask comparisons, check GET /api/worker for ltx. Use POST /api/plan or /api/start with a signed-in personal studio session. Supply the ID of a finished, single-axis Compose field with 2–16 frames. The reference can be a selected studio image URL or a file/hash pair.
 
 ```json

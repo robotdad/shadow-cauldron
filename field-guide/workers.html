@@ -19,7 +19,7 @@ async function refreshWorkers(){
    const item=document.createElement('article'), title=document.createElement('h2'), state=document.createElement('strong'), detail=document.createElement('p')
    title.textContent='◇ '+w.name
    state.textContent=({ready:'Ready',standby:'On demand',busy:'Local queue busy',rendering:'Rendering',offline:'Offline',unavailable:'Waiting for resources'})[w.state]
-   detail.textContent=[w.model?'SDXL base 1.0 · 0.9 VAE':'Model unconfirmed',w.geometry?'Geometry sampler':'',w.job?'Field '+w.job:'',w.queue?'Local queue '+w.queue:'',w.seconds?w.seconds+' s / image':'',w.seen?'Last seen '+new Date(w.seen*1000).toLocaleTimeString():'No heartbeat yet'].filter(Boolean).join(' · ')
+   detail.textContent=[w.h3?'MiniMax H3 · Motion':w.model?'SDXL base 1.0 · 0.9 VAE':'Model unconfirmed',w.geometry?'Geometry sampler':'',w.job?'Field '+w.job:'',w.queue?'Local queue '+w.queue:'',w.seconds?w.seconds+' s / image':'',w.seen?'Last seen '+new Date(w.seen*1000).toLocaleTimeString():'No heartbeat yet'].filter(Boolean).join(' · ')
    item.append(title,state,detail);return item
   }))
   notice.textContent='Updated '+new Date().toLocaleTimeString()+' · Idle Sparks start only when their GPU and memory checks pass.'

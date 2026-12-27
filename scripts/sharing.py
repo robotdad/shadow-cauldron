@@ -51,7 +51,7 @@ def snapshot(store, sources, prompt, *, frames=None, media="comparison"):
             imported=True,snapshot=True,prompt=job["prompt"],params=dict(width=w,height=h,position=i+1),
             branchDefaults=dict(seed=0,steps=24,cfg=5,scheduler="normal",sampler_name="euler"))
         if frames is not None:
-            filename="ltx.mp4" if media=="clip" else "compare.mp4"
+            filename="compare.mp4" if media=="comparison" else ("h3.mp4" if x[media].endswith("/h3.mp4") else "ltx.mp4")
             shutil.copyfile(store.media(x[media]),folder/"images"/filename)
             job.update(motion=dict(frames=frames,fps=24),displayName="Motion" if media=="clip" else "Motion comparison")
             row[media]=base+"/images/"+filename
