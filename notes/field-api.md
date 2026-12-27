@@ -6,8 +6,43 @@ Use a hosted build with **Agent access**. The artist signs in normally. The agen
 
 1. On the agent machine run `python scripts/agent_client.py pair https://studio.example.test artist`. Substitute the exact HTTPS origin and the studio username. This creates a new local key and prints its public pairing code. Check the origin and account together.
 2. In Personal open **Account and studios → Agent access**. Paste the code from your trusted client. Leave **Also allow personal renders** off for the first pass. Choose **Pair agent** and check the last six characters.
-3. Run `python scripts/agent_client.py whoami` and check the account, scope and seconds left. A mistyped code or a different account will fail here. From an image choose **Share → Copy link** and paste it into the conversation. Copying a link grants no access by itself.
-4. In the same checkout use the commands below. The example takes two steps away from the original with Evolve. Save the JSON recipe below as `study.json` in a scratch directory. Keep downloaded work and recipes outside source control.
+3. Run `python scripts/agent_client.py whoami` and check the account, scope and seconds left. A mistyped code or a different account will fail here. Keep downloaded work and recipes outside source control.
+
+## Start with an idea
+
+The artist can ask the agent to lead with as little as a mood. Discuss what catches the eye. The agent writes a short brief, chooses a direction and plans a small first field. No existing art is needed. For example, a station that keeps time with the tides suggests two very different experiments. Show the whole flooded platform with just one bench above water, or get close enough to find a wave inside the clock. I'd start with the clock and see how long it takes to notice the water.
+
+An agent could save this as `clock.json` in a private scratch directory.
+
+```json
+{
+  "concept": {
+    "title": "The tide clock",
+    "brief": "An abandoned railway station still keeps time with the tides.",
+    "direction": "Start close. Let the water behind the glass be the first sign something is wrong."
+  },
+  "prompt": "Close photograph of a tarnished brass station clock, one small wave curling beneath the glass, salt crust on the minute hand, sea green shadows and dim morning light",
+  "negative": "people, lettering",
+  "axis": "seed",
+  "values": [0, 72, 110, 91]
+}
+```
+
+```powershell
+python scripts/agent_client.py worker
+python scripts/agent_client.py plan prompt --recipe clock.json
+python scripts/agent_client.py draft prompt --recipe clock.json
+python scripts/agent_client.py ideas
+python scripts/agent_client.py resolve $ideaUrl
+```
+
+The CLI sets `mode` to `prompt`. The optional `concept` takes a title up to 100 characters, a brief and a direction up to 2,000 characters each. These stay in the personal studio and are excluded from the hosted worker recipe. Keep private conversation out of model prompts. The artist can review under **In progress**, edit prompt text and save a new revision. Each revision has its own URL. The agent can revise with `draft $ideaUrl --recipe changes.json`. Use `GET /api/ideas` to recover active ideas and previous links, including after re-pairing. Opening a draft never queues work.
+
+When asked to drive the experiment with render access, the agent runs `start $ideaUrl`, monitors `status $fieldId`, resolves the returned field link, and uses `image $imageUrl $newPngPath` to inspect the actual candidates. Choose the most promising one, branch and show the artist what changed. Keep the field links and say which direction you recommend. The starting concept remains in the field's lineage even if the artist later discards the draft.
+
+## Start from an existing image
+
+Choose **Share → Copy link** and paste the image link into the conversation. Copying a link grants no access by itself. The agent can use the example below to try two denoise levels with Evolve. Save the recipe as `study.json` in a private scratch directory.
 
 ```json
 {"mode":"evolve","axis":"denoise","values":[0.3,0.5]}
@@ -22,7 +57,9 @@ python scripts/agent_client.py plan $link --recipe study.json
 python scripts/agent_client.py draft $link --recipe study.json
 ```
 
-Open the returned draft URL and adjust or run it. If the artist requests generation and grants render access, use `python scripts/agent_client.py start $draftLink` and then `python scripts/agent_client.py status $fieldId`. Resolve the returned field URL to pick a new parent. After an uncertain submission check existing fields before retrying. Drafts require a supported image branch. For prompt or motion plans and starts, use `prompt` or `motion` as the reference and supply the full recipe. Motion, Design and Transform support planning and starting without a draft.
+Open the returned draft URL and adjust or run it. If the artist requests generation and grants render access, use `python scripts/agent_client.py start $draftLink` and then `python scripts/agent_client.py status $fieldId`. Resolve the returned field URL to pick a new parent. After an uncertain submission check existing fields before retrying. Motion, Design and Transform support planning and starting without a draft. Use `motion` as the reference for a full motion recipe.
+
+## Personal agent permissions
 
 **Scope.** Both settings allow reading the entire personal studio, including originals, clips, prompts and lineage, checking worker availability, planning and saving drafts. Render access also allows starting personal jobs. Neither grants Shared, publishing, collection, uploads, deletion, queue cancellation, administration or account control. Keep private work on the agreed machines. Ask separately before transmitting it to a provider.
 
@@ -88,7 +125,7 @@ execution interface. Keep this service on loopback. Request bodies are limited t
 | POST /api/resolve | Send url. Returns run, image or images, lineage, and draft if present. Resolve each link separately. |
 | POST /api/preview | Send mask. Returns a base64 grayscale PNG in png. No inference. |
 | POST /api/plan | Send a recipe and image url, or a draft url. Returns validated settings and count. No inference. |
-| POST /api/draft | Same request as plan. Returns url for a snapshot under runs/fields/drafts. |
+| POST /api/draft | Same request as plan. Image snapshots live under runs/fields/drafts. Personal prompt ideas appear in the work shelf under runs/fields/work. Both return a URL. |
 | POST /api/start | Same request as plan. Returns field id. Never automatically retry an ambiguous response. |
 | GET /api/fields | Returns fields newest first with completed images. For incremental polling, since is a URL-encoded JSON object of field IDs to image counts. |
 | POST /api/stop | Send id. Stops after the current cell. No global queue cancellation. |

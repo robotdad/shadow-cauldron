@@ -49,12 +49,17 @@ function editSequence(x){
 }
 function showAncestry(x){
  const box=$('ancestry'),chain=ancestors(x.k),edits=chain.filter(j=>j.story)
- box.replaceChildren();box.hidden=!edits.length&&!chain.some(j=>['print','construction','color','layers'].includes(j.mode))
+ box.replaceChildren();box.hidden=!edits.length&&!chain.some(j=>j.concept||['print','construction','color','layers'].includes(j.mode))
  if(box.hidden)return
  function add(tag,text,container=box){
  const el=document.createElement(tag);el.textContent=text;container.append(el);return el
  }
  add('small','Creative history')
+ for(const {concept} of chain.filter(j=>j.concept)){
+  add('blockquote',concept.brief)
+  add('small',concept.title)
+  add('p',concept.direction)
+ }
  const film=add('div','');film.className='film'
  const path=[...chain.filter(j=>j.parent).map(j=>lookup.get(j.parent)).filter(Boolean),x]
  for(const item of path.flatMap(value=>value.editStep?editSequence(value):[value])){

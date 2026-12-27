@@ -37,9 +37,9 @@ Scrub two takes together, inspect loop joins, and keep sound for a later experim
 
 ## 4 · Conversational projects
 
-**In source** [Pair a personal agent](notes/field-api.md#pair-a-personal-agent) for a conversation. Paste an image link into chat, ask for a small variation and open the returned draft in the studio. Run it there or grant temporary render access. Pick a result and branch again. The CLI and the interface use the same field API. Disposable tests cover pairing through a queued child field. Hosted rollout and live rendering still need verification.
+**In source** [Pair a personal agent](notes/field-api.md#pair-a-personal-agent) and [start from a conversation](notes/field-api.md#start-with-an-idea). The artist can bring a feeling, a question or an image. The agent can lead from the first proposal through prompt writing, rendering, selection and branching. Named ideas keep the brief and creative direction separate from the SDXL prompt. Revisions appear in **In progress** and the concept follows the generated field into Creative history. An existing image link remains a direct way in. Disposable tests cover an empty studio, revisions, simulated worker results and a branch. Hosted rollout and live rendering still need verification.
 
-**Next** Keep a short creative brief, a pinned comparison and a decision log for a family of fields. Return to a previous result and see which choices came from the artist or the agent. Borrow version and activity ideas from [Image Design Smart Tool](https://github.com/DavidKoleczek/image-design-smart-tool/tree/main/src/image_design/capabilities). Keep provider choices explicit. A private studio is never an implicit upload permission.
+**Next** Group related ideas and fields around one evolving brief. Pin a comparison and keep a decision log showing which choices came from the artist or the agent. Borrow version and activity ideas from [Image Design Smart Tool](https://github.com/DavidKoleczek/image-design-smart-tool/tree/main/src/image_design/capabilities). Keep provider choices explicit. A private studio is never an implicit upload permission.
 
 ## 5 · Grow the public cabinet of examples
 

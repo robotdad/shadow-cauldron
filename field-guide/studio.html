@@ -101,6 +101,17 @@
 </main>
 <dialog id="picker"><div class="section-head"><h2>Choose a source</h2><button id="closePicker">Close ×</button></div><input id="search" type="search" placeholder="Search prompts, palettes or field IDs" aria-label="Find source"><div id="sources"></div></dialog>
 <div role="status" id="message" hidden></div>
+<dialog id="ideaReview" aria-labelledby="ideaTitle">
+ <div class="section-head"><small>Personal · Idea</small><button id="closeIdea" aria-label="Close idea">×</button></div>
+ <h2 id="ideaTitle"></h2>
+ <blockquote id="ideaBrief"></blockquote>
+ <p id="ideaDirection"></p>
+ <label>Prompt<textarea id="ideaPrompt" rows="4" maxlength="4000" required></textarea></label>
+ <label>Negative prompt<textarea id="ideaNegative" rows="2" maxlength="4000"></textarea></label>
+ <details><summary id="ideaSettings"></summary><p id="ideaRecipe"></p></details>
+ <p id="ideaError" role="alert"></p>
+ <div class="actions"><button id="reviseIdea">Save as new draft</button><button class="primary" id="runIdea"></button></div>
+</dialog>
 <dialog id="newPrompt" aria-labelledby="startTitle"><form id="fromText">
  <div class="section-head"><h2 id="startTitle">Create from a prompt</h2><button type="button" id="dismissPrompt" aria-label="Close">×</button></div>
  <p>Describe a scene. A field is a group of variations you can explore together.</p>

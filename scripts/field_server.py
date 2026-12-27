@@ -171,6 +171,10 @@ def publish(d):
     return dict(id=job["id"],count=len(rows))
 
 
+def idea_url(key):
+    return page_url().replace("field.html","studio.html")+"?idea="+key
+
+
 def resolve(url):
     u = urlsplit(url)
     sc=current.get()
@@ -180,6 +184,15 @@ def resolve(url):
     if u.scheme=="http" and u.netloc==HOST and u.path==URL.replace("field.html","studio.html"):
         from urllib.parse import urlencode
         args=parse_qs(u.query,keep_blank_values=True)
+        if "idea" in args:
+            if sc.shared or set(args)!={"idea"} or len(args["idea"])!=1:
+                raise ValueError("Open this idea in your personal studio.")
+            with LOCK:
+                item=workbench.studio_work(STORE,sc,dict(action="open",id=args["idea"][0]),JOBS,FILES)
+            if item["tool"]!="idea" or item.get("binned"):
+                raise ValueError("Choose an active idea.")
+            return dict(run=None,image=None,images=[],lineage=[],draft=item["state"],
+                        idea=dict(id=item["id"],revision=item["revision"],previous=item.get("previous")))
         if "palettes" in args:
             ref=resolve(page_url()+"?"+urlencode({"image":args["image"][0]})) if args.get("image") else {}
             settings=printroom.validate(json.loads(args["settings"][0])) if "settings" in args else None
@@ -249,7 +262,7 @@ def resolve(url):
     return result
 
 
-def normalize(d):
+def normalize(d,idea_source=None):
     if not isinstance(d,dict):
         raise ValueError("Expected a field request.")
     d=dict(d)
@@ -258,9 +271,15 @@ def normalize(d):
         x=ref.get("image")
         if ref.get("draft"):
             d={**{k:v for k,v in ref["draft"].items() if k not in ("studio","author")},**d}
-        if not x:
+        if ref.get("draft") and ref["draft"].get("mode")=="prompt":
+            if d.get("mode")!="prompt":
+                raise ValueError("An idea starts a prompt field.")
+            if idea_source is not None:
+                idea_source.update(ref["idea"])
+        elif not x:
             raise ValueError("Choose one image from the resolved field.")
-        d.update(file=x["file"],hash=x["hash"])
+        else:
+            d.update(file=x["file"],hash=x["hash"])
     if "reuseMask" in d:
         ref=d.pop("reuseMask")
         if ref not in JOBS or not visible(ref) or JOBS[ref].get("mode")!="compose":
@@ -269,6 +288,8 @@ def normalize(d):
     allowed_keys={"file","hash","mode","prompt","denoise","mask","plate","mix","axis","values","rowAxis","rowValues"}
     if d.get("mode")=="prompt":
         allowed_keys={"mode","prompt","negative","base","axis","values","rowAxis","rowValues"}
+        if not current.get().shared:
+            allowed_keys.add("concept")
     if RENDER and "target" in d:
         allowed_keys.add("target")
         if d["target"]!="auto" and (d["target"] not in RENDER.config or
@@ -343,6 +364,14 @@ def spec(d):
         axes["prompt"]=prompt
         if mode=="prompt":
             axes.update(base=x["params"],negative=x["negative"])
+            if "concept" in d:
+                concept=d["concept"]
+                limits={"title":100,"brief":2000,"direction":2000}
+                if (not isinstance(concept,dict) or set(concept)!=set(limits) or
+                        any(not isinstance(concept[k],str) or not concept[k].strip()
+                            or len(concept[k])>n for k,n in limits.items())):
+                    raise ValueError("Supply a title, brief and creative direction.")
+                axes["concept"]=concept
         elif mode!="seed":
             axes["denoise"]=comp.number(d.get("denoise",.55),.01,1,"denoise")
     elif "prompt" in d or "denoise" in d:
@@ -394,7 +423,8 @@ def creative_history(image):
 
 def start(d):
     with LOCK:
-        d = normalize(d)
+        source={}
+        d = normalize(d,source)
         x, axes = spec(d)
         if RENDER is not None:
             if not RENDER.config:
@@ -412,6 +442,10 @@ def start(d):
         j = dict(**current.get().stamp(),id=key, parent=x["file"], parentRun=x["k"], parentHash=x["hash"],
                  **axes, created=datetime.now(timezone.utc).isoformat(),
                  status="queued", queueVersion=1, images=[])
+        if "concept" in axes:
+            j["displayName"]=axes["concept"]["title"]
+        if source:
+            j["idea"]=source
         if history:
             j["creativeHistory"]=history
         queue.enqueue(STORE,j)
@@ -918,11 +952,21 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(result)
             if self.path == "/api/draft":
                 from urllib.parse import urlencode
-                d=normalize(d)
+                source={}
+                d=normalize(d,source)
                 x,axes=spec(d)
-                if axes["mode"]=="prompt":
-                    raise ValueError("Prompt fields support plan and start. Draft links require an image.")
                 key=uuid.uuid4().hex
+                if axes["mode"]=="prompt":
+                    sc=current.get()
+                    if sc.shared:
+                        raise ValueError("Save ideas in your personal studio.")
+                    if "target" in d:
+                        axes["target"]=d["target"]
+                    title=axes.get("concept",{}).get("title") or axes["prompt"][:100]
+                    with LOCK:
+                        workbench.studio_work(STORE,sc,dict(action="save",tool="idea",id=key,
+                            title=title,state=axes,version=0),JOBS,FILES,idea_source=source)
+                    return self.reply(dict(url=idea_url(key)))
                 folder=STORE.local/"drafts"
                 folder.mkdir(exist_ok=True)
                 axes.pop("geometry",None)
@@ -1033,6 +1077,14 @@ class Handler(SimpleHTTPRequestHandler):
                 except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
                     pass  # A newer preview superseded this image.
             return
+        if route == "/api/ideas":
+            if sc.shared or sc.readonly:
+                return self.reply(dict(error="Open your personal studio."),403)
+            with LOCK:
+                items=workbench.studio_work(STORE,sc,dict(action="list"),JOBS,FILES)["items"]
+            return self.reply([dict(title=i["label"] or i["title"],url=idea_url(i["id"]),updated=i["updated"],
+                                    revision=i["revision"],previous=idea_url(i["previous"]) if i.get("previous") else None)
+                               for i in items if i["tool"]=="idea" and not i.get("binned")])
         if route == "/api/fields":
             with LOCK:
                 jobs = sorted((j for j in JOBS.values() if sc.sees(j)), key=lambda j:j["created"], reverse=True)

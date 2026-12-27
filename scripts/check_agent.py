@@ -1,5 +1,7 @@
 """Exercise the hosted agent protocol using disposable art, sessions and loopback HTTP."""
+import base64
 import http.client
+import io
 from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -13,8 +15,28 @@ import agent_client as cli
 import field_server as app
 from host_auth import COOKIE, Grant, HostAuth
 from hosted_server import Handler
-from render_pool import Pool
+from PIL import Image, PngImagePlugin
+from render_pool import DIGEST, Pool, digest
 from storage import FieldStorage
+
+
+def simulated_first_take(job_id):
+    packet=app.RENDER.handle("test",dict(op="poll",state="ready",depth=0,digest=DIGEST,protocol=1))
+    recipe=packet["recipe"]
+    assert recipe["id"]==job_id and recipe["parentHash"] is None
+    assert recipe["prompt"]=="Moonlit station" and "concept" not in recipe
+    assert "source" not in recipe and "png" not in recipe
+    claim=dict(id=job_id,attempt=packet["attempt"])
+    for index,changes in enumerate(app.cells(recipe)):
+        ctx=dict(study=job_id,changes=changes,parent_sha256=None,parameters={**recipe["base"],**changes})
+        info=PngImagePlugin.PngInfo()
+        info.add_text("experiment",json.dumps(dict(context=ctx,runtime=dict(checkpoint_sha256=DIGEST),generation_graph={})))
+        buffer=io.BytesIO()
+        Image.new("RGB",(768,768),(index,0,0)).save(buffer,format="PNG",pnginfo=info)
+        raw=buffer.getvalue()
+        app.RENDER.handle("test",dict(op="image",**claim,index=index,hash=digest(raw),
+            png=base64.b64encode(raw).decode(),seconds=1,receipt="fixture"))
+    assert app.RENDER.handle("test",dict(op="finish",**claim))["status"]=="complete"
 
 
 class Quiet(Handler):
@@ -82,6 +104,33 @@ def check(server, root):
         call(agent,status=403,path=path)
     for action in ("start","stop","share","agent","collect","work","assistant","design","logout"):
         call(agent,{},403,"/api/"+action)
+    with patch.object(http.client,"HTTPSConnection",Local):
+        assert not client.execute("fields") and not client.execute("ideas")
+        concept=dict(title="Last train",brief="Make waiting feel endless.",direction="Leave the platform empty.")
+        recipe=dict(concept=concept,prompt="Station",axis="seed",values=[0,72],target="test")
+        idea=client.execute("draft","prompt",recipe)["url"]
+        assert client.execute("ideas")[0]["url"]==idea
+        assert client.execute("plan",idea)["count"]==2
+        assert client.execute("resolve",idea)["draft"]["target"]=="test"
+        assert call(other,path="/api/ideas")==[]
+        call(other,dict(url=idea),400,"/api/resolve")
+        call(artist,dict(url=idea),400,"/shared/api/resolve")
+        call(agent,dict(url=idea),403,"/api/start")
+        call(agent,dict(url=idea,concept={"brief":"unvalidated"}),400,"/api/draft")
+        version=call(artist,dict(url=idea,prompt="Moonlit station"),path="/api/draft")["url"]
+        assert version!=idea and client.execute("resolve",idea)["draft"]["prompt"]=="Station"
+        latest=next(row for row in client.execute("ideas") if row["url"]==version)
+        assert latest["revision"]==2 and latest["previous"]==idea
+        assert not app.JOBS
+        call(artist,dict(grant,render=True))
+        first=client.execute("start",version)
+        simulated_first_take(first["id"])
+        result=client.execute("resolve",first["url"])
+        assert result["lineage"][0]["idea"]["revision"]==2
+        assert len(result["images"])==2 and result["lineage"][0]["concept"]==concept
+        branch=client.execute("draft",result["images"][1]["url"],dict(mode="evolve",axis="denoise",values=[.4]))
+        assert client.execute("resolve",branch["url"])["lineage"][0]["concept"]==concept
+        call(artist,grant)
     seed=next(iter(app.FILES.values()))
     def save(headers):
         return call(headers,dict(action="save",file=seed["file"],hash=seed["hash"],
@@ -95,8 +144,9 @@ def check(server, root):
         assert client.execute("whoami")["scope"]=="draft"
         assert client.execute("worker")["configured"]
         fields=client.execute("fields")
-        assert len(fields)==1
-        choice=client.execute("resolve",fields[0]["url"])["images"][0]["url"]
+        assert len(fields)==2
+        source=next(row for row in fields if row["id"]!=first["id"])
+        choice=client.execute("resolve",source["url"])["images"][0]["url"]
         image=client.execute("resolve",link)["image"]
         assert client.execute("resolve",choice)["image"]["hash"]==image["hash"]
         output=root/"copy.png"
@@ -106,7 +156,7 @@ def check(server, root):
         assert client.execute("plan",link,recipe)["count"]==2
         draft=client.execute("draft",link,recipe)["url"]
         assert call(artist,dict(url=draft),path="/api/resolve")["draft"]["values"]==[.3,.5]
-        assert len(app.JOBS)==2
+        assert len(app.JOBS)==3
         call(artist,dict(grant,render=True))
         job=client.execute("start",draft)
         assert client.execute("status",job["id"])["status"]=="queued"
@@ -137,4 +187,4 @@ if __name__=="__main__":
         finally:
             server.shutdown()
             thread.join()
-    print("Agent pairing, isolation, draft round trip, simulated queue and revocation passed.")
+    print("Pairing, isolation, idea revisions, simulated prompt results, branching and revocation passed.")

@@ -81,6 +81,7 @@ async function home(){
   window.addEventListener('focus',()=>{if(!el('workCards').querySelector('input'))workShelf()})
  }
  promptField()
+ if(query.has('idea'))reviewIdea().catch(error=>tell(error.message))
  if(accountPicks){
   try{await syncPicks()}catch{tell('Could not load stars. Retrying…')}
  }
@@ -707,6 +708,51 @@ function showQueue(){
   el('queueRows').append(line)
  }
 }
+async function reviewIdea(){
+ const original=location.href
+ const {draft,idea}=await post('resolve',{url:original})
+ if(draft?.mode!=='prompt')throw Error('Choose a prompt draft.')
+ const dialog=el('ideaReview'),concept=draft.concept
+ dialog.querySelector('small').textContent='Personal · Idea '+idea.revision
+ if(idea.previous){
+  const previous=node('a','Previous draft')
+  previous.href=url('studio',{idea:idea.previous})
+  dialog.querySelector('small').append(' · ',previous)
+ }
+ el('ideaTitle').textContent=concept?.title||'First study'
+ el('ideaBrief').hidden=!concept
+ el('ideaBrief').textContent=concept?.brief||''
+ el('ideaDirection').textContent=concept?.direction||''
+ el('ideaPrompt').value=draft.prompt
+ el('ideaNegative').value=draft.negative
+ const count=draft.values.length*(draft.rowValues?.length||1)
+ const size=count+' image'+(count===1?'':'s')
+ el('ideaSettings').textContent='SDXL · '+size+' · '+(draft.target||'Auto')
+ const axes=[[draft.axis,draft.values]]
+ if(draft.rowAxis)axes.push([draft.rowAxis,draft.rowValues])
+ const fixed=Object.entries(draft.base).filter(([k])=>!axes.some(([axis])=>axis===k))
+ el('ideaRecipe').textContent=[...axes.map(([k,v])=>[k,v.join(', ')]),...fixed]
+  .map(([k,v])=>k.replaceAll('_',' ')+'  '+v).join('\n')
+ const run=el('runIdea'),save=el('reviseIdea')
+ run.textContent='Queue '+size
+ async function submit(action){
+  if(!el('ideaPrompt').reportValidity()||run.disabled)return
+  run.disabled=save.disabled=true
+  el('ideaError').textContent=''
+  try{
+   const result=await post(action,{url:original,prompt:el('ideaPrompt').value,negative:el('ideaNegative').value})
+   location.assign(action==='start'?url('field',{run:result.id}):result.url)
+  }catch(error){
+   el('ideaError').textContent=error.message
+   run.disabled=save.disabled=false
+  }
+ }
+ save.onclick=()=>submit('draft')
+ run.onclick=()=>submit('start')
+ el('closeIdea').onclick=()=>dialog.close()
+ dialog.onclose=()=>history.replaceState(null,'',location.pathname)
+ dialog.showModal()
+}
 function promptField(){
  const form=el('fromText'),dialog=el('newPrompt')
  for(const s of samplerNames){
@@ -865,7 +911,7 @@ async function workShelf(){
   history.replaceState(null,'',bin?'#workShelf':'#bin')
   workShelf()
  }
- const names={patterns:'Geometry',recipe:'Incantation',prompt:'Prompt',variations:'Image variations',print:'Print',drawing:'Drawing',colors:'Color'}
+ const names={patterns:'Geometry',recipe:'Incantation',idea:'Idea',prompt:'Prompt',variations:'Image variations',print:'Print',drawing:'Drawing',colors:'Color'}
  async function run(fn){
   error.textContent=''
   try{await fn()}catch(e){error.textContent=e.message}
@@ -891,7 +937,8 @@ async function workShelf(){
     card.append(im)
    }
    const caption=node('div')
-   caption.append(node('small',(field?'Field · '+item.count+' images':names[item.tool])+' · '+date),node('h3',item.label||item.title))
+   const kind=field?'Field · '+item.count+' images':item.tool==='idea'?'Idea · v'+item.revision:names[item.tool]
+   caption.append(node('small',kind+' · '+date),node('h3',item.label||item.title))
    card.append(caption,controls)
    async function change(action){
     if(action==='delete'&&!confirm('Permanently delete '+(field?'this field and all '+item.count+' images':'this draft')+'? This cannot be undone.'))return

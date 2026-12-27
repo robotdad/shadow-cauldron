@@ -62,7 +62,7 @@ def favorites(store, sc, data, jobs, files):
     return dict(items=[dict(row, run=files[row["file"]]["k"]) for row in rows if not row.get("collection") and visible(row)])
 
 
-def studio_work(store, sc, data, jobs, files):
+def studio_work(store, sc, data, jobs, files, *, idea_source=None):
     # Caller holds the catalog lock. Authors never supply a storage path or ownership.
     if sc.readonly:
         raise ValueError("Read-only studio.")
@@ -141,17 +141,22 @@ def studio_work(store, sc, data, jobs, files):
     if data.get("version")!=(item or {}).get("version",0):
         raise ValueError("This study changed elsewhere. Save a copy to keep these edits.")
     if action=="save":
+        new_idea=idea_source is not None
+        if (item and item["tool"]=="idea") or (new_idea and item):
+            raise ValueError("Save a new idea to keep the previous version.")
         label=(item or {}).get('label','')
         if item and item.get("binned"):
             raise ValueError("Restore this study first.")
         state=data["state"]
-        if not isinstance(state,dict) or data["tool"] not in TOOLS:
+        if not isinstance(state,dict) or data["tool"] not in ({"idea"} if new_idea else TOOLS):
             raise ValueError("Invalid study.")
         ref=data.get("file")
         if ref and (ref not in files or not sc.sees(jobs.get(files[ref]["k"],{})) and files[ref]["k"]!="seedplates"):
             raise ValueError("Unknown source.")
         item=dict(**sc.stamp(),id=key,tool=data["tool"],file=ref,state=state,
                   title=str(data["title"])[:100],label=label,version=data["version"])
+        if new_idea:
+            item.update(revision=idea_source.get("revision",0)+1,previous=idea_source.get("id"))
     elif action=="rename" and not item.get('binned'):
         item['label']=str(data['label']).strip()[:100]
     elif action=="bin":

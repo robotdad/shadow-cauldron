@@ -84,8 +84,8 @@ class Client:
             conn.close()
 
     def execute(self, action, ref=None, recipe=None, output=None):
-        if action in ("whoami","worker"):
-            return self.request("/api/agent" if action=="whoami" else "/api/worker")
+        if action in ("whoami","worker","ideas"):
+            return self.request("/api/agent" if action=="whoami" else "/api/"+action)
         if action in ("fields","status"):
             jobs = self.request("/api/fields")
             rows = []
@@ -137,9 +137,9 @@ def main():
     setup = commands.add_parser("pair",help="Replace the local agent key and print its public pairing code")
     setup.add_argument("origin")
     setup.add_argument("user")
-    for action in ("whoami","worker","fields","status","resolve","image","plan","draft","start"):
+    for action in ("whoami","worker","ideas","fields","status","resolve","image","plan","draft","start"):
         sub = commands.add_parser(action)
-        if action not in ("whoami","worker","fields"):
+        if action not in ("whoami","worker","ideas","fields"):
             sub.add_argument("reference",help="Personal URL, field ID for status, prompt or motion")
         if action in ("plan","draft","start"):
             sub.add_argument("--recipe",type=Path)

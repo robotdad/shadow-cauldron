@@ -147,7 +147,7 @@ showed partial results, completed the fields and reopened the chain after reload
 
 ## Branching and agent access
 
-For a hosted personal studio, [pair the agent CLI](notes/field-api.md#pair-a-personal-agent) under **Account and studios → Agent access**. You can review drafts yourself or allow the agent to start personal renders. This requires a studio release with pairing support.
+For a hosted personal studio, [pair the agent CLI](notes/field-api.md#pair-a-personal-agent) under **Account and studios → Agent access**. [Start with an idea](notes/field-api.md#start-with-an-idea) or pick an existing image. The agent can develop the brief, try different directions and prepare the first field. Review drafts under **In progress** or allow the agent to start personal renders. This requires a studio release with pairing and idea support.
 
 Use [the live field](http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html) and select an image. Replay varies
 the original recipe. Evolve starts from the displayed pixels. Compose lets you

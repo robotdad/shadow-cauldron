@@ -257,6 +257,10 @@ function workButton(text,fn){
 async function openWork(id){
  const entry=await workAPI('open',{id})
  if(entry.binned)throw Error('Restore this study first.')
+ if(entry.tool==='idea'){
+  location.assign('studio.html?idea='+encodeURIComponent(id))
+  return
+ }
  sessionStorage.setItem(workKey+id,JSON.stringify(entry))
  const pages={design:'field',motion:'field',drawing:'construction',recipe:'studio',print:'print',patterns:'geometry',colors:'studio',variations:'field',prompt:'studio'}
  const args=new URLSearchParams(entry.state.search||'')

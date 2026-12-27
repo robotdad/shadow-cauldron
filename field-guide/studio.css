@@ -405,7 +405,15 @@ body.sc{margin:0;--green:var(--brass);--lime:var(--brass);--mint:var(--brass);--
 
 .sc #table #newField{background:var(--brass);color:#231c10;padding:0 17px;height:39px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
 .sc #table #newField:hover{background:#f8dba3}
-.sc #newPrompt{width:min(710px,95vw);max-height:94dvh;padding:clamp(16px,3vw,32px)}
+.sc #newPrompt,.sc #ideaReview{width:min(710px,95vw);max-height:94dvh;padding:clamp(16px,3vw,32px)}
+#ideaReview .section-head{margin:0;color:var(--brass)}
+#ideaReview h2{font:32px/1.15 var(--serif);margin:4px 0 16px;overflow-wrap:anywhere}
+#ideaReview blockquote{border-left:2px solid var(--brass);padding-left:16px;margin:0;font:20px/1.35 var(--serif)}
+#ideaReview :is(blockquote,p){overflow-wrap:anywhere;white-space:pre-wrap}
+#ideaReview label{display:block;color:var(--fade);margin:12px 0;font-size:14px}
+#ideaReview textarea{display:block;box-sizing:border-box;width:100%;margin-top:5px;font:16px/1.45 var(--serif)}
+#ideaReview .actions{justify-content:flex-end}
+#ideaError{color:#ffb69a}
 #newPrompt .section-head{margin:0 0 10px}
 #newPrompt label{display:block;font-size:14px;margin-top:12px}
 #newPrompt :is(input,textarea,select){display:block;width:100%;margin-top:5px}
