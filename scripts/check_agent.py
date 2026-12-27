@@ -86,6 +86,7 @@ def check(server, root):
     preview=browser("artist","preview")
     cli.PROFILE=root/".test-key"
     setup=cli.pair(origin,"artist")
+    assert cli.connect(origin,"artist")==setup and setup["approvalUrl"].endswith("#agent=artist~"+setup["pairingCode"])
     client=cli.Client()
     agent={"Authorization":"Bearer "+client.token,"Cookie":COOKIE+"="}
     grant=dict(action="pair",code=setup["pairingCode"],render=False)
@@ -164,6 +165,51 @@ def check(server, root):
         assert app.JOBS[job["id"]]["parentHash"]==image["hash"]
         call(agent,{},403,"/api/share")
         call(agent,{},403,"/shared/api/start")
+    settings="/api/settings"
+    library="/api/library"
+    call(agent,dict(action="connect"),403,settings)
+    call(agent,dict(action="browse"),403,library)
+    call(artist,dict(action="connect"),400,"/shared/api/settings")
+    call(artist,dict(action="browse"),400,library)
+    prefs=dict(action="preferences",target="test",sampler="heun",steps=12,guidance=5,count=8,motion="ltx")
+    call(artist,dict(prefs,count=-1),400,settings)
+    assert call(artist,prefs,path=settings)["count"]==8
+    assert call(other,dict(action="read"),path=settings)["count"]==4
+    assert call(agent,dict(mode="prompt",prompt="Clouds"),path="/api/plan")["count"]==8
+    state=call(artist,dict(action="status"))
+    assert state["activity"][-1]["action"]=="plan"
+    permissions=dict(action="permissions",ending=state["ending"],render=False,library=True)
+    assert call(artist,permissions)["seconds"]==state["seconds"]
+    assert call(agent)["library"]
+    call(agent,{},403,"/api/start")
+    selection=dict(reference="one",asset="a",sha256=image["hash"])
+    def bridge(sc,action,**data):
+        assert sc.user=="artist"
+        if action=="info":
+            return dict(library="home",retained=1)
+        assert data["library"]=="home"
+        if action=="import":
+            return dict(image=base64.b64encode(output.read_bytes()).decode(),title="One",observation="Quiet")
+        if action=="collect":
+            assert "Light" in data["note"] and "palette" in data["note"]
+            return dict(status="complete")
+        return dict(items=[selection])
+    with patch.object(app.collect_art,"bridge",bridge):
+        assert call(artist,dict(action="connect"),path=settings)["library"]=="home"
+        assert call(artist,dict(action="test"),path=settings)["retained"]==1
+        call(other,dict(action="browse"),400,library)
+        assert call(agent,dict(action="browse"),path=library)["items"]==[selection]
+        take=dict(action="import",role="palette",observation="Light",**selection)
+        call(agent,dict(take,sha256="wrong"),400,library)
+        result=call(agent,take,path=library)
+        source=call(agent,dict(url=result["url"]),path="/api/resolve")
+        assert source["creativeHistory"][0]["story"]["reference"]["role"]=="palette"
+        call(other,dict(url=result["url"]),400,"/api/resolve")
+        item=source["image"]
+        assert call(agent,dict(file=item["file"],hash=item["hash"]),path="/api/collect")["status"]=="complete"
+        assert call(agent,dict(url=result["url"],mode="evolve",axis="denoise",values=[.4]),path="/api/plan")["count"]==1
+        call(artist,dict(action="disconnect"),path=settings)
+        call(agent,dict(action="browse"),400,library)
     call(artist,dict(action="revoke"))
     call(agent,status=401)
     call(artist,grant)

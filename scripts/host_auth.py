@@ -1,5 +1,5 @@
 """Host-only account grants. No identity headers or password collection."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.cookies import SimpleCookie, CookieError
 import hashlib
 import re
@@ -51,6 +51,7 @@ class HostAuth:
         self.codes={}
         self.sessions={}
         self.agents={}
+        self.activity={}
         self.lock=threading.Lock()
 
     def purge(self):
@@ -71,19 +72,36 @@ class HostAuth:
             user=session.user
             if data=={"action":"revoke"}:
                 self.agents.pop(user,None)
+            elif isinstance(data,dict) and data.get("action")=="permissions":
+                grant=self.agents.get(user)
+                if (not grant or set(data)!={"action","render","library","ending"}
+                        or data["ending"]!=grant.code[-6:]
+                        or any(type(data[k]) is not bool for k in ("render","library"))):
+                    raise ValueError("Refresh agent access.")
+                self.agents[user]=replace(grant,scope="render" if data["render"] else "draft",
+                                          library=data["library"])
             elif data!={"action":"status"}:
-                if (not isinstance(data,dict) or set(data)!={"action","code","render"}
+                if (not isinstance(data,dict) or set(data)-{"library"}!={"action","code","render"}
+                        or type(data.get("library",False)) is not bool
                         or data["action"]!="pair" or type(data["render"]) is not bool
                         or not isinstance(data["code"],str)
                         or not re.fullmatch("[a-f0-9]{32}",data["code"])):
                     raise ValueError("Check the pairing code.")
                 self.agents[user]=AgentGrant(user,"render" if data["render"] else "draft",
-                    min(session.expires,self.clock()+3600),session.nonce,data["code"])
+                    min(session.expires,self.clock()+3600),session.nonce,data["code"],data.get("library",False))
+                self.activity[user]=[]
             grant=self.agents.get(user)
             if not grant:
                 return {"active":False}
-            return dict(active=True,scope=grant.scope,ending=grant.code[-6:],
+            return dict(active=True,library=grant.library,activity=self.activity.get(user,[]),scope=grant.scope,ending=grant.code[-6:],
                         seconds=max(0,int(grant.expires-self.clock())))
+
+    def record(self,grant,path):
+        with self.lock:
+            if self.agents.get(grant.user)==grant:
+                action=path[5:] if path.startswith("/api/") else "media"
+                event=dict(action=action,time=int(time.time()))
+                self.activity[grant.user]=(self.activity.get(grant.user,[])+[event])[-8:]
 
     def identify_agent(self,header):
         match=re.fullmatch(r"Bearer sc1\.([a-z0-9][a-z0-9._-]{0,47})\.([a-f0-9]{64})",header)
@@ -147,3 +165,4 @@ class HostAuth:
 @dataclass(frozen=True)
 class AgentGrant(Grant):
     code: str
+    library: bool=False

@@ -792,7 +792,7 @@ function promptField(){
    el('amount').lastChild.disabled=true
   }else for(const size of sizes){
    const label=axis==='seedSteps'?size+' × '+size:size+' image'+(size===1?'':'s')
-   el('amount').add(new Option(label,size,false,size===8))
+   el('amount').add(new Option(label,size,false,size===(axis==="seed"?space.preferences?.count??8:8)))
   }
   el('comparePrompt').hidden=!compare()
   for(const k of ['steps','cfg','sampler_name']){
@@ -862,6 +862,15 @@ function promptField(){
  el('cancelPrompt').onclick=el('dismissPrompt').onclick=()=>dialog.close()
  el('sweepAxis').onchange=choices
  form.oninput=e=>{if(!['amount','sweepAxis'].includes(e.target.id))update()}
+ function defaults(){
+  if(!space.preferences||dialog.open)return
+  const p=space.preferences
+  el('steps').defaultValue=el('steps').value=p.steps
+  el('cfg').defaultValue=el('cfg').value=p.guidance
+  for(const option of el('sampler_name').options)option.defaultSelected=option.selected=option.value===p.sampler
+ }
+ window.addEventListener('preferences',()=>{if(!dialog.open){defaults();choices()}})
+ defaults()
  choices()
  form.addEventListener('invalid',e=>{
   if(e.target.closest('#fineSettings'))el('fineSettings').open=true

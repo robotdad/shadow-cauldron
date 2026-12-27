@@ -1,4 +1,5 @@
 """Loopback-only server for recorded and nested SDXL fields."""
+import sys
 import base64
 import json
 import os
@@ -410,6 +411,8 @@ def creative_history(image):
                 story=dict(story,title=step["title"],editPrompt=step["instruction"])
             chain.append(dict(field=field["id"],model=image["model"],hash=image["hash"],
                 parent=source,parentHash=step.get("sourceHash",field["parentHash"]),story=story))
+            if not source and story.get("reference"):
+                break
             parent=image_for(source)
             if not parent or parent["hash"]!=chain[-1]["parentHash"]:
                 raise ValueError("Cannot verify the source of this edit.")
@@ -884,6 +887,25 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < size <= 1000000:
                 raise ValueError("Invalid request length")
             d = json.loads(self.rfile.read(size))
+            sc=current.get()
+            if self.path=="/api/settings":
+                workers=[name for name in RENDER.config if not RENDER.workers.get(name,{}).get("h3")] if RENDER else []
+                return self.reply(collect_art.settings(STORE,sc,d,workers))
+            if self.path=="/api/library":
+                return self.reply(collect_art.library_request(sys.modules[__name__],sc,d))
+            if (self.path in ("/api/plan","/api/draft","/api/start") and sc.provider=="host"
+                    and not sc.shared and not sc.readonly and not d.get("url")):
+                prefs=collect_art.preferences(STORE,sc)
+                if d.get("mode")=="prompt":
+                    base=dict(steps=prefs["steps"],cfg=prefs["guidance"],sampler_name=prefs["sampler"])
+                    d["base"]={**base,**d.get("base",{})}
+                    if "values" not in d and "axis" not in d:
+                        seed=d["base"].get("seed",0)
+                        d.update(axis="seed",values=[seed+i for i in range(prefs["count"])])
+                    if RENDER and prefs["target"]!="auto":
+                        d.setdefault("target",prefs["target"])
+                if d.get("mode")=="motion" and d.get("keyframes"):
+                    d.setdefault("renderer",prefs["motion"])
             if self.path=="/api/motion-export":
                 data=export_motion(d)
                 self.send_response(200)
@@ -920,15 +942,23 @@ class Handler(SimpleHTTPRequestHandler):
                     if not item or item["hash"]!=d["hash"]:
                         raise ValueError("Choose an image in this library.")
                     technique = collect_art.make_note(item,JOBS,FILES,page_url())
-                config=current.get().library()
+                hosted=sc.provider=="host"
+                config=collect_art.preferences(STORE,sc) if hosted else sc.library()
                 collection = config.get("collection",collect_art.PROJECT)
                 if self.path == "/api/collection-preview":
                     try:
-                        collect_art.destination(config)
+                        if hosted:
+                            if not config["library"]:
+                                raise ValueError("Connect Curiosities in Settings first.")
+                        else:
+                            collect_art.destination(config)
                         problem = ""
                     except (OSError,ValueError) as exc:
                         problem = str(exc)
                     return self.reply(dict(collection=collection,technique=technique,problem=problem))
+                if hosted:
+                    return self.reply(collect_art.hosted_save(sc,config,STORE,item,technique,
+                        d.get("collection",collection),d.get("observation","")))
                 return self.reply(collect_art.save(config,STORE,item,technique,
                     d.get("collection",collection),d.get("observation","")))
             if self.path == "/api/construction":
@@ -1049,6 +1079,13 @@ class Handler(SimpleHTTPRequestHandler):
                     state["activeAcrossStudios"]=sum(j["status"] in ACTIVE for j in JOBS.values())
             return self.reply(state)
         if route == "/api/storage":
+            if sc.provider=="host" and not sc.shared and not sc.readonly:
+                cfg=collect_art.preferences(STORE,sc)
+                with LOCK:
+                    jobs=[j for j in JOBS.values() if sc.owns(j)]
+                    return self.reply(dict(fields="Personal studio",archives=[],count=len(jobs),
+                        images=sum(len(j["images"]) for j in jobs),collection=cfg["collection"],
+                        curiosities="~/Curiosities" if cfg["library"] else None))
             if not sc.operator or sc.shared:
                 return self.reply(dict(fields="Shared studio" if sc.shared else "Personal studio",archives=[],
                     curiosities="Personal library" if sc.library().get("curiosities") else None,collection=collect_art.PROJECT))
@@ -1118,6 +1155,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path.parent==HOME:
             if path.suffix==".html":
                 config=dict(user=sc.user,shared=sc.shared,member=not sc.operator and sc.provider!="development",session=sc.session,readonly=sc.readonly,provider=sc.provider)
+                if sc.provider=="host" and not sc.shared and not sc.readonly:
+                    prefs=collect_art.preferences(STORE,sc)
+                    config["preferences"]={k:prefs[k] for k in ("motion","count","target","steps","guidance","sampler")}
                 if path.name == "geometry.html" and assistant_model(sc):
                     config["assistant"] = assistant_model(sc)
                 script="<script>window.shadowStudio="+json.dumps(config)+"</script>"

@@ -99,10 +99,12 @@ class Handler(app.Handler):
             if headers.get_all("Content-Type")!=["application/json"] or headers.get_all("X-Field")!=["1"]:
                 return self.reply(dict(error="Expected a field request."),403)
             allowed=self.path in {"/api/resolve","/api/plan","/api/draft"}
+            if grant.library and self.path in {"/api/library","/api/collection-preview","/api/collect"}:
+                allowed=True
             if grant.scope=="render" and self.path=="/api/start":
                 allowed=True
         elif self.command=="GET" and self.path=="/api/agent":
-            return self.reply(dict(user=grant.user,scope=grant.scope,
+            return self.reply(dict(user=grant.user,scope=grant.scope,library=grant.library,
                                    seconds=max(0,int(grant.expires-auth.clock()))))
         else:
             allowed=self.path in {"/api/fields","/api/worker","/api/ideas"} or re.fullmatch(
@@ -110,6 +112,7 @@ class Handler(app.Handler):
                 self.path)
         if not allowed:
             return self.reply(dict(error="Outside this personal agent grant."),403)
+        auth.record(grant,self.path)
         return self.serve_studio(Studio(grant.user,False,auth.host,"","host"),post)
 
     def set_session(self,token):

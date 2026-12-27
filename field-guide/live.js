@@ -86,6 +86,15 @@ function showAncestry(x){
   }
   continue
  }
+ if(s.reference){
+  add('p','Curiosities · '+s.reference.role)
+  add('blockquote',s.reference.observation||s.request)
+  const provenance=add('details','')
+  add('summary','Library source and observation',provenance)
+  add('p',s.reference.libraryObservation,provenance)
+  add('p',s.reference.reference+' · '+s.reference.asset+' · '+s.reference.sha256,provenance)
+  continue
+ }
  add('blockquote',s.request)
  const more=add('details','')
  add('summary','Conversation & edit prompt',more)
@@ -355,7 +364,7 @@ function directMotion(x,initial=[x],resume=null){
  const frames=initial.slice(),strip=panel.querySelector('.frames'),list=panel.querySelector('.choices')
  const model=panel.querySelector('.motionModel'),loop=panel.querySelector('.flow input'),edges=panel.querySelector('.edges')
  const prior=resume?.state||{}
- model.value=prior.renderer==='h3'?'h3':'ltx'
+ model.value=prior.renderer||(resume?'ltx':space.preferences?.motion||'ltx')
  loop.checked=prior.loop===true
  const ids=prior.guideIds?.slice()||initial.map((_,i)=>i)
  let next=Math.max(...ids)+1,available=null

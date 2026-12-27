@@ -971,3 +971,17 @@ body.sc-field:has(#field:not([hidden]) #tiles.singleImage)>*{flex-shrink:0}
 }
 
 .sc .guideStill{display:block;width:100%;max-height:60vh;object-fit:contain}
+.sc .space-dialog :is(summary,button){touch-action:manipulation}
+.sc .space-dialog .agent-access pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#eee1c6;padding:12px;background:#101514;border-radius:6px}
+.sc .space-dialog .agent-access input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+.sc .space-dialog .agent-access ol{font:13px/1.7 monospace;color:#afc4ba}
+.sc .space-dialog .agent-access button,.sc .personal-settings button{min-height:44px;margin:4px 5px 4px 0}
+.sc .space-dialog button[hidden],.sc .space-dialog .agent-access input[hidden]{display:none!important}
+.sc dialog.personal-settings{width:min(480px,94vw);padding:clamp(15px,5vw,26px);overscroll-behavior:contain;overflow-wrap:anywhere}
+.sc .personal-settings details{border-top:1px solid #3f4844;margin:10px 0}
+.sc .personal-settings summary{font:17px/1.4 system-ui;cursor:pointer;padding:14px 0;color:#f0d4a2}
+.sc .personal-settings details details summary{font-size:15px}
+.sc .personal-settings summary img{display:block;max-width:100%;max-height:180px;margin:8px auto;border-radius:6px}
+.sc .personal-settings :is(input:not([type=checkbox]),select,textarea){display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin-top:5px;border:1px solid #58796d;background:#121816;color:#f5ead6;font:16px/1.4 system-ui;padding:8px;border-radius:5px}
+.sc .personal-settings [role=status]{color:#b8d6c6}
+.sc .personal-settings button:disabled{opacity:.55}

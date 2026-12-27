@@ -55,48 +55,80 @@ async function studioFetch(route,options={}){
  return response
 }
 if(space.member)window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-function agentAccess(panel){
+async function studioAction(endpoint,body){
+ const r=await studioFetch('/api/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(body)})
+ const data=await r.json()
+ if(!r.ok)throw Error(data.error||'Reload the studio and try again.')
+ return data
+}
+function agentAccess(panel,preset=''){
  const section=document.createElement('details')
  section.className='agent-access'
- section.innerHTML=`<summary>Agent access</summary>
-  <p role="status"></p>
-  <button type="button" data-revoke hidden>Disconnect agent</button>
-  <p>Pair only a client you trust. It can read all your personal images, clips and prompts, plan changes and save drafts for up to one hour. Signing out here ends access granted here.</p>
-  <label>Pairing code<input type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Paste the code from the CLI"></label>
-  <label><input type="checkbox"> Also allow personal renders</label>
-  <button type="button" data-pair disabled>Pair agent</button>`
- const status=section.querySelector('p')
- const [code,render]=section.querySelectorAll('input')
- const pair=section.querySelector('[data-pair]')
- const revoke=section.querySelector('[data-revoke]')
- let busy=false
+ section.innerHTML='<summary>Agents</summary>'+
+  '<p role="status"></p><button data-refresh>Refresh activity</button> <button data-revoke hidden>Disconnect agent</button><ol></ol>'+
+  '<p>Approve only a client you started. It can read all your personal images, clips and prompts, plan changes and save drafts for up to one hour. Signing out here ends access granted here.</p>'+
+  '<p data-identity></p><label>Client fingerprint<input type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Paste the pairing code"></label>'+
+  '<label><input type="checkbox"> Allow personal renders</label>'+
+  '<label><input type="checkbox"> Allow reading, importing and collecting in my connected Curiosities library</label>'+
+  '<button data-pair disabled>Approve agent</button> <button data-update hidden>Save permissions</button>'+
+  '<details><summary>Connect a client or MCP server</summary><p>On the agent’s computer, save this standalone Python client. Run the command below and open the approval link on your phone. Check the fingerprint before approving.</p>'+
+  '<a href="https://raw.githubusercontent.com/robotdad/shadow-cauldron/main/scripts/agent_client.py" target="_blank" rel="noreferrer">Open agent_client.py ↗</a><pre></pre>'+
+  '<p>For an MCP host, use this stdio command with the full path to the file. Ask the agent to run connect_studio with the same site and account.</p>'+
+  '<pre>uv run --no-project --with mcp==1.30.0 python agent_client.py mcp</pre></details>'
+ const el=s=>section.querySelector(s)
+ const [code,render,library]=section.querySelectorAll('input')
+ code.value=preset
+ code.readOnly=!!preset
+ if(preset){
+  const fingerprint=document.createElement('pre')
+  fingerprint.textContent=preset.match(/.{4}/g).join(' ')
+  code.hidden=true
+  code.after(fingerprint)
+ }
+ el('[data-identity]').textContent=space.user+' at '+location.host+(preset?' · Check that this matches your client.':'')
+ el('pre').textContent='python agent_client.py connect '+location.origin+' '+space.user
+ let busy=false,state
  function check(){
-  pair.disabled=busy||!/[a-f0-9]{32}/.test(code.value.trim())
-  revoke.disabled=busy
+  for(const b of section.querySelectorAll('button'))b.disabled=busy
+  el('[data-pair]').disabled=busy||!/^[a-f0-9]{32}$/.test(code.value.trim())
+  el('[data-update]').hidden=!state?.active||!!code.value
  }
  async function update(action){
   if(busy)return
   busy=true
   check()
   try{
-   const data=action==='pair'?{action,code:code.value.trim(),render:render.checked}:{action}
-   const response=await studioFetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:JSON.stringify(data)})
-   if(!response.ok)throw Error()
-   const state=await response.json()
-   status.textContent=state.active?'Connected · …'+state.ending+' · '+(state.scope==='render'?'drafts and renders':'drafts only')+' · '+Math.ceil(state.seconds/60)+' min left':'No agent connected'
-   pair.textContent=state.active?'Replace agent':'Pair agent'
-   revoke.hidden=!state.active
-   if(action!=='status'){code.value='';render.checked=false}
-  }catch{
-   status.textContent='Could not verify agent access. Reopen to check.'
-  }finally{busy=false;check()}
+   const body={action}
+   if(action==='pair')body.code=code.value.trim()
+   if(action==='permissions')body.ending=state.ending
+   if(action==='pair'||action==='permissions')Object.assign(body,{render:render.checked,library:library.checked})
+   state=await studioAction('agent',body)
+   el('p').textContent=state.active?'Connected · …'+state.ending+' · '+(state.scope==='render'?'drafts and renders':'drafts')+(state.library?' · library':'')+' · '+Math.ceil(state.seconds/60)+' min left':'No agent connected'
+   el('[data-pair]').textContent=state.active?'Replace agent':'Approve agent'
+   el('[data-revoke]').hidden=el('[data-refresh]').hidden=!state.active
+   el('ol').replaceChildren(...(state.activity||[]).reverse().map(event=>{
+    const row=document.createElement('li')
+    row.textContent=new Date(event.time*1000).toLocaleTimeString()+' · '+event.action
+    return row
+   }))
+   if(action==='pair'){
+    if(code.hidden)code.nextElementSibling.remove()
+    code.hidden=false;code.value='';code.readOnly=false
+   }
+   render.checked=!code.value&&state.scope==='render'
+   library.checked=!code.value&&!!state.library
+  }catch(error){el('p').textContent=error.message}
+  finally{busy=false;check()}
  }
- code.oninput=check
- pair.onclick=()=>update('pair')
- revoke.onclick=()=>update('revoke')
+ code.oninput=()=>{render.checked=library.checked=false;check()}
+ el('[data-pair]').onclick=()=>update('pair')
+ el('[data-update]').onclick=()=>update('permissions')
+ el('[data-revoke]').onclick=()=>update('revoke')
+ el('[data-refresh]').onclick=()=>update('status')
  section.ontoggle=()=>{if(section.open)update('status')}
- panel.addEventListener('close',()=>{section.open=false;code.value='';render.checked=false;check()})
+ panel.addEventListener('close',()=>{section.open=false;code.value='';render.checked=library.checked=false;check()})
  panel.append(section)
+ return section
 }
 function studioMenu(nav){
  const settings=iconButton('settings','Settings',showSettings)
@@ -179,7 +211,8 @@ if(space.provider==='host'&&!space.readonly)window.addEventListener('DOMContentL
  label.textContent='Render on '
  select.id='renderTarget'
  select.add(new Option('Auto · first available','auto'))
- for(const worker of data.workers)select.add(new Option(worker.name+' · '+worker.state,worker.name))
+ for(const worker of data.workers.filter(w=>!w.h3))select.add(new Option(worker.name+' · '+worker.state,worker.name))
+ if([...select.options].some(o=>o.value===space.preferences?.target))select.value=space.preferences.target
  label.append(select)
  anchor.before(label)
 })
@@ -397,7 +430,188 @@ function studioDialog(title){
  document.body.append(panel)
  return panel
 }
+const personalHome='/diffusion-experiments/field-guide/studio.html'
+function openPersonalSettings(section){
+ const url=personalHome+'#'+section
+ if(location.pathname===personalHome&&!location.search){
+  location.href=url
+  location.reload()
+ }else location.href=url
+}
+if(space.provider==='host')window.addEventListener('DOMContentLoaded',()=>{
+ const request=location.hash.slice(1)
+ if(!['settings','curiosities','agents'].includes(request)&&!request.startsWith('agent='))return
+ history.replaceState(null,'',location.pathname+location.search)
+ hostedSettings(request)
+})
+async function hostedSettings(request){
+ const panel=studioDialog('Settings')
+ panel.classList.add('personal-settings')
+ const make=(parent,tag,text)=>{
+  const element=document.createElement(tag)
+  element.textContent=text
+  parent.append(element)
+  return element
+ }
+ const link=(section,title,url)=>{make(section,'a',title).href=url}
+ const section=title=>{
+  const group=make(panel,'details','')
+  make(group,'summary',title)
+  return group
+ }
+ const run=(box,task)=>async e=>{
+  const button=e.currentTarget
+  const message=box.querySelector('[role=status]')
+  button.disabled=true
+  message.textContent='Working…'
+  try{message.textContent=await task()||''}
+  catch(error){message.textContent=error.message}
+  finally{button.disabled=false}
+ }
+ make(panel,'small',space.user+' · '+(space.shared?'Shared':'Personal'))
+ panel.showModal()
+ panel.addEventListener('close',()=>window.dispatchEvent(new Event('settingsclosed')))
+ if(space.shared||space.readonly){
+  make(panel,'p',space.readonly?'Sign in with full access to manage your settings.':'Manage your library, agents and creative preferences in Personal.')
+  link(panel,space.readonly?'Sign in':'Personal settings',space.readonly?'/login':personalHome+'#settings')
+  return
+ }
+ const match=/^agent=([a-z0-9._-]+)~([a-f0-9]{32})$/.exec(request)
+ if(request.startsWith('agent=')&&match?.[1]!==space.user){
+  make(panel,'p','This invitation is invalid or belongs to another account. Check your client and sign in to the matching account.')
+  link(panel,'Manage sign-in','/login?manage=1')
+  return
+ }
+ const agents=agentAccess(panel,match?.[2])
+ const library=section('Curiosities')
+ const creative=section('Creative preferences')
+ const account=section('Studio')
+ if(match||request==='agents')agents.open=true
+ else library.open=true
+ const api=(action,data={})=>studioAction('settings',{action,...data})
+ const message=make(library,'p','Checking library…')
+ message.setAttribute('role','status')
+ const controls=make(library,'div','')
+ const status=make(creative,'p','Loading…')
+ status.setAttribute('role','status')
+ const stats=make(account,'p','Checking storage…')
+ link(account,'Personal fields',personalHome)
+ const bin=make(account,'button','Manage deleted work')
+ bin.onclick=()=>openPersonalSettings('bin')
+ link(account,'Remembered devices','/login?manage=1')
+ link(account,'Switch to Shared','/shared/')
+ const logout=make(account,'button','Sign out')
+ logout.onclick=async()=>{
+  const r=await studioFetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:'{}'})
+  if(r.ok){new BroadcastChannel('cauldron-account').postMessage('logout');location.replace('/')}
+  else stats.textContent='Could not sign out. Reload and try again.'
+ }
+ studioFetch('/api/storage').then(r=>r.json()).then(x=>stats.textContent=x.count+' personal fields · '+x.images+' images on this server').catch(()=>stats.textContent='Storage details unavailable.')
+ fetch('/auth/admin',{method:'POST',headers:{'Content-Type':'application/json','X-Field':'1'},body:'{}'}).then(r=>r.ok?r.json():null).then(data=>{
+  if(!data?.updates)return
+  link(account,'Administration · Updates','/admin/updates')
+  link(account,'Administration · Workers','/diffusion-experiments/field-guide/workers.html')
+ }).catch(()=>{})
+ function draw(cfg){
+  controls.replaceChildren()
+  make(controls,'p','~/Curiosities in your home on this server. Disconnecting keeps your library and imported copies.')
+  const connected=!!cfg.library
+  message.textContent=connected?'Home library connected':'Connect to create or open your private library.'
+  make(controls,'button',connected?'Disconnect':'Connect home library').onclick=run(library,async()=>{
+   draw(await api(connected?'disconnect':'connect'))
+   return connected?'Disconnected. Your files are unchanged.':'Home library connected.'
+  })
+  if(!connected)return
+  make(controls,'button','Test connection').onclick=run(library,async()=>{
+   const info=await api('test')
+   return 'Connected · '+info.retained+(info.retained===1?' retained reference':' retained references')
+  })
+  const name=make(make(controls,'label','Default collection'),'input','')
+  name.value=cfg.collection
+  name.maxLength=100
+  make(controls,'button','Save collection').onclick=run(library,async()=>{
+   name.value=(await api('collection',{collection:name.value})).collection
+   return 'Saved. Use Collect on an image to send the original and technique here.'
+  })
+  make(controls,'p','Use Collect on a personal image to save its original, technique and your observation.')
+  const query=make(make(controls,'label','Find references'),'input','')
+  query.type='search'
+  query.placeholder='All retained stills'
+  const filter=make(make(controls,'label','Collection filter'),'input','')
+  filter.placeholder='All collections'
+  const browse=make(controls,'button','Browse library')
+  const list=make(controls,'div','')
+  const search=offset=>run(library,async()=>{
+   list.replaceChildren()
+   const data=await studioAction('library',{action:'browse',offset,query:query.value,collection:filter.value})
+   for(const row of data.items){
+    const pick=make(list,'details','')
+    const title=make(pick,'summary',row.title)
+    const image=make(title,'img','')
+    image.alt=''
+    studioAction('library',{action:'thumbnail',...row}).then(x=>image.src='data:image/jpeg;base64,'+x.jpeg).catch(()=>image.remove())
+    make(pick,'p',row.collections.join(' · '))
+    const role=make(make(pick,'label','Use as'),'select','')
+    for(const key of ['source','palette','guide'])role.add(new Option(key,key))
+    const note=make(make(pick,'label','What should we carry forward?'),'textarea','')
+    note.maxLength=4000
+    make(pick,'p','').setAttribute('role','status')
+    make(pick,'button','Import personal copy').onclick=run(pick,async()=>{
+     const result=await studioAction('library',{action:'import',...row,role:role.value,observation:note.value})
+     location.assign(result.url)
+     return 'Opening your copy…'
+    })
+   }
+   if(offset)make(list,'button','Previous').onclick=search(offset-12)
+   if(offset+12<data.total)make(list,'button','Next').onclick=search(offset+12)
+   return data.total?data.total+(data.total===1?' matching still':' matching stills'):'No matching stills. Try a different search or collect a personal image.'
+  })
+  browse.onclick=search(0)
+  query.onkeydown=e=>{if(e.key==='Enter')browse.click()}
+ }
+ try{
+  const cfg=await api('read')
+  draw(cfg)
+  const pool=await (await studioFetch('/api/worker')).json()
+  status.textContent='New SDXL prompts and guided motion. Saved recipes keep their settings.'
+  const inputs={}
+  function choice(key,title,values){
+   const el=inputs[key]=make(make(creative,'label',title),'select','')
+   for(const [value,label] of values)el.add(new Option(label,value))
+   el.value=cfg[key]
+  }
+  choice('motion','Motion model',[['ltx','LTX 2.5'],['h3',pool.h3?'MiniMax H3':'MiniMax H3 · offline']])
+  choice('target','SDXL render on',[['auto','First available'],...pool.workers.filter(w=>!w.h3).map(w=>[w.name,w.name+' · '+w.state])])
+  choice('count','Variations',[1,4,8,16,32].map(n=>[n,n]))
+  choice('sampler','Sampler',samplerNames.map(name=>[name,name]))
+  for(const [key,title,min,max,step] of [['steps','Steps',1,300,1],['guidance','Guidance',0,20,0.1]]){
+   const input=inputs[key]=make(make(creative,'label',title),'input','')
+   Object.assign(input,{type:'number',min,max,step,required:true,value:cfg[key]})
+  }
+  const saved=make(creative,'p','')
+  status.removeAttribute('role')
+  saved.setAttribute('role','status')
+  make(creative,'button','Save preferences').onclick=run(creative,async()=>{
+   const data={}
+   for(const [key,input] of Object.entries(inputs)){
+    if(!input.reportValidity()||!input.value)return 'Check your selection.'
+    data[key]=typeof cfg[key]==='number'?Number(input.value):input.value
+   }
+   await api('preferences',data)
+   Object.assign(space.preferences,data)
+   const target=document.getElementById('renderTarget')
+   if(target)target.value=data.target
+   window.dispatchEvent(new Event('preferences'))
+   return 'Saved for new work.'
+  })
+ }catch(error){
+  status.textContent=error.message
+  if(!controls.childNodes.length)message.textContent=error.message
+ }
+}
+
 async function showSettings(){
+ if(space.provider==='host')return hostedSettings('settings')
  const panel=studioDialog('Settings')
  panel.insertAdjacentHTML('beforeend','<h3>Storage</h3><dl id="locations" aria-live="polite">Loading…</dl>')
  panel.showModal()

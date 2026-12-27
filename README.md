@@ -147,7 +147,7 @@ showed partial results, completed the fields and reopened the chain after reload
 
 ## Branching and agent access
 
-For a hosted personal studio, [pair the agent CLI](notes/field-api.md#pair-a-personal-agent) under **Account and studios → Agent access**. [Start with an idea](notes/field-api.md#start-with-an-idea) or pick an existing image. The agent can develop the brief, try different directions and prepare the first field. Review drafts under **In progress** or allow the agent to start personal renders. This requires a studio release with pairing and idea support.
+For a hosted personal studio, [pair the agent CLI](notes/field-api.md#pair-a-personal-agent) under **Settings → Agents** with an approval link or a public code. [Start with an idea](notes/field-api.md#start-with-an-idea) or pick an existing image. The agent can develop the brief, try different directions and prepare the first field. Review drafts under **In progress** or allow the agent to start personal renders. This requires a studio release with pairing and idea support.
 
 Use [the live field](http://127.0.0.1:8191/diffusion-experiments/field-guide/field.html) and select an image. Replay varies
 the original recipe. Evolve starts from the displayed pixels. Compose lets you
@@ -249,6 +249,12 @@ The results arrive in a new field. **Make variations** still uses SDXL. The [Tra
 In an imported edit series, open a result and press **Hold for source** to see its immediate input. Release to return to the result. Keyboard users can focus the button and hold Space. For a sequence, Creative history shows the steps that led to the selected frame. Branching or collecting an image preserves that path.
 
 ## Field storage and Curiosities
+
+On the hosted studio, open **Personal → Settings → Curiosities → Connect home library**. The [host installation](deploy/library/README.md) gives each artist a private `~/Curiosities` folder. Choose a default collection and test the connection. Collect preserves a selected original with technique and observation. Browse by text or collection and import a still into a new private field. Choose source, palette or guide and say what to carry forward. The imported copy records its origin and can be branched after disconnecting.
+
+**Creative preferences** sets the motion model, SDXL worker, variation count, sampler, guidance and steps for new work. **Studio** shows storage counts and links to the bin, devices, sign-out and available administration tools.
+
+### Workstation storage
 
 The gear in the top bar opens **Settings**. **Storage** shows the configured destinations. The default is local `runs/fields`. Keep personal paths in `shadow.local.json` in the library directory (beside this README for source launches). See [the example](config/shadow.example.json). Every key is optional. Edit the existing file rather than overwriting it. Restart the studio when the queue is idle. The worker and model directories stay where they are.
 

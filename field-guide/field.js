@@ -566,12 +566,25 @@ async function previewCollection(){
   if(version!==collectionVersion||x.file!==view[cur]?.file)return
   $('recipe').value=result.technique
   $('collection').value=collectionNames.get(x.file)??result.collection
-  if(result.problem){$('collected').textContent=result.problem;return}
+  if(result.problem){
+   $('collected').textContent=result.problem
+   if(space.provider==='host'){
+    const open=document.createElement('button')
+    open.textContent='Open Settings'
+    open.onclick=()=>{
+     window.addEventListener('settingsclosed',()=>previewCollection(),{once:true})
+     hostedSettings('curiosities')
+    }
+    $('collected').append(open)
+   }
+   return
+  }
   $('ref').dataset.ready=x.file
   collectionStatus(x)
  }catch(error){if(version===collectionVersion)$('collected').textContent=error.message}
 }
-$('collectLink').hidden=space.provider==='host'||!space.member&&location.origin!=='http://127.0.0.1:8191'
+$('ref').hidden=space.provider==='host'&&(space.shared||space.readonly)
+$('collectLink').hidden=$('ref').hidden||!space.member&&location.origin!=='http://127.0.0.1:8191'
 $('collectLink').onclick=()=>{
  $('ref').open=true
  $('ref').scrollIntoView({block:'nearest'})
