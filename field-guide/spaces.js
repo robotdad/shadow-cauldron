@@ -72,21 +72,21 @@ function agentAccess(panel,preset=''){
   '<label><input type="checkbox"> Allow reading, importing and collecting in my connected Curiosities library</label>'+
   '<button data-pair disabled>Approve agent</button> <button data-update hidden>Save permissions</button>'+
   '<details><summary>Connect a client or MCP server</summary><p>On the agent’s computer, save this standalone Python client. Run the command below and open the approval link on your phone. Check the fingerprint before approving.</p>'+
-  '<a href="https://raw.githubusercontent.com/robotdad/shadow-cauldron/main/scripts/agent_client.py" target="_blank" rel="noreferrer">Open agent_client.py ↗</a><pre></pre>'+
+  '<a href="https://raw.githubusercontent.com/robotdad/shadow-cauldron/main/scripts/agent_client.py" target="_blank" rel="noreferrer">Open agent_client.py ↗</a><pre data-connect-command></pre>'+
   '<p>For an MCP host, use this stdio command with the full path to the file. Ask the agent to run connect_studio with the same site and account.</p>'+
   '<pre>uv run --no-project --with mcp==1.30.0 python agent_client.py mcp</pre></details>'
  const el=s=>section.querySelector(s)
  const [code,render,library]=section.querySelectorAll('input')
+ const fingerprint=document.createElement('pre')
  code.value=preset
  code.readOnly=!!preset
  if(preset){
-  const fingerprint=document.createElement('pre')
-  fingerprint.textContent=preset.match(/.{4}/g).join(' ')
+  fingerprint.textContent=preset.match(/.{16}/g).map(line=>line.match(/.{4}/g).join(' ')).join('\n')
   code.hidden=true
   code.after(fingerprint)
  }
  el('[data-identity]').textContent=space.user+' at '+location.host+(preset?' · Check that this matches your client.':'')
- el('pre').textContent='python agent_client.py connect '+location.origin+' '+space.user
+ el('[data-connect-command]').textContent='python agent_client.py connect '+location.origin+' '+space.user
  let busy=false,state
  function check(){
   for(const b of section.querySelectorAll('button'))b.disabled=busy
@@ -99,7 +99,7 @@ function agentAccess(panel,preset=''){
   check()
   try{
    const body={action}
-   if(action==='pair')body.code=code.value.trim()
+   if(action==='pair')body.code=code.hidden?preset:code.value.trim()
    if(action==='permissions')body.ending=state.ending
    if(action==='pair'||action==='permissions')Object.assign(body,{render:render.checked,library:library.checked})
    state=await studioAction('agent',body)
@@ -112,7 +112,7 @@ function agentAccess(panel,preset=''){
     return row
    }))
    if(action==='pair'){
-    if(code.hidden)code.nextElementSibling.remove()
+    fingerprint.remove()
     code.hidden=false;code.value='';code.readOnly=false
    }
    render.checked=!code.value&&state.scope==='render'
