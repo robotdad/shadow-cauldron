@@ -102,13 +102,8 @@ class Client:
     def admitted(self):
         if not self.service:
             return False
-        if os.environ.get("SHADOW_PEER_PROFILE"):
-            from worker_admission import admit
-            return admit()
-        apps=subprocess.check_output(["nvidia-smi","--query-compute-apps=pid",
-                                      "--format=csv,noheader"],timeout=6)
-        free=int(Path("/proc/meminfo").read_text().split("MemAvailable:")[1].split()[0])
-        return not apps.strip() and free>=96*1024*1024
+        from worker_admission import admit
+        return admit()
 
     def capacity(self):
         self.depth=0
