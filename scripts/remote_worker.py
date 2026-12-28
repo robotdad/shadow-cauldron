@@ -102,8 +102,27 @@ class Client:
     def admitted(self):
         if not self.service:
             return False
+        from gpu_lock import available
         from worker_admission import admit
-        return admit()
+        return available() and admit()
+
+    def retry_deferred(self, path, claim, halted):
+        """Only the guard can certify that the renderer never started."""
+        marker = path / ".gpu-deferred"
+        if not marker.is_file():
+            return False
+        marker.unlink()
+        print("GPU busy, deferring", claim["id"], flush=True)
+        from gpu_lock import available
+        while not halted.wait(2):
+            if not available():
+                continue
+            # Retain the current claim and heartbeat. Never replay a lost attempt.
+            if self.poll(**claim)["status"] != "running":
+                halted.set()
+                break
+            return not halted.is_set()
+        return False
 
     def capacity(self):
         self.depth=0
@@ -274,7 +293,15 @@ class Client:
         save_json(path/"motion.json",spec)
         if halted.is_set():
             return
-        subprocess.run(["bash",self.motion/"launch.sh","motion"],cwd=path,check=True,timeout=7350)
+        while not halted.is_set():
+            try:
+                subprocess.run(["bash",self.motion/"launch.sh","motion"],cwd=path,check=True,timeout=7350)
+                break
+            except subprocess.CalledProcessError:
+                if not self.retry_deferred(path,claim,halted):
+                    if halted.is_set():
+                        return
+                    raise
         if halted.is_set():
             return
         def encoded(name):
@@ -332,6 +359,11 @@ class Client:
                     unit=subprocess.run(["systemctl","--user","show","ideo46.service",
                                          "-p","WorkingDirectory","--value"],capture_output=True,text=True,timeout=10)
                     if unit.stdout.strip()!=str(path) and not receipt.exists():
+                        if i == 0 and self.retry_deferred(path,claim,halted):
+                            subprocess.run(["bash","launch.sh",*keys],cwd=path,check=True,timeout=30)
+                            continue
+                        if halted.is_set():
+                            return
                         raise RuntimeError("Guarded batch ended early")
                     time.sleep(2)
                 raw=(out/(key+".png")).read_bytes()

@@ -57,8 +57,19 @@ class H3Client(Client):
     def render(self, j, claim, halted):
         path = self.home/"series"/claim["attempt"]
         stage(path, j)
-        if halted.is_set():
-            return
+        while not halted.is_set():
+            code = self.launch(path, claim, halted)
+            if halted.is_set():
+                return
+            if not code:
+                self.deliver(result(path,claim))
+                return
+            if not self.retry_deferred(path,claim,halted):
+                if halted.is_set():
+                    return
+                raise RuntimeError(f"H3 exited {code}")
+
+    def launch(self, path, claim, halted):
         with subprocess.Popen(["systemd-run","--user","--scope","--quiet",
                                "--property=MemoryHigh=104G","--property=MemoryMax=110G",
                                "--property=MemorySwapMax=0",
@@ -67,12 +78,7 @@ class H3Client(Client):
                 if halted.wait(1):
                     (path/"cancel").touch()
                     break
-            code = proc.wait()
-        if halted.is_set():
-            return
-        if code:
-            raise RuntimeError(f"H3 exited {code}")
-        self.deliver(result(path,claim))
+            return proc.wait()
 
 
 def main():

@@ -4,6 +4,11 @@ set -euo pipefail
 umask 077
 job=$PWD
 code=$(cd "$(dirname "$0")" && pwd)
+gate="$code/../../scripts/gpu_lock.py"
+if [[ "$1" == once ]]; then
+    exec 9<"$HOME/.cache/comfyui-worker/gpu.lock"
+    exec /usr/bin/python3 "$gate" attempt /bin/bash "$code/launch.sh" locked
+fi
 source "${SHADOW_H3_HOME:?}/config.sh"
 cd "$job"
 export COMFY_JOB_MEMORY_GIB=76
@@ -12,18 +17,23 @@ test -d "$D/custom_nodes/h3_experiments"
 test -x "$py"
 command -v ffmpeg >/dev/null
 command -v ffprobe >/dev/null
-if [[ "$1" != probe ]]; then
+prepare() {
     test -f motion.json
     mkdir output temp user
     ln -s "$D/models" models
     ln -s "$D/custom_nodes" custom_nodes
-fi
+}
 if [[ "$1" == check ]]; then
+    prepare
     exec env CUDA_VISIBLE_DEVICES="" timeout 90 "$py" -B "$code/render.py" check "$release"
 fi
-[[ "$1" == probe || "$1" == once ]]
-exec 9<"$HOME/.cache/comfyui-worker/gpu.lock"
-flock -n 9 || { echo "Another creative job has priority"; exit 75; }
+[[ "$1" == probe || "$1" == locked ]]
+if [[ "$1" == probe ]]; then
+    /usr/bin/python3 "$gate" probe
+else
+    /usr/bin/python3 "$gate" verify
+    prepare
+fi
 function idle_status {
     local states
     states=$(systemctl --user show shadow-comfy.service comfyui-worker.service shadow-ltx.service --property=ActiveState --value) || return 1

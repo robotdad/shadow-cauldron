@@ -25,6 +25,31 @@ Run `python3 scripts/check_admission.py` offline. On the worker run `python3 scr
 
 ## Operation
 
+### GPU contention on Linux
+
+Install `scripts/gpu_lock.py` beside `remote_worker.py` in each worker tree, including dedicated H3 installations. Provision the private file `~/.cache/comfyui-worker/gpu.lock` before starting workers. All processes sharing the GPU must use the same file. Never replace it while workers are active. Run `python3 scripts/check_gpu_lock.py` on Linux in the studio environment for an isolated contention test.
+
+Readiness checks inspect the current lock table without taking a lock. Their answer can become stale. Each launch must still take the exclusive lock and repeat all service, resource and cancellation checks. A busy launch waits up to five seconds and logs the observed PID and process name when available. A launch that times out before any rendering starts can leave a `.gpu-deferred` marker in its fresh attempt directory. The worker keeps the same claim and heartbeat, waits for availability, confirms ownership with the coordinator and retries. The field can appear running while waiting. Comfy startup happens before a field is claimed and can retry on the next poll.
+
+Use this pattern at the lock boundary in operator-managed Python guards for motion and edits. Keep the file open through the entire GPU operation.
+
+```python
+import gpu_lock
+from pathlib import Path
+
+def main(probe):
+    if probe:
+        if not gpu_lock.available():
+            return 75
+        return preflight()
+    with gpu_lock.LOCK.open("a") as lock:
+        if not gpu_lock.acquire(lock.fileno(), attempt=Path("lease.json").is_file()):
+            return 75
+        return guarded_render()  # includes admission and runtime supervision
+```
+
+Only use the marker for a fresh, private attempt before any output or model execution. A generic exit code, timeout or lost connection cannot authorize a replay. Install the helper and client before enabling the new guards. Restart one polling worker at a time while its renderer and any dependent units are idle. The coordinator protocol is unchanged.
+
 Choose Auto or a machine when starting or branching a field. A pin waits for that machine. Auto selects an admitted worker with compatible model and sampler, preferring faster recent render times and warm runtimes. Each field stays together. Administration / Workers shows recent heartbeats, queue depth, model, field ID and time per image. Availability is refreshed while the page is open.
 
 Agents heartbeat during rendering. The coordinator checks the attempt ID and image hash and acknowledges retries by index. Expired leases interrupt the field without reassigning possibly submitted prompts. Inspect the worker's lease, per-cell intent, submission and history receipts before retrying. Stop after current retains completed images. A restart does not automatically reconcile ambiguous submissions.
